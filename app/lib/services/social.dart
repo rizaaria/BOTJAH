@@ -206,6 +206,11 @@ class Social extends ChangeNotifier {
   final Map<String, List<SocialMsg>> _msgs = {};
   List<SocialMsg> messages(Friend f) => List.unmodifiable(_msgs[f.id] ?? const []);
 
+  /// Teman yang saya hapus: id -> (kunci publik, kapan). Bila dia sedang luring saat dihapus,
+  /// kabarnya dikirim lagi begitu dia muncul, supaya saya juga hilang dari daftarnya.
+  final Map<String, (Uint8List, DateTime)> _gone = {};
+  static const _goneDays = 90, _maxGone = 100;
+
   final List<_Out> _outbox = [];
   final List<String> _seen = [];
   final Map<String, SecretKey> _keys = {};
@@ -239,6 +244,10 @@ class Social extends ChangeNotifier {
       }
       _outbox.addAll([for (final o in j['o'] as List? ?? []) _Out((o as List)[0] as String, o[1] as String, Map<String, Object?>.from(o[2] as Map), DateTime.fromMillisecondsSinceEpoch(o[3] as int))]);
       _seen.addAll(List<String>.from(j['s'] as List? ?? []));
+      for (final e in (j['x'] as Map? ?? {}).entries) {
+        final v = e.value as List, at = DateTime.fromMillisecondsSinceEpoch(v[1] as int);
+        if (DateTime.now().difference(at).inDays < _goneDays) _gone[e.key as String] = (base64Url.decode(v[0] as String), at);
+      }
       Invite inv(List l) => Invite(l[0] as String, l[1] as String, SecretKey(base64.decode(l[2] as String)), DateTime.fromMillisecondsSinceEpoch(l[3] as int), l[4] as String);
       joining.addAll([for (final v in j['j'] as List? ?? []) inv(v as List)].where((i) => i.valid));
       final mine = j['v'] == null ? null : inv(j['v'] as List);
@@ -313,6 +322,7 @@ class Social extends ChangeNotifier {
     _friends.clear();
     _msgs.clear();
     _outbox.clear();
+    _gone.clear();
     _seen.clear();
     _keys.clear();
     joining.clear();
@@ -389,6 +399,7 @@ class Social extends ChangeNotifier {
   Future<void> accept(Friend f) async {
     if (friends.length >= maxFriends) throw const SocialException('Daftar teman sudah penuh.');
     f.state = FriendState.active;
+    _gone.remove(f.id);
     final proof = f.proof;
     f.proof = null;
     _sendKept(f, {'t': 'acc', 'r': proof, ..._card()}, withKey: true);
@@ -402,9 +413,15 @@ class Social extends ChangeNotifier {
   }
 
   void remove(Friend f) {
-    _sendNow(f, {'t': 'bye'});
+    if (!f.bot) {
+      _gone[f.id] = (f.pub, DateTime.now());
+      if (_gone.length > _maxGone) _gone.remove(_gone.keys.first);
+      _bye(f.id);
+    }
     _drop(f);
   }
+
+  void _bye(String id) => _sendTo(id, {'i': _id(), 'a': DateTime.now().millisecondsSinceEpoch, 't': 'bye'}).ignore();
 
   void _drop(Friend f) {
     _friends.remove(f);
@@ -618,11 +635,12 @@ class Social extends ChangeNotifier {
   /// [1][id pengirim 16][isi] atau [3][kunci publik 32][isi] untuk perkenalan.
   Future<bool> _sendTo(String to, Map<String, Object?> body, {bool withKey = false}) async {
     final f = _friends.where((f) => f.id == to).firstOrNull;
-    if (f == null || f.bot || _pair == null) return false;
-    final key = await _keyFor(f.id, f.pub);
-    final box = await _aes.encrypt(utf8.encode(jsonEncode(body)), secretKey: key, aad: utf8.encode('$myId>${f.id}'));
+    final pub = f?.pub ?? _gone[to]?.$1;
+    if (pub == null || (f?.bot ?? false) || _pair == null) return false;
+    final key = await _keyFor(to, pub);
+    final box = await _aes.encrypt(utf8.encode(jsonEncode(body)), secretKey: key, aad: utf8.encode('$myId>$to'));
     final head = withKey ? [3, ..._pub!] : [1, for (var i = 0; i < 32; i += 2) int.parse(myId.substring(i, i + 2), radix: 16)];
-    return _relay?.publish(_inbox(f.id), [...head, ...box.concatenation()]) ?? false;
+    return _relay?.publish(_inbox(to), [...head, ...box.concatenation()]) ?? false;
   }
 
   /// Sekali kirim, boleh hilang (status daring).
@@ -650,6 +668,9 @@ class Social extends ChangeNotifier {
     }
     joining.removeWhere((i) => !i.valid);
     if (to == null) {
+      for (final e in _gone.entries) {
+        if (e.value.$2.isAfter(old)) _bye(e.key);
+      }
       for (final i in joining) {
         _askJoin(i).ignore();
       }
@@ -680,7 +701,19 @@ class Social extends ChangeNotifier {
     if (topic != _inbox(myId)) return;
     if (d[0] == 1 && d.length > 45) {
       final id = _hex(d.sublist(1, 17)), f = _friends.where((f) => f.id == id && f.state == FriendState.active).firstOrNull;
-      if (f == null) return; // bukan teman: abaikan
+      if (f == null) {
+        final g = _gone[id];
+        if (g == null) return; // bukan teman: abaikan
+        // Dia belum tahu sudah dihapus. Isinya dibuka dulu untuk memastikan ini benar dari dia.
+        final m = await _open(d.sublist(17), await _keyFor(id, g.$1), aad: '$id>$myId');
+        if (m['t'] == 'bye') {
+          _gone.remove(id);
+          _changed();
+        } else {
+          _bye(id);
+        }
+        return;
+      }
       final m = await _open(d.sublist(17), await _keyFor(id, f.pub), aad: '$id>$myId');
       if (_friends.contains(f)) _handle(f, m);
     } else if (d[0] == 3 && d.length > 61) {
@@ -698,6 +731,7 @@ class Social extends ChangeNotifier {
       }
       joining.remove(i);
       _friends.removeWhere((f) => f.id == id);
+      _gone.remove(id);
       final f = Friend(id: id, pub: pub, name: 'Teman');
       _readCard(f, m);
       _friends.add(f);
@@ -808,9 +842,9 @@ class Social extends ChangeNotifier {
         onEvent?.call(SocialEvent(f, 'couple', 'Kamu dan ${f.name} sekarang berpasangan'));
       case 'cx':
         if (f.couple == CoupleState.none) break;
-        final was = f.couple == CoupleState.active;
+        final was = f.couple;
         _resetCouple(f);
-        onEvent?.call(SocialEvent(f, 'cx', was ? '${f.name} mengakhiri status pasangan' : '${f.name} belum bisa jadi pasanganmu'));
+        onEvent?.call(SocialEvent(f, 'cx', switch (was) { CoupleState.active => '${f.name} mengakhiri status pasangan', CoupleState.asked => '${f.name} membatalkan ajakan jadi pasangan', _ => '${f.name} belum bisa jadi pasanganmu' }));
       case 'qa':
         final d = m['d'], x = clean(m['x'], maxText);
         if (f.couple != CoupleState.active || d is! int || (d - questionDay).abs() > 7 || x.isEmpty) break;
@@ -875,6 +909,7 @@ class Social extends ChangeNotifier {
       'm': {for (final e in _msgs.entries) e.key: [for (final m in e.value) if (m.kind != 'voice') m.toJson()]},
       'o': [for (final o in _outbox) if (o.body['t'] != 'voice') [o.to, o.id, o.body, o.at.millisecondsSinceEpoch]],
       's': _seen,
+      'x': {for (final e in _gone.entries) e.key: [base64Url.encode(e.value.$1), e.value.$2.millisecondsSinceEpoch]},
       'j': keys,
       'v': mine,
     });

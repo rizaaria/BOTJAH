@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../theme.dart';
 import '../models/botjah_device.dart';
 import '../services/botjah_link.dart';
+import '../services/ai_chat.dart';
 import '../services/ai_service.dart';
 import '../services/inbox.dart';
 import '../services/progress.dart';
@@ -24,7 +25,6 @@ class AiChatScreen extends StatefulWidget {
 
 class _AiChatScreenState extends State<AiChatScreen> {
   final _text = TextEditingController();
-  bool _busy = false;
   late final _ai = context.read<AiService>();
   late final _inbox = context.read<Inbox>();
   late final _ideas = ([...chatIdeas]..shuffle()).take(5).toList();
@@ -42,34 +42,36 @@ class _AiChatScreenState extends State<AiChatScreen> {
     super.dispose();
   }
 
-  void _add(String t, {bool me = false}) => setState(() => _ai.log.add((t, me)));
+  void _note(AiChat c, String t) => _ai.add(c, AiMsg(t, note: true));
 
   void _send(String t, {bool idea = false}) {
-    if (t.trim().isEmpty || _busy) return;
+    if (t.trim().isEmpty || _ai.chat.busy) return;
     if (idea) context.read<Progress>().record(Act.lesson);
     _text.clear();
-    _reply(t.trim());
+    _reply(_ai.chat, t.trim());
   }
 
   /// Suara dari telinga kanan saat chat terbuka: ubah jadi teks, lalu dijawab. Jawabannya juga tampil di layar BOTJAH.
   Future<void> _onVoice(VoiceClip clip) async {
-    if (!mounted || _busy) return;
-    if (context.read<BotjahLink>().demo) return _add('Itu contoh suara dari BOTJAH virtual, jadi tidak dikirim ke AI.');
-    if (!_ai.canHear) return _add('Suaramu tersimpan di Beranda. Supaya aku bisa menjawab suara, pilih AI gratis (Groq) di Pengaturan.');
-    setState(() => _busy = true);
+    final c = _ai.chat;
+    if (!mounted || c.busy) return;
+    if (context.read<BotjahLink>().demo) return _note(c, 'Itu contoh suara dari BOTJAH virtual, jadi tidak dikirim ke AI.');
+    if (!_ai.canHear) return _note(c, 'Suaramu tersimpan di Beranda. Supaya aku bisa menjawab suara, pilih AI gratis (Groq) di Pengaturan.');
+    _ai.setBusy(c, true);
     try {
       final text = await _ai.transcribe(clip);
-      if (mounted) await _reply(text, toDevice: true);
+      mounted ? await _reply(c, text, toDevice: true) : _ai.setBusy(c, false);
     } on AiException catch (e) {
-      _fail(e.message);
+      _fail(c, e.message);
     }
   }
 
-  Future<void> _reply(String text, {bool toDevice = false}) async {
+  /// Jawaban selalu masuk ke obrolan asalnya, walau layarnya sudah ditutup atau pindah obrolan.
+  Future<void> _reply(AiChat c, String text, {bool toDevice = false}) async {
     final link = context.read<BotjahLink>(), device = context.read<BotjahDevice>();
     context.read<Progress>().record(Act.chat);
-    _add(text, me: true);
-    setState(() => _busy = true);
+    c.busy = true;
+    _ai.add(c, AiMsg(text, me: true));
     if (link.demo) link.virtual.force(MoodType.listening, const Duration(seconds: 30));
 
     final String answer;
@@ -78,36 +80,31 @@ class _AiChatScreenState extends State<AiChatScreen> {
       answer = _ai.localFallback(text);
     } else {
       try {
-        answer = await _ai.ask(text);
+        answer = await _ai.ask(text, chat: c);
       } on AiException catch (e) {
         if (link.demo) link.virtual.force(MoodType.confused, const Duration(seconds: 3));
-        return _fail(e.message);
+        return _fail(c, e.message);
       }
     }
     if (link.demo) link.virtual.force(MoodType.talking, const Duration(seconds: 3));
     if (toDevice) link.notifyMessage(device.name, answer);
-    if (!mounted) {
-      _ai.log.add((answer, false));
-      return;
-    }
-    setState(() => _busy = false);
-    _add(answer);
+    c.busy = false;
+    _ai.add(c, AiMsg(answer));
   }
 
-  void _fail(String msg) {
-    if (!mounted) return;
-    setState(() => _busy = false);
-    _add(msg);
+  void _fail(AiChat c, String msg) {
+    c.busy = false;
+    _note(c, msg);
   }
 
   @override
   Widget build(BuildContext context) {
-    final ai = context.watch<AiService>(), d = context.watch<BotjahDevice>(), log = ai.log;
+    final ai = context.watch<AiService>(), d = context.watch<BotjahDevice>(), c = ai.chat, log = c.msgs;
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
         title: Row(children: [
-          ClipOval(child: CatFace(mood: _busy ? MoodType.listening : d.mood, size: 42)),
+          ClipOval(child: CatFace(mood: c.busy ? MoodType.listening : d.mood, size: 42)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -116,13 +113,13 @@ class _AiChatScreenState extends State<AiChatScreen> {
             ]),
           ),
         ]),
-        actions: [if (log.isNotEmpty) IconButton(tooltip: 'Mulai obrolan baru', onPressed: _busy ? null : ai.clearLog, icon: const Icon(Icons.refresh_rounded)), const SizedBox(width: 4)],
+        actions: [if (log.isNotEmpty) IconButton(tooltip: 'Obrolan baru', onPressed: ai.newChat, icon: const Icon(Icons.add_comment_rounded)), const SizedBox(width: 4)],
       ),
       body: Column(children: [
         Expanded(
           child: ListView(reverse: true, padding: const EdgeInsets.fromLTRB(16, 12, 16, 12), children: [
-            if (_busy) const _Typing(),
-            for (final (t, me) in log.reversed) _Bubble(t, me),
+            if (c.busy) const _Typing(),
+            for (final m in log.reversed) _Bubble(m.text, m.me),
             if (log.isEmpty) _Bubble('Hai! Aku ${d.name}. Mau cerita apa hari ini?', false),
           ]),
         ),
@@ -160,7 +157,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              IconButton.filled(tooltip: 'Kirim', onPressed: _busy ? null : () => _send(_text.text), icon: const Icon(Icons.send_rounded), style: IconButton.styleFrom(backgroundColor: AppColors.sun, foregroundColor: AppColors.ink, fixedSize: const Size(48, 48))),
+              IconButton.filled(tooltip: 'Kirim', onPressed: c.busy ? null : () => _send(_text.text), icon: const Icon(Icons.send_rounded), style: IconButton.styleFrom(backgroundColor: AppColors.sun, foregroundColor: AppColors.ink, fixedSize: const Size(48, 48))),
             ]),
           ),
         ),

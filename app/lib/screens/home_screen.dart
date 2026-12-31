@@ -14,7 +14,7 @@ import '../widgets/cat_face.dart';
 import '../widgets/inbox_card.dart';
 import '../widgets/ui.dart';
 import '../widgets/water_card.dart';
-import 'ai_chat_screen.dart';
+import 'ai_chats_screen.dart';
 import 'dress_sheet.dart';
 import 'play_screens.dart';
 
@@ -186,7 +186,7 @@ class _ChatBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FilledButton(
         style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-        onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AiChatScreen())),
+        onPressed: () => openAiChats(context),
         child: Row(children: [
           const Icon(Icons.chat_bubble_rounded, size: 20),
           const SizedBox(width: 12),

@@ -3,7 +3,10 @@ import 'package:botjah_app/main.dart';
 import 'package:botjah_app/models/botjah_device.dart';
 import 'package:botjah_app/screens/ai_chat_screen.dart';
 import 'package:botjah_app/screens/play_screens.dart';
+import 'package:botjah_app/services/ai_chat.dart';
 import 'package:botjah_app/services/ai_service.dart';
+import 'package:botjah_app/screens/ai_chats_screen.dart';
+import 'package:botjah_app/screens/contacts_screen.dart';
 import 'package:botjah_app/services/progress.dart' hide Badge;
 import 'package:botjah_app/services/notif.dart';
 import 'package:botjah_app/services/social.dart';
@@ -93,8 +96,13 @@ void main() {
     await foto(t, 'dandani_coba');
     nav.pop();
     await settle(t);
-    read<AiService>(t).log.addAll([('Aku lagi capek, temani ya', true), ('Sini duduk dulu. Hari ini panjang banget ya? Cerita pelan-pelan, aku dengerin.', false)]);
-    for (final (n, w) in [('chat', const AiChatScreen()), ('fokus', const FocusScreen()), ('tebak', const GuessScreen(seed: 4)), ('meja', const DeskScreen())] as List<(String, Widget)>) {
+    final ai = read<AiService>(t), lama = AiChat(at: DateTime(2026, 12, 20));
+    await ai.add(lama, const AiMsg('Kasih ide masak buat akhir pekan yang gampang dan murah meriah dong', me: true));
+    await ai.add(lama, const AiMsg('Coba nasi goreng telur, gampang banget!'));
+    lama.at = DateTime(2026, 12, 20);
+    await ai.add(ai.chat, const AiMsg('Aku lagi capek, temani ya', me: true));
+    await ai.add(ai.chat, const AiMsg('Sini duduk dulu. Hari ini panjang banget ya? Cerita pelan-pelan, aku dengerin.'));
+    for (final (n, w) in [('chat', const AiChatScreen()), ('riwayat', const AiChatsScreen()), ('kontak', const ContactsScreen()), ('profil', FriendProfileScreen(id: s.friends.first.id)), ('fokus', const FocusScreen()), ('tebak', const GuessScreen(seed: 4)), ('meja', const DeskScreen())]) {
       nav.push(MaterialPageRoute<void>(builder: (_) => w));
       await settle(t);
       await foto(t, n);
@@ -112,6 +120,13 @@ void main() {
         await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -420), warnIfMissed: false);
         await settle(t);
       }
+    }
+    for (final (n, w) in [('riwayat', const AiChatsScreen()), ('kontak', const ContactsScreen()), ('profil', FriendProfileScreen(id: s.friends.first.id))]) {
+      nav.push(MaterialPageRoute<void>(builder: (_) => w));
+      await settle(t);
+      await foto(t, 'kecil_$n');
+      nav.pop();
+      await settle(t);
     }
     t.platformDispatcher.clearTextScaleFactorTestValue();
     t.view.physicalSize = const Size(780, 1688);

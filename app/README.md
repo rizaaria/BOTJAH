@@ -23,6 +23,8 @@
 - Pasangan: pertanyaan berganti tiap pukul 00.00 WIB dan sama untuk berdua, 120 pertanyaan (`questions.dart`, tambah hanya di akhir). Jawaban bisa disusulkan sampai 7 hari, 60 jawaban terakhir disimpan. Tanggal jadian dan jumlah minum hanya dibagikan ke pasangan.
 - Identitas ada di HP. Menghapus aplikasi menghapus akun dan daftar teman.
 
+Menghapus teman yang sedang luring dicatat 90 hari (`_gone`): begitu dia muncul, kabarnya dikirim lagi supaya kamu juga hilang dari daftarnya.
+
 ## Minum (`lib/services/water.dart`)
 
 Catatan minum untuk pengguna, target 8 gelas. Tiap gelas dicatat, BOTJAH ikut minum. Pengingatnya mati sampai dinyalakan dari kartu di Beranda, paling banyak 8 jam per hari, dan berhenti setelah target tercapai. Jadwalnya disimpan di dua tempat: alarm Android (`Minum.kt`) dan BOTJAH sendiri (`WaterReminder` di firmware), jadi tetap jalan saat aplikasi ditutup atau HP jauh. Notifikasi HP bisa telat beberapa menit saat HP tidur.
@@ -60,6 +62,8 @@ Kunci tanda tangan ada di `android/botjah-rilis.jks` dan `android/key.properties
 Pengaturan > AI. Pilihan: jawaban bawaan, Groq (GPT-OSS, gratis dengan kunci sendiri), atau laptop (Ollama/llama.cpp).
 Kunci tidak pernah ditulis di kode. Di Android disimpan terenkripsi, di browser hanya di memori.
 Menguji model laptop: `flutter test test/ai_langsung.dart --dart-define=MODEL=gemma4:e2b`.
+
+Riwayat obrolan (`ai_chat.dart`) disimpan di HP saja, sampai 50 obrolan dan 100 pesan per obrolan. Saat dilanjutkan, 10 pesan terakhir dikirim ke AI sebagai ingatan. Pesan kesalahan tidak disimpan.
 
 ## Kiriman dari alat (Bluetooth)
 

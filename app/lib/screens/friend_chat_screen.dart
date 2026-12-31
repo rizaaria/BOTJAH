@@ -8,6 +8,7 @@ import '../services/virtual_botjah.dart';
 import '../models/botjah_device.dart';
 import '../theme.dart';
 import '../widgets/ui.dart';
+import 'contacts_screen.dart';
 import 'friends_screen.dart';
 
 class FriendChatScreen extends StatefulWidget {
@@ -64,7 +65,7 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: Row(children: [
+        title: InkWell(onTap: () => openProfile(context, f), child: Row(children: [
           FaceAvatar(mood: f.mood, size: 40, online: f.online),
           const SizedBox(width: 12),
           Expanded(
@@ -73,23 +74,20 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
               Text(seenLabel(f), style: const TextStyle(fontSize: 13, height: 1.2, fontWeight: FontWeight.w500, color: AppColors.ink2)),
             ]),
           ),
-        ]),
+        ])),
         actions: [
           PopupMenuButton<String>(
             tooltip: 'Lainnya',
             color: AppColors.card,
             onSelected: (x) async {
+              if (x == 'profile') return openProfile(context, f);
               if (x == 'couple') return askToBeCouple(context, f);
-              final end = x == 'end';
-              final yes = await confirm(context,
-                  title: end ? 'Akhiri status pasangan?' : 'Hapus ${f.name}?',
-                  body: end ? 'Level dan jawaban kalian berdua dihapus. Kalian tetap berteman.' : 'Obrolan kalian di HP ini dihapus, dan kamu hilang dari daftar temannya.',
-                  ok: end ? 'Akhiri' : 'Hapus');
-              if (!yes) return;
-              end ? s.endCouple(f) : s.remove(f);
-              if (!end && context.mounted) Navigator.pop(context);
+              if (x == 'end') return askEndCouple(context, f);
+              final nav = Navigator.of(context);
+              if (await askRemoveFriend(context, f)) nav.popUntil((r) => r.isFirst);
             },
             itemBuilder: (_) => [
+              const PopupMenuItem(value: 'profile', child: Text('Lihat profil')),
               if (f.couple == CoupleState.none && s.partner == null) const PopupMenuItem(value: 'couple', child: Text('Ajak jadi pasangan')),
               if (f.couple == CoupleState.active) const PopupMenuItem(value: 'end', child: Text('Akhiri status pasangan')),
               const PopupMenuItem(value: 'remove', child: Text('Hapus teman')),

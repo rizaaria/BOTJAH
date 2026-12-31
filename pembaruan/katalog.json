@@ -1,7 +1,7 @@
 {
   "aplikasi": {
-    "versi": "1.3.0",
-    "catatan": "Sambungan ke BOTJAH kini memakai kode 6 angka, jadi orang lain tidak bisa menyambung ke alatmu."
+    "versi": "1.4.0",
+    "catatan": "Riwayat obrolan dengan BOTJAH, daftar kontak teman, dan cara mudah menghapus teman atau mengakhiri pasangan."
   },
   "latar": [
     {

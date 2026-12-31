@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'ai_chat.dart';
 import 'voice_clip.dart';
 
 /// off = jawaban bawaan. groq = model sumber terbuka di awan, kunci milik pengguna.
@@ -71,16 +72,82 @@ class AiService extends ChangeNotifier {
         AiProvider.laptop => '$laptopModel di laptop',
       };
 
-  /// Percakapan yang dikirim sebagai konteks: 10 pesan terakhir, hanya di memori.
-  final List<Map<String, String>> _history = [];
-  static const _maxHistory = 10;
+  // ── Riwayat obrolan, hanya di HP ini ────────────────────────
+  static const _chatsKey = 'ai_chats';
 
-  /// Isi layar obrolan: (teks, dari pengguna). Hanya di memori.
-  final List<(String, bool)> log = [];
-  void clearLog() {
-    log.clear();
-    _history.clear();
+  /// Terbaru di depan. Obrolan baru masuk ke sini setelah pesan pertama.
+  final List<AiChat> chats = [];
+
+  /// Yang sedang dibuka.
+  AiChat chat = AiChat();
+
+  void newChat() {
+    chat = AiChat();
     _notify();
+  }
+
+  void openChat(AiChat c) {
+    if (!c.busy) c.recall();
+    chat = c;
+    _notify();
+  }
+
+  void setBusy(AiChat c, bool v) {
+    c.busy = v;
+    _notify();
+  }
+
+  Future<void> add(AiChat c, AiMsg m) async {
+    c.msgs.add(m);
+    if (m.note || c.deleted) return _notify();
+    if (c.msgs.length > AiChat.maxMsgs) c.msgs.removeAt(0);
+    if (c.title.isEmpty) c.title = AiChat.titleFrom(m.text);
+    c.at = DateTime.now();
+    chats
+      ..remove(c)
+      ..insert(0, c);
+    if (chats.length > AiChat.maxChats) chats.removeLast();
+    await _saveChats();
+  }
+
+  Future<void> renameChat(AiChat c, String title) async {
+    final t = AiChat.titleFrom(title);
+    if (t.isEmpty) return;
+    c.title = t;
+    await _saveChats();
+  }
+
+  Future<void> deleteChat(AiChat c) async {
+    c.deleted = true; // jawaban yang masih ditunggu tidak menghidupkannya lagi
+    chats.remove(c);
+    if (chat == c) chat = AiChat();
+    await _saveChats();
+  }
+
+  Future<void> deleteAll() async {
+    for (final c in chats) {
+      c.deleted = true;
+    }
+    chats.clear();
+    chat = AiChat();
+    await _saveChats();
+  }
+
+  Future<void> _saveChats() async {
+    _notify();
+    final data = jsonEncode([for (final c in chats) c.toJson()]);
+    await (await SharedPreferences.getInstance()).setString(_chatsKey, data);
+  }
+
+  void _loadChats(String? data) {
+    if (data == null) return;
+    try {
+      for (final c in jsonDecode(data) as List) {
+        chats.add(AiChat.fromJson(c as Map));
+      }
+    } catch (_) {
+      debugPrint('[AI] Riwayat obrolan tidak terbaca');
+    }
   }
 
   Future<void> load() async {
@@ -90,6 +157,7 @@ class AiService extends ChangeNotifier {
     if (groqModels.containsKey(m)) groqModel = m!;
     laptopUrl = p.getString('ai_laptop_url') ?? defaultLaptopUrl;
     laptopModel = p.getString('ai_laptop_model') ?? defaultLaptopModel;
+    _loadChats(p.getString(_chatsKey));
     try {
       _key = await _keys.read();
     } catch (_) {
@@ -111,7 +179,10 @@ class AiService extends ChangeNotifier {
     this.groqModel = groqModel ?? this.groqModel;
     this.laptopUrl = laptopUrl ?? this.laptopUrl;
     this.laptopModel = laptopModel?.trim() ?? this.laptopModel;
-    _history.clear();
+    // Isi obrolan dengan AI lama tidak ikut terkirim ke AI yang baru dipilih
+    for (final c in {...chats, chat}) {
+      c.context.clear();
+    }
     final p = await SharedPreferences.getInstance();
     await p.setString('ai_provider', provider.name);
     await p.setString('ai_groq_model', this.groqModel);
@@ -139,14 +210,15 @@ class AiService extends ChangeNotifier {
     return u.toString().replaceAll(RegExp(r'/+$'), '');
   }
 
-  Future<String> ask(String text) async {
+  Future<String> ask(String text, {AiChat? chat}) async {
+    final memory = (chat ?? this.chat).context;
     if (!ready) throw const AiException('AI belum diatur. Buka Pengaturan, bagian AI.');
     final user = {'role': 'user', 'content': text.length > 2000 ? text.substring(0, 2000) : text};
-    final reply = await _chat([..._history, user], 700);
-    _history
+    final reply = await _chat([...memory, user], 700);
+    memory
       ..add(user)
       ..add({'role': 'assistant', 'content': reply});
-    if (_history.length > _maxHistory) _history.removeRange(0, _history.length - _maxHistory);
+    if (memory.length > AiChat.maxContext) memory.removeRange(0, memory.length - AiChat.maxContext);
     return reply;
   }
 

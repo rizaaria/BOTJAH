@@ -304,6 +304,57 @@ void main() {
     c.s.dispose();
   });
 
+  test('hapus teman yang sedang luring: dia tahu saat muncul, lalu bisa berteman lagi', () async {
+    final (fb, _) = await berteman();
+    b.relay.set(false);
+    a.s.sendText(fb, 'dadah');
+    a.s.remove(fb);
+    await wait();
+    expect((a.s.friends.length, b.s.friends.length), (0, 1));
+    // Aplikasi Ana dibuka ulang: catatannya tetap ada
+    await a.s.saveNow();
+    a.s.dispose();
+    hub.relays.remove(a.relay);
+    await a.open();
+    b.relay.set(true);
+    await wait();
+    expect((b.s.friends.length, b.events.last), (0, 'bye'));
+    await berteman();
+    a.relay.set(false);
+    a.relay.set(true);
+    await wait();
+    expect((a.s.friends.length, b.s.friends.length), (1, 1), reason: 'kabar hapus yang lama tidak berlaku lagi');
+  });
+
+  test('yang dihapus mengajak lagi sebelum tahu', () async {
+    final (fb, _) = await berteman();
+    b.relay.set(false);
+    a.s.remove(fb);
+    await wait();
+    final i = await b.s.createInvite();
+    a.relay.set(false);
+    b.relay.set(true);
+    await wait();
+    expect(b.s.friends.length, 1);
+    a.relay.set(true);
+    await wait();
+    expect(b.s.friends.length, 0);
+    await a.s.join(i.code);
+    await wait();
+    await b.s.accept(b.s.requests.single);
+    await wait();
+    expect((a.s.friends.length, b.s.friends.length), (1, 1));
+  });
+
+  test('ajakan jadi pasangan bisa dibatalkan', () async {
+    final (fb, fa) = await berteman();
+    a.s.askCouple(fb);
+    await wait();
+    a.s.endCouple(fb);
+    await wait();
+    expect((fb.couple, fa.couple, b.events.last), (CoupleState.none, CoupleState.none, 'cx'));
+  });
+
   test('teman latihan membalas dan bisa jadi pasangan', () async {
     a.s.addPractice();
     final p = a.s.friends.single;

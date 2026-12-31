@@ -9,6 +9,7 @@ import '../services/social.dart';
 import '../theme.dart';
 import '../widgets/botjah_3d.dart';
 import '../widgets/ui.dart';
+import 'contacts_screen.dart';
 import 'couple_screen.dart';
 import 'friend_chat_screen.dart';
 
@@ -125,6 +126,15 @@ class _FriendsBody extends StatelessWidget {
       for (final f in s.friends.where((f) => f.couple == CoupleState.asked)) Padding(padding: const EdgeInsets.only(bottom: 10), child: CoupleAsk(f)),
       if (partner != null) CoupleCard(partner),
       Heading(partner == null ? 'Temanmu' : 'Teman lain', trailing: FilledButton.icon(onPressed: () => showAddFriend(context), icon: const Icon(Icons.person_add_rounded, size: 18), label: const Text('Tambah'))),
+      if (s.friends.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: OutlinedButton.icon(
+            onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ContactsScreen())),
+            icon: const Icon(Icons.contacts_rounded, size: 18),
+            label: Text('Kontak teman (${s.friends.length})'),
+          ),
+        ),
       if (others.isEmpty)
         Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -300,6 +310,12 @@ class _FriendTile extends StatelessWidget {
             toast(context, 'Pelukan untuk ${f.name}', icon: Icons.favorite_rounded);
           },
         ),
+        PopupMenuButton<String>(
+          tooltip: 'Atur ${f.name}',
+          color: AppColors.card,
+          onSelected: (x) => x == 'profile' ? openProfile(context, f) : askRemoveFriend(context, f),
+          itemBuilder: (_) => const [PopupMenuItem(value: 'profile', child: Text('Lihat profil')), PopupMenuItem(value: 'remove', child: Text('Hapus teman'))],
+        ),
       ]),
     );
   }
@@ -397,6 +413,7 @@ class CoupleCard extends StatelessWidget {
           icon: const Icon(Icons.chat_bubble_rounded, size: 18),
           label: Text(f.unread > 0 ? 'Buka obrolan (${f.unread} baru)' : 'Buka obrolan'),
         ),
+        TextButton(style: TextButton.styleFrom(foregroundColor: AppColors.ink), onPressed: () => openProfile(context, f), child: const Text('Atur pasangan')),
       ]),
     );
   }
