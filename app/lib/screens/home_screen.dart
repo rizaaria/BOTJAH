@@ -5,7 +5,9 @@ import '../models/botjah_device.dart';
 import '../services/botjah_link.dart';
 import '../services/progress.dart';
 import '../services/virtual_botjah.dart';
+import '../services/updates.dart';
 import '../theme.dart';
+import '../widgets/backdrop_box.dart';
 import '../widgets/botjah_3d.dart';
 import '../widgets/botjah_lcd.dart';
 import '../widgets/cat_face.dart';
@@ -72,18 +74,18 @@ class _Stage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final link = context.watch<BotjahLink>(), d = context.watch<BotjahDevice>(), p = context.read<Progress>();
-    final b = Backdrop.all[d.scene.clamp(0, Backdrop.all.length - 1)], v = link.demo ? link.virtual : null;
+    context.watch<Updates>(); // latar tambahan bisa datang belakangan
+    final b = Backdrop.of(d.scene), v = link.demo ? link.virtual : null;
     final fg = b.dark ? Colors.white : AppColors.ink;
     void pet() {
       if (v == null) link.pet();
       p.record(Act.pet);
     }
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 350),
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(30), gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [b.top, b.bottom])),
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
-      child: Column(children: [
+    return BackdropBox(
+      b,
+      radius: 30,
+      child: Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 14), child: Column(children: [
         Row(children: [
           _Toggle(faceOnly: d.faceOnly, onChanged: (x) => d.setLook(faceOnly: x)),
           const Spacer(),
@@ -114,7 +116,7 @@ class _Stage extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         const _LevelBar(),
-      ]),
+      ])),
     );
   }
 }

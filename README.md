@@ -17,6 +17,7 @@ Robot kecil berbentuk kucing untuk meja, bisa juga jadi gantungan kunci. Wajahny
 | [`3D Design/BOTJAH_Cangkang`](3D%20Design/BOTJAH_Cangkang) | Cangkang siap cetak (`STL_kucing`) dan pembuatnya |
 | [`Ekspresi/lcd_kucing`](Ekspresi/lcd_kucing) | Gambar 18 ekspresi wajah |
 | [`DAFTAR_BELANJA.md`](DAFTAR_BELANJA.md) | Komponen dan kisaran harga |
+| [`pembaruan`](pembaruan) | Latar tambahan, versi aplikasi, dan firmware yang dibaca aplikasi |
 | [`KEPERLUAN.md`](KEPERLUAN.md) | Yang masih kurang sampai siap dipakai penuh |
 
 ## Coba langsung

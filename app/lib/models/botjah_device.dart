@@ -69,7 +69,7 @@ class BotjahDevice extends ChangeNotifier {
   // Tampilan di aplikasi, samakan dengan hasil cetak
   String ears = 'klasik';
   String tail = 'kucing';
-  int scene = 0;
+  String scene = 'langit'; // Backdrop.id
   bool faceOnly = false;
 
   /// Bentuk alat aslinya, dibaca lewat Bluetooth. null: belum pernah terhubung.
@@ -161,7 +161,8 @@ class BotjahDevice extends ChangeNotifier {
     _deviceMac = prefs.getString('device_mac') ?? '';
     ears = earNames.containsKey(prefs.getString('ears')) ? prefs.getString('ears')! : 'klasik';
     tail = tailNames.containsKey(prefs.getString('tail')) ? prefs.getString('tail')! : 'kucing';
-    scene = prefs.getInt('scene') ?? 0;
+    // Sebelum 1.1.0 disimpan sebagai nomor urut
+    scene = prefs.getString('latar') ?? const ['langit', 'lemon', 'daun', 'sakura', 'laut', 'senja', 'malam', 'aurora'].elementAtOrNull(prefs.getInt('scene') ?? 0) ?? 'langit';
     faceOnly = prefs.getBool('face_only') ?? false;
     _bodyColor = prefs.getString('body_color') ?? 'hitam';
     if (!bodyColors.contains(_bodyColor)) _bodyColor = 'hitam';
@@ -199,7 +200,7 @@ class BotjahDevice extends ChangeNotifier {
     await _save();
   }
 
-  Future<void> setLook({String? ears, String? tail, int? scene, bool? faceOnly}) async {
+  Future<void> setLook({String? ears, String? tail, String? scene, bool? faceOnly}) async {
     this.ears = ears ?? this.ears;
     this.tail = tail ?? this.tail;
     this.scene = scene ?? this.scene;
@@ -216,7 +217,7 @@ class BotjahDevice extends ChangeNotifier {
     await prefs.setString('alarms', jsonEncode([for (final a in _alarms) a.toBlePaylad()]));
     await prefs.setString('ears', ears);
     await prefs.setString('tail', tail);
-    await prefs.setInt('scene', scene);
+    await prefs.setString('latar', scene);
     await prefs.setBool('face_only', faceOnly);
     real == null ? await prefs.remove('real_look') : await prefs.setStringList('real_look', [for (final b in real!.bytes) '$b']);
     info == null ? await prefs.remove('device_info') : await prefs.setStringList('device_info', [for (final b in info!.bytes) '$b']);

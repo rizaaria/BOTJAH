@@ -1,8 +1,9 @@
 #include "BLEManager.h"
 #include "../system/DeviceId.h"
 
-void BLEManager::begin(void (*onVoice)(const uint8_t*, size_t)) {
+void BLEManager::begin(void (*onVoice)(const uint8_t*, size_t), void (*onOta)(const uint8_t*, size_t)) {
     _onVoice = onVoice;
+    _onOta = onOta;
     _queue = xQueueCreate(8, sizeof(BleEvent));
 #ifndef BOTJAH_UJI
     const String name = DeviceId::bleName();
@@ -24,6 +25,8 @@ void BLEManager::begin(void (*onVoice)(const uint8_t*, size_t)) {
     _alarm = add(s, BLE_CHAR_ALARM_SYNC_UUID, W);
     _settings = add(s, BLE_CHAR_SETTINGS_UUID, W | R);
     _look = add(s, BLE_CHAR_LOOK_UUID, W | R);
+    _ota = add(s, BLE_CHAR_OTA_UUID, W | N);
+    _otaData = add(s, BLE_CHAR_OTA_DATA_UUID, W);
     uint8_t info[9];
     DeviceId::info(info);
     add(s, BLE_CHAR_INFO_UUID, R)->setValue(info, sizeof(info));
@@ -83,7 +86,8 @@ void BLEManager::onWrite(NimBLECharacteristic* c, NimBLEConnInfo&) {
     const uint8_t* d = v.data();
     const size_t n = v.size();
     if (!n) return;
-    if (c == _audio) { if (_onVoice) _onVoice(d, n); }
+    if (c == _otaData) { if (_onOta) _onOta(d, n); }
+    else if (c == _audio) { if (_onVoice) _onVoice(d, n); }
     else if (c == _time) post(BLE_EV_TIME, d, n);
     else if (c == _notif) post(BLE_EV_NOTIF, d, n);
     else if (c == _couple || c == _quick) post(BLE_EV_COUPLE, d, n);
@@ -91,6 +95,7 @@ void BLEManager::onWrite(NimBLECharacteristic* c, NimBLEConnInfo&) {
     else if (c == _alarm) post(BLE_EV_ALARM, d, n);
     else if (c == _settings) post(BLE_EV_SETTINGS, d, n);
     else if (c == _look) post(BLE_EV_LOOK, d, n);
+    else if (c == _ota) post(BLE_EV_OTA, d, n);
 }
 
 /// Antrean radio bisa penuh sesaat: coba lagi maks 20 ms (penampung mic 120 ms, jadi suara tidak terputus).
@@ -143,4 +148,12 @@ void BLEManager::setLevels(uint8_t brightness, uint8_t volume) {
 void BLEManager::setLook(const uint8_t look[3]) {
     const uint8_t p[4] = {1, look[0], look[1], look[2]};
     if (_look) _look->setValue(p, 4);
+}
+
+void BLEManager::sendOta(uint8_t code, uint32_t offset) {
+#ifdef BOTJAH_UJI
+    ujiOta = code; ujiOtaOffset = offset;
+#endif
+    const uint8_t p[5] = {code, (uint8_t)offset, (uint8_t)(offset >> 8), (uint8_t)(offset >> 16), (uint8_t)(offset >> 24)};
+    notify(_ota, p, sizeof(p));
 }

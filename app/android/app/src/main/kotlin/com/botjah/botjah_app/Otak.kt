@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.util.Log
 import io.flutter.embedding.engine.FlutterEngine
@@ -40,6 +41,14 @@ object Otak {
                         tampil(app, m.argument("tag") ?: "", m.argument("judul") ?: "", m.argument("isi") ?: "")
                         r.success(null)
                     }
+                    "tautan" -> r.success(
+                        try {
+                            app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(m.arguments as String)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            true
+                        } catch (e: Exception) { // tidak ada browser
+                            false
+                        }
+                    )
                     "hapus" -> {
                         manajer(app).cancel(m.arguments as? String, 2)
                         r.success(null)

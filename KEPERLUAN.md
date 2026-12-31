@@ -51,13 +51,13 @@ Sudah berjalan di Android tanpa server, dengan menjaga aplikasi tetap hidup. Kel
 
 ## 6. Dashboard admin
 
-Belum dibuat. Fiturnya terbagi dua, dan bagian pertama tidak butuh server.
+Tiga fitur pertama **sudah dibuat**, tanpa server (cara pakainya di [`pembaruan/README.md`](pembaruan/README.md)). Sisanya butuh server dan belum dibuat.
 
 | Fitur | Cara | Butuh server? |
 |---|---|---|
-| Tambah latar belakang | daftar latar di GitHub, diunduh aplikasi | tidak |
-| Pemberitahuan aplikasi versi baru | aplikasi mengecek GitHub Release | tidak |
-| Update firmware (OTA) | berkas firmware di GitHub Release, dikirim aplikasi ke alat lewat Bluetooth. Memori ESP32 sudah punya dua slot untuk ini | tidak |
+| Tambah latar belakang | **sudah**: `pembaruan/katalog.json`, dibaca aplikasi | tidak |
+| Pemberitahuan aplikasi versi baru | **sudah**: nomor versi di katalog yang sama, APK di GitHub Release | tidak |
+| Update firmware (OTA) | **sudah**, baru diuji di emulator: berkas di `pembaruan/`, dikirim aplikasi lewat Bluetooth | tidak |
 | Jumlah alat yang tersebar | alat didaftarkan memakai kode MAC saat pertama dipasangkan | ya |
 | Alat yang online | alat tidak memakai WiFi, jadi yang terlihat adalah kapan aplikasinya terakhir aktif | ya |
 | Pembayaran fitur lanjutan | lihat di bawah | ya |
@@ -71,7 +71,8 @@ Belum dibuat. Fiturnya terbagi dua, dan bagian pertama tidak butuh server.
 - Status "sudah bayar" harus diputuskan server, bukan aplikasi.
 
 **Keamanan:**
-- Firmware OTA wajib ditandatangani dan diperiksa alat, dan alat harus bisa kembali ke versi lama bila gagal. Bluetooth perlu kode pairing lebih dulu.
+- Firmware OTA sudah ditandatangani, diperiksa alat, dan kembali ke versi lama bila gagal menyala. Bluetooth belum memakai kode pairing: orang di dekat alat bisa menyambung dan memasang versi resmi yang lebih baru, tetapi tidak bisa memasang firmware buatan sendiri.
+- `code/kunci-firmware.pem` adalah kunci tanda tangannya. Cadangkan di luar laptop dan jangan dibagikan.
 - MAC bisa dilihat orang di sekitar dan bisa ditiru. Untuk membuktikan kepemilikan perlu kode aktivasi rahasia di tiap alat.
 - Pengguna harus diberi tahu dan menyetujui data yang dikirim. Isi pesan, suara, dan lokasi tidak perlu dikirim ke dashboard.
 
@@ -79,7 +80,7 @@ Belum dibuat. Fiturnya terbagi dua, dan bagian pertama tidak butuh server.
 
 1. Rakit satu alat dan uji bersama HP.
 2. Perbaiki hasil uji, tambah kode pairing.
-3. Buat update latar, aplikasi, dan firmware lewat GitHub (bagian 6, tanpa server).
+3. Coba update firmware lewat Bluetooth di alat asli (bagian 6).
 4. Pindah ke EMQX Serverless gratis, coba dengan 5-10 orang.
 5. Dashboard dengan Supabase gratis: jumlah alat dan yang aktif.
 6. Play Store dan uji 12 penguji.

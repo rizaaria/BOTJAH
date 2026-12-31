@@ -122,3 +122,13 @@ void Screens::popup(LGFX_Sprite& c, const NotificationManager& n, uint32_t now) 
     text(c, b.c_str(), y + 55, fm, COLOR_BG);
     for (int i = 0; pages > 1 && i < pages; i++) c.fillSmoothCircle(120 + (i * 2 - pages + 1) * 5, 220, 2, i == p ? COLOR_PINK : COLOR_OFF);
 }
+
+void Screens::updating(LGFX_Sprite& c, uint8_t p) {
+    char b[8];
+    snprintf(b, sizeof(b), "%d%%", p);
+    c.fillArc(120, 120, 108, 117, 0, 360, COLOR_PINK_DARK);
+    if (p) c.fillArc(120, 120, 108, 117, 270, 270 + p * 3.6f, COLOR_PINK);
+    text(c, "Memperbarui", 74, &fonts::FreeSansBold12pt7b, COLOR_YELLOW);
+    text(c, b, 122, &fonts::FreeSansBold24pt7b, COLOR_TEXT);
+    text(c, "Jangan dimatikan", 168, &fonts::FreeSans9pt7b, COLOR_MUTED);
+}

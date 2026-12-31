@@ -16,6 +16,7 @@
 #include "system/MenuSystem.h"
 #include "system/NotificationManager.h"
 #include "system/PowerManager.h"
+#include "system/OtaManager.h"
 
 // Dipakai bersama oleh main.cpp dan uji.cpp
 extern DisplayManager display;
@@ -28,6 +29,7 @@ extern MoodEngine mood;
 extern NotificationManager notif;
 extern MenuSystem menu;
 extern BLEManager ble;
+extern OtaManager ota;
 extern AppState state;
 void onEar(EarAction a);
 void onShake();

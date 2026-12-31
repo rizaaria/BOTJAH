@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'ble_types.dart';
+import 'ota_sender.dart';
 import 'voice_clip.dart';
 
 // Re-export types yang dipakai file lain via ble_service.dart
@@ -22,6 +23,8 @@ const _alarmSyncUuid    = 'b07a4009-1234-4321-abcd-000000000000';
 const _settingsUuid     = 'b07a400a-1234-4321-abcd-000000000000'; // [kecerahan %, volume %], 255 = tetap
 const _lookUuid         = 'b07a400b-1234-4321-abcd-000000000000'; // [1, warna, telinga, ekor]
 const _infoUuid         = 'b07a400c-1234-4321-abcd-000000000000'; // [1, MAC 6 byte, firmware mayor, minor]
+const _otaUuid          = 'b07a400d-1234-4321-abcd-000000000000'; // perintah dan jawaban update, lihat ota_sender.dart
+const _otaDataUuid      = 'b07a400e-1234-4321-abcd-000000000000'; // [posisi 4 byte][isi]
 
 class BleService extends ChangeNotifier {
   static const supported = true;
@@ -37,6 +40,7 @@ class BleService extends ChangeNotifier {
   BluetoothCharacteristic? _settingsChar;
   BluetoothCharacteristic? _lookChar;
   BluetoothCharacteristic? _infoChar;
+  BluetoothCharacteristic? _otaChar, _otaDataChar;
 
   BleConnectionState _state = BleConnectionState.disconnected;
   BleConnectionState get state => _state;
@@ -247,7 +251,7 @@ class BleService extends ChangeNotifier {
   }
 
   void _clearChars() {
-    _timeSyncChar = _notifChar = _coupleChar = _settingsChar = _lookChar = _infoChar = null;
+    _timeSyncChar = _notifChar = _coupleChar = _settingsChar = _lookChar = _infoChar = _otaChar = _otaDataChar = null;
     _audioChar = _walkieChar = _quickActionChar = _alarmChar = null;
   }
 
@@ -276,7 +280,40 @@ class BleService extends ChangeNotifier {
         if (uuid == _settingsUuid)     _settingsChar = c;
         if (uuid == _lookUuid)         _lookChar     = c;
         if (uuid == _infoUuid)         _infoChar     = c;
+        if (uuid == _otaDataUuid)      _otaDataChar  = c;
+        if (uuid == _otaUuid) {
+          _otaChar = c;
+          await _listen(c, _otaReplies.add);
+        }
       }
+    }
+  }
+
+  // ── Update firmware ──────────────────────────────────────────
+  final _otaReplies = StreamController<List<int>>.broadcast();
+
+  /// false: firmware di alat terlalu lama, harus lewat kabel USB dulu.
+  bool get canUpdate => isConnected && _otaChar != null && _otaDataChar != null;
+
+  Future<void> updateFirmware(Uint8List package, void Function(double) onProgress) async {
+    final c = _otaChar, d = _otaDataChar, dev = _device;
+    if (!canUpdate || c == null || d == null || dev == null) throw const OtaError(0);
+    await _setFast(true);
+    try {
+      await OtaSender(
+        control: (x) => c.write(x, withoutResponse: false),
+        data: (x) => d.write(x, withoutResponse: true),
+        replies: _otaReplies.stream,
+        chunk: (dev.mtuNow - 7).clamp(16, 240), // 3 byte kepala BLE + 4 byte posisi
+      ).send(package, onProgress);
+      // Firmware baru bisa punya layanan baru, jadi daftar lama yang disimpan Android dibuang
+      if (defaultTargetPlatform == TargetPlatform.android) await dev.clearGattCache();
+    } on OtaError {
+      rethrow;
+    } catch (e) {
+      debugPrint('[BLE] Sesudah update: $e'); // firmware sudah terkirim
+    } finally {
+      if (isConnected) await _setFast(false);
     }
   }
 
@@ -371,6 +408,7 @@ class BleService extends ChangeNotifier {
     _connSub?.cancel();
     _scanningSub?.cancel();
     _again?.cancel();
+    _otaReplies.close();
     super.dispose();
   }
 }

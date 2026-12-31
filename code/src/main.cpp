@@ -17,6 +17,7 @@ BLEManager          ble;
 MoodEngine          mood;
 MenuSystem          menu;
 NotificationManager notif;
+OtaManager          ota;
 
 AppState state = STATE_FACE;
 static uint32_t lastActivity = 0, ringStart = 0, recordStart = 0, settingsChanged = 0;
@@ -79,6 +80,7 @@ static void runMenu() {
 }
 
 void onEar(EarAction a) {
+    if (ota.active()) return;
     if (a >= EAR_RELEASE_RIGHT) {
         if (a == EAR_RELEASE_RIGHT) stopRecording();
         return;
@@ -138,6 +140,7 @@ void onEar(EarAction a) {
 }
 
 void onShake() {
+    if (ota.active()) return;
     touchActivity();
     if (state == STATE_ALARM_ACTIVE) return;
     state = STATE_FACE;
@@ -146,6 +149,21 @@ void onShake() {
 }
 
 // ── Perintah dari aplikasi ───────────────────────────────────
+static int32_t secondsToAlarm() { return rtc.valid() ? alarms.secondsToNext(rtc.now()) : -1; }
+
+static void startUpdate(const BleEvent& e) {
+    const int32_t s = secondsToAlarm();
+    OtaReply block = OTA_OK;
+    if (battery.present() && battery.percent() < OTA_MIN_BATTERY) block = OTA_ERR_BATTERY;
+    else if (state == STATE_ALARM_ACTIVE || (s >= 0 && s < 300)) block = OTA_ERR_ALARM;
+    ota.command(e.data, e.len, block);
+    if (!ota.active()) return;
+    stopRecording();
+    audio.stop();       // menulis flash menghentikan suara sesaat
+    notif.dismiss();
+    state = STATE_FACE;
+}
+
 void onBle(const BleEvent& e) {
     const bool ringing = state == STATE_ALARM_ACTIVE;
     switch (e.type) {
@@ -155,6 +173,10 @@ void onBle(const BleEvent& e) {
             break;
         case BLE_EV_DISCONNECTED:
             stopRecording();
+            ota.cancel();
+            break;
+        case BLE_EV_OTA:
+            startUpdate(e);
             break;
         case BLE_EV_STATUS_WANTED:
             ble.sendStatus(battery.percent(), mood.mood());
@@ -229,8 +251,6 @@ static void checkAlarm(uint32_t now) {
     audio.play((Sound)(SOUND_ALARM_1 + alarms.get(slot).tone), true);
 }
 
-static int32_t secondsToAlarm() { return rtc.valid() ? alarms.secondsToNext(rtc.now()) : -1; }
-
 static void goToSleep(bool withAlarm) {
     saveSettings();
     audio.stop();
@@ -254,6 +274,7 @@ static void managePower(uint32_t idle) {
 void drawFrame(uint32_t now) {
     LGFX_Sprite& c = display.canvas();
     c.fillScreen(COLOR_BG);
+    if (ota.active()) { Screens::updating(c, ota.percent()); display.push(); return; }
     switch (state) {
         case STATE_FACE:       face.draw(); break;
         case STATE_CLOCK:      Screens::clock(c, rtc.now(), rtc.valid()); break;
@@ -300,6 +321,7 @@ static void render(uint32_t now, uint32_t idle) {
     key = key * 31 + state;
     key = key * 31 + (notif.active() ? notif.serial() + 1 + notif.page(now) * 256 : 0);
     key = key * 31 + menu.selected() + brightness * 7 + audio.volume() * 11 + audio.muted() * 13 + ble.isOn() * 17;
+    if (ota.active()) key = 0x07A00000 + ota.percent();
     if (key == lastKey && !first) return;
     lastKey = key;
     lastFrame = now;
@@ -329,7 +351,8 @@ void setup() {
 #ifndef BOTJAH_UJI
     battery.begin();
 #endif
-    ble.begin([](const uint8_t* d, size_t n) { audio.pushVoice(d, n); });
+    ble.begin([](const uint8_t* d, size_t n) { if (!ota.active()) audio.pushVoice(d, n); }, [](const uint8_t* d, size_t n) { ota.data(d, n); });
+    ota.begin([](OtaReply r, uint32_t offset) { ble.sendOta(r, offset); });
     ears.setCallback(onEar);
     mic.setCallback([](const uint8_t* d, size_t n) { ble.sendVoice(d, n); });
     loadSettings();
@@ -346,7 +369,10 @@ void setup() {
 void tick() {
     BleEvent e;
     while (ble.poll(e)) onBle(e);
+    ota.update();
     const uint32_t now = millis();      // sesudah semua perintah, supaya tidak lebih tua dari waktu mulai pesan/rekaman
+
+    if (ota.active()) { touchActivity(); render(now, 0); return; }
 
     static uint32_t lastClock = 0;
     if (now - lastClock >= 200) { lastClock = now; rtc.update(); checkAlarm(now); }

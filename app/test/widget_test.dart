@@ -10,6 +10,7 @@ import 'package:botjah_app/services/voice_clip.dart';
 import 'package:botjah_app/services/progress.dart' hide Badge;
 import 'package:botjah_app/services/notif.dart';
 import 'package:botjah_app/services/social.dart';
+import 'package:botjah_app/services/updates.dart';
 import 'package:botjah_app/widgets/botjah_3d.dart';
 import 'social_test.dart' show FakeRelay, Hub, MemSeed;
 import 'package:botjah_app/widgets/cat_face.dart';
@@ -42,7 +43,7 @@ Map<String, Object> isi(String t) => {
       ]
     };
 
-Future<BotjahLink> open(WidgetTester t, {Map<String, Object> prefs = const {}, AiService? ai, Notif? notif}) async {
+Future<BotjahLink> open(WidgetTester t, {Map<String, Object> prefs = const {}, AiService? ai, Notif? notif, Updates? updates}) async {
   t.view.physicalSize = const Size(390, 844);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
@@ -51,9 +52,10 @@ Future<BotjahLink> open(WidgetTester t, {Map<String, Object> prefs = const {}, A
   await device.load();
   final progress = Progress();
   await progress.load();
+  await updates?.load();
   final social = Social(device: device, progress: progress, seed: MemSeed(), relay: (_) => FakeRelay(Hub()));
   await t.pumpWidget(botjahProviders(device,
-      ai: ai ?? AiService(keys: FakeKeys()), progress: progress, social: social, notif: notif, inbox: Inbox(play: (w) async => played.add(w)), child: const BotjahApp()));
+      ai: ai ?? AiService(keys: FakeKeys()), progress: progress, social: social, notif: notif, updates: updates, inbox: Inbox(play: (w) async => played.add(w)), child: const BotjahApp()));
   await t.pump();
   return t.element(find.byType(AppRoot)).read<BotjahLink>();
 }
@@ -244,12 +246,12 @@ void main() {
     await reveal(t, find.byKey(const ValueKey('latar-1')));
     await t.tap(find.byKey(const ValueKey('latar-2')));
     await settle(t);
-    expect(link.device.scene, 0);
+    expect(link.device.scene, 'langit');
     await t.tap(find.byKey(const ValueKey('latar-1')));
     await settle(t);
     final again = BotjahDevice();
     await again.load();
-    expect((again.ears, again.bodyColor, again.scene), ('kelinci', 'oren', 1));
+    expect((again.ears, again.bodyColor, again.scene), ('kelinci', 'oren', 'lemon'));
     await close(t);
   });
 

@@ -11,6 +11,7 @@ import 'services/inbox.dart';
 import 'services/notif.dart';
 import 'services/progress.dart' hide Badge;
 import 'services/social.dart';
+import 'services/updates.dart';
 import 'models/botjah_device.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/home_screen.dart';
@@ -25,18 +26,21 @@ void main() async {
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(['Nunito'], await rootBundle.loadString('assets/fonts/OFL.txt'));
   });
-  final botjah = BotjahDevice(), ai = AiService(), progress = Progress(), notif = Notif();
-  await Future.wait([botjah.load(), ai.load(), progress.load(), notif.load()]);
+  final botjah = BotjahDevice(), ai = AiService(), progress = Progress(), notif = Notif(), updates = Updates();
+  await Future.wait([botjah.load(), ai.load(), progress.load(), notif.load(), updates.load()]);
   final social = Social(device: botjah, progress: progress);
   if (notif.headless) social.setForeground(false);
-  notif.onBeat = social.beat;
+  notif.onBeat = () {
+    social.beat();
+    updates.check(); // paling sering tiap 12 jam
+  };
   await social.load();
-  runApp(botjahProviders(botjah, ai: ai, progress: progress, social: social, notif: notif, child: const BotjahApp()));
+  runApp(botjahProviders(botjah, ai: ai, progress: progress, social: social, notif: notif, updates: updates, child: const BotjahApp()));
 }
 
 /// Service dibuat di sini, bukan di dalam `create`, karena BotjahLink langsung
 /// mengirim status dan itu tidak boleh terjadi saat widget sedang dibangun.
-Widget botjahProviders(BotjahDevice device, {required Widget child, AiService? ai, Inbox? inbox, Progress? progress, Social? social, Notif? notif}) {
+Widget botjahProviders(BotjahDevice device, {required Widget child, AiService? ai, Inbox? inbox, Progress? progress, Social? social, Notif? notif, Updates? updates}) {
   final ble = BleService();
   final link = BotjahLink(ble: ble, device: device, inbox: inbox);
   final p = progress ?? Progress();
@@ -50,6 +54,7 @@ Widget botjahProviders(BotjahDevice device, {required Widget child, AiService? a
       ChangeNotifierProvider(create: (_) => link, lazy: false),
       ChangeNotifierProvider(create: (_) => p, lazy: false),
       ChangeNotifierProvider(create: (_) => notif ?? Notif(supported: false), lazy: false),
+      ChangeNotifierProvider(create: (_) => updates ?? Updates(enabled: false), lazy: false),
       ChangeNotifierProvider(create: (_) => s, lazy: false),
     ],
     child: child,
@@ -86,6 +91,7 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
   late final _progress = context.read<Progress>();
   late final _social = context.read<Social>();
   late final _notif = context.read<Notif>();
+  late final _updates = context.read<Updates>();
   late bool _visible = !_notif.headless;
   Timer? _minute;
 
@@ -104,6 +110,9 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
       if (!mounted) return;
       _context();
       _notif.onOpen = _openTarget;
+      _updates
+        ..onNew = ((v) => _say('Aplikasi versi $v tersedia. Buka Pengaturan untuk mengunduh.', Icons.system_update_rounded, target: 'botjah', title: 'Versi baru BOTJAH'))
+        ..check();
     });
     _device.addListener(_context);
     _minute = Timer.periodic(const Duration(minutes: 1), (_) => _progress.roll());
@@ -127,6 +136,7 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
       _social.setForeground(true);
       if (_social.openChat != null) _readOpen();
       _link.ble.retry();
+      _updates.check();
       _notif
         ..clear('botjah')
         ..refresh();
@@ -220,6 +230,7 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
     final paired = context.select<BotjahDevice, bool>((d) => d.deviceMac.isNotEmpty);
     if (!paired) return const OnboardingScreen();
     final gifts = context.select<Progress, int>((p) => p.waiting), unread = context.select<Social, int>((s) => s.unread);
+    final u = context.watch<Updates>(), news = (u.app == null ? 0 : 1) + (u.firmwareFor(context.watch<BotjahDevice>()) == null ? 0 : 1);
     Widget icon(IconData i, int n) => Badge.count(count: n, isLabelVisible: n > 0, backgroundColor: AppColors.pink, child: Icon(i));
     return Scaffold(
       body: IndexedStack(index: _tab, children: [
@@ -232,7 +243,7 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
           const NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Beranda'),
           NavigationDestination(icon: icon(Icons.flag_rounded, gifts), label: 'Misi'),
           NavigationDestination(icon: icon(Icons.group_rounded, unread), label: 'Teman'),
-          const NavigationDestination(icon: Icon(Icons.tune_rounded), label: 'Pengaturan'),
+          NavigationDestination(icon: icon(Icons.tune_rounded, news), label: 'Pengaturan'),
         ],
       )),
     );

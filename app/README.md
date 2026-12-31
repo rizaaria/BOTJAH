@@ -28,10 +28,15 @@ Warna, telinga, dan ekor bawaan ada di `code/include/config.h` (`DEFAULT_COLOR`,
 
 Dibaca dari `...400c` (9 byte: versi 1, MAC 6 byte, versi firmware mayor dan minor) lewat `DeviceInfo`.
 
+## Pembaruan (`lib/services/updates.dart`)
+
+Katalog dicek paling sering tiap 12 jam dan disimpan untuk dipakai offline. Firmware dikirim oleh `ota_sender.dart` per blok 4 KB lewat `...400d` (perintah dan jawaban) dan `...400e` (isi). Aturannya ada di `code/src/system/OtaManager.h`.
+
 ## Merilis APK
 
-1. Naikkan `version` di `pubspec.yaml` (angka sesudah `+` wajib naik), lalu bangun APK release.
-2. Unggah sebagai `BOTJAH.apk` ke GitHub Release.
+1. Naikkan `version` di `pubspec.yaml` (angka sesudah `+` wajib naik), `appVersion` di `lib/services/updates.dart`, dan `aplikasi.versi` di `../pembaruan/katalog.json`. `flutter test` gagal bila ketiganya berbeda.
+2. Bangun APK release dan unggah sebagai `BOTJAH.apk` ke GitHub Release (jangan dicentang pre-release).
+3. Baru sesudah itu push `katalog.json`, supaya kabar versi baru tidak mendahului berkasnya.
 
 Kunci tanda tangan ada di `android/botjah-rilis.jks` dan `android/key.properties`, tidak masuk git. Cadangkan keduanya: tanpa kunci yang sama, versi baru tidak bisa menimpa versi lama.
 

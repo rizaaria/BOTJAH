@@ -1,0 +1,51 @@
+{
+  "aplikasi": {
+    "versi": "1.1.0",
+    "catatan": "Latar baru dan update firmware lewat Bluetooth."
+  },
+  "latar": [
+    {
+      "id": "permen",
+      "nama": "Permen",
+      "level": 1,
+      "atas": "#FFC2E2",
+      "bawah": "#FFF0D9",
+      "lantai": "#F29AC6",
+      "motif": "hati"
+    },
+    {
+      "id": "salju",
+      "nama": "Salju",
+      "level": 2,
+      "atas": "#8FB8E8",
+      "bawah": "#EDF5FF",
+      "lantai": "#B4CDEB",
+      "motif": "salju"
+    },
+    {
+      "id": "galaksi",
+      "nama": "Galaksi",
+      "level": 5,
+      "atas": "#1A1038",
+      "bawah": "#6B3FA0",
+      "lantai": "#150C2E",
+      "gelap": true,
+      "motif": "bintang"
+    },
+    {
+      "id": "akuarium",
+      "nama": "Akuarium",
+      "level": 6,
+      "atas": "#0E5A8A",
+      "bawah": "#4FC3D9",
+      "lantai": "#0B4468",
+      "gelap": true,
+      "motif": "gelembung"
+    }
+  ],
+  "firmware": {
+    "versi": "4.3",
+    "berkas": "firmware-4.3.bin",
+    "catatan": "Bisa diperbarui lewat Bluetooth."
+  }
+}

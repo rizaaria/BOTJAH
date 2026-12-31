@@ -88,6 +88,9 @@ class Notif extends ChangeNotifier {
     await refresh();
   }
 
+  /// Buka di browser HP. false bila tidak bisa.
+  Future<bool> openLink(String url) async => supported && await _call<bool>('tautan', url) == true;
+
   void show(String target, String title, String body) {
     if (supported) _call<void>('tampil', {'tag': target, 'judul': title, 'isi': body});
   }

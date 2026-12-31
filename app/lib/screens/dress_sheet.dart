@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 import '../models/botjah_device.dart';
 import '../services/botjah_link.dart';
 import '../services/progress.dart';
+import '../services/updates.dart';
 import '../theme.dart';
+import '../widgets/backdrop_box.dart';
 import '../widgets/botjah_3d.dart';
 import '../widgets/ui.dart';
 
@@ -70,7 +72,8 @@ class _Dress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = context.watch<BotjahDevice>(), p = context.watch<Progress>();
-    final b = Backdrop.all[d.scene.clamp(0, Backdrop.all.length - 1)];
+    context.watch<Updates>(); // latar tambahan bisa datang belakangan
+    final b = Backdrop.of(d.scene);
     void did(void Function() f) {
       f();
       p.record(Act.dress);
@@ -97,10 +100,10 @@ class _Dress extends StatelessWidget {
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(26), gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [b.top, b.bottom])),
-            padding: const EdgeInsets.all(10),
-            child: Center(child: Botjah3D(color: d.bodyColor, ears: d.ears, tail: d.tail, mood: MoodType.happy, size: 210, freeTurn: true, floor: b.floor)),
+          BackdropBox(
+            b,
+            radius: 26,
+            child: Padding(padding: const EdgeInsets.all(10), child: Center(child: Botjah3D(color: d.bodyColor, ears: d.ears, tail: d.tail, mood: MoodType.happy, size: 210, freeTurn: true, floor: b.floor))),
           ),
           if (d.real != null) _RealLook(d),
           label('Warna badan'),
@@ -135,24 +138,25 @@ class _Dress extends StatelessWidget {
             for (final (i, x) in Backdrop.all.indexed)
               Semantics(
                 button: true,
-                selected: d.scene == i,
+                selected: b.id == x.id,
                 label: p.level >= x.level ? 'Latar ${x.name}' : 'Latar ${x.name}, terbuka di level ${x.level}',
                 excludeSemantics: true,
                 child: GestureDetector(
                   key: ValueKey('latar-$i'),
-                  onTap: p.level >= x.level ? () => did(() => d.setLook(scene: i)) : null,
+                  onTap: p.level >= x.level ? () => did(() => d.setLook(scene: x.id)) : null,
                   child: SizedBox(
                     width: 72,
                     child: Column(children: [
-                      Container(
+                      SizedBox(
                         height: 52,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(width: 3, color: d.scene == i ? AppColors.ink : Colors.transparent),
-                          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [x.top, x.bottom]),
+                        width: 72,
+                        child: BackdropBox(
+                          x,
+                          radius: 16,
+                          small: true,
+                          border: b.id == x.id ? Border.all(width: 3, color: AppColors.ink) : null,
+                          child: Center(child: p.level >= x.level ? null : Icon(Icons.lock_rounded, size: 20, color: x.dark ? Colors.white : AppColors.ink)),
                         ),
-                        child: p.level >= x.level ? null : Icon(Icons.lock_rounded, size: 20, color: x.dark ? Colors.white : AppColors.ink),
                       ),
                       const SizedBox(height: 3),
                       Text(p.level >= x.level ? x.name : 'Level ${x.level}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.ink2)),

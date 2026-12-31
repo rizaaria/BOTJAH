@@ -30,23 +30,39 @@ class AppColors {
   static const okBg = Color(0xFFDBF4E6);
 }
 
+enum Motif { polos, hati, bintang, salju, gelembung }
+
 /// Latar panggung BOTJAH. Terbuka seiring level.
 class Backdrop {
   final String name;
   final int level;
   final Color top, bottom, floor;
   final bool dark;
-  const Backdrop(this.name, this.level, this.top, this.bottom, this.floor, [this.dark = false]);
+  final Motif motif;
+  final String? _id;
+  const Backdrop(this.name, this.level, this.top, this.bottom, this.floor, {this.dark = false, this.motif = Motif.polos, String? id}) : _id = id;
+  String get id => _id ?? name.toLowerCase();
 
-  static const all = [
+  /// Bawaan ditambah yang diunduh (services/updates.dart), urut level.
+  static List<Backdrop> get all => _all;
+  static List<Backdrop> _all = builtIn;
+  static set extra(List<Backdrop> l) {
+    final seen = {for (final b in builtIn) b.id};
+    _all = [...builtIn, for (final b in l) if (seen.add(b.id)) b]..sort((a, b) => a.level - b.level);
+  }
+
+  /// Latar yang sudah tidak ada kembali ke yang pertama.
+  static Backdrop of(String id) => _all.where((b) => b.id == id).firstOrNull ?? builtIn.first;
+
+  static const builtIn = [
     Backdrop('Langit', 1, Color(0xFFBFD9FF), Color(0xFFE9F1FF), Color(0xFF9DBDEB)),
     Backdrop('Lemon', 2, Color(0xFFFFE06B), Color(0xFFFFF4C4), Color(0xFFEBC23F)),
     Backdrop('Daun', 3, Color(0xFFA9E0B4), Color(0xFFE2F6E3), Color(0xFF7FC48E)),
     Backdrop('Sakura', 4, Color(0xFFFFBFD2), Color(0xFFFFEAF0), Color(0xFFF097B3)),
     Backdrop('Laut', 5, Color(0xFF7FD6DB), Color(0xFFDCF6F5), Color(0xFF4FB5BC)),
     Backdrop('Senja', 6, Color(0xFFFF9E7A), Color(0xFFFFDDB5), Color(0xFFDD7853)),
-    Backdrop('Malam', 7, Color(0xFF231C52), Color(0xFF5A4FA8), Color(0xFF1B153F), true),
-    Backdrop('Aurora', 9, Color(0xFF123A4D), Color(0xFF3FA58B), Color(0xFF0D2B3A), true),
+    Backdrop('Malam', 7, Color(0xFF231C52), Color(0xFF5A4FA8), Color(0xFF1B153F), dark: true),
+    Backdrop('Aurora', 9, Color(0xFF123A4D), Color(0xFF3FA58B), Color(0xFF0D2B3A), dark: true),
   ];
 }
 

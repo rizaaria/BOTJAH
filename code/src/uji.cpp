@@ -4,6 +4,10 @@
 #include <Preferences.h>
 #include "botjah.h"
 #include "system/DeviceId.h"
+#include <esp_flash.h>
+#include <esp_image_format.h>
+#include <mbedtls/ecdsa.h>
+#include <mbedtls/sha256.h>
 
 static int s_fail = 0, s_pass = 0;
 static void cek(bool ok, const char* nama) { ok ? s_pass++ : s_fail++; Serial.printf("%s %s\n", ok ? "LULUS" : "GAGAL", nama); }
@@ -50,7 +54,124 @@ static BleEvent pesan(const char* judul, const char* isi) {
     memcpy(e.data + 1, judul, strlen(judul)); memcpy(e.data + 1 + strlen(judul), isi, strlen(isi)); return e;
 }
 
+// ── Update firmware ──────────────────────────────────────────
+// Kunci sekali pakai dan kepala buatan tools/rilis_firmware.py: memastikan kedua sisi memakai format yang sama
+static const uint8_t UJI_KUNCI[65] = {
+    0x04, 0xE5, 0x17, 0x56, 0x03, 0x65, 0xCE, 0xF8, 0xF6, 0xCE, 0xC0, 0xDF, 0xBF, 0x3A, 0xD4, 0xDC,
+    0x5B, 0xB8, 0xC6, 0x55, 0xAA, 0xE7, 0xE2, 0xD7, 0xCD, 0xE2, 0x38, 0x4C, 0x97, 0xC5, 0xBA, 0x52,
+    0x29, 0x53, 0x54, 0x6E, 0x95, 0x8C, 0xDD, 0xEF, 0x77, 0x88, 0x69, 0xB0, 0xC7, 0xFE, 0xE5, 0xC2,
+    0xC5, 0x6C, 0xA3, 0x5E, 0xD7, 0xBC, 0x17, 0x9D, 0xDA, 0xF9, 0x21, 0x33, 0x91, 0x93, 0xA9, 0xBA,
+    0xE6};
+static const uint8_t UJI_KEPALA[108] = {     // versi 9.1, isi "contoh"
+    0x42, 0x4A, 0x46, 0x57, 0x01, 0x09, 0x01, 0x00, 0x06, 0x00, 0x00, 0x00, 0x77, 0xFF, 0xC4, 0xCB,
+    0x69, 0xB6, 0x36, 0x0F, 0x27, 0xE0, 0x4A, 0xDA, 0xA1, 0x30, 0x51, 0x1F, 0xD6, 0xFB, 0x54, 0x9D,
+    0x63, 0x2D, 0x7D, 0x5B, 0x38, 0xF9, 0x8B, 0x92, 0xC0, 0xED, 0x2D, 0x35, 0xE3, 0xB2, 0xD4, 0x0D,
+    0x30, 0xC5, 0x11, 0xFF, 0xB1, 0xCF, 0xB4, 0x81, 0x7B, 0x01, 0x18, 0xC9, 0xD3, 0xD5, 0xD8, 0xAD,
+    0x4C, 0x7C, 0x37, 0x54, 0x15, 0x7D, 0x69, 0x56, 0xBB, 0xC3, 0xB2, 0x4E, 0xDC, 0xD0, 0xDC, 0xBD,
+    0x93, 0x59, 0x7D, 0x7A, 0x36, 0x5E, 0xF8, 0x1D, 0x4F, 0xED, 0xC9, 0x8B, 0xBF, 0x83, 0x97, 0x96,
+    0x49, 0x59, 0x67, 0x48, 0x53, 0xA9, 0xDC, 0x84, 0x77, 0x64, 0x38, 0x96};
+
+static mbedtls_ecp_keypair s_kunci;
+static uint8_t s_publik[65];
+static int acak(void*, unsigned char* b, size_t n) { esp_fill_random(b, n); return 0; }
+
+static void buatKunci() {
+    size_t n;
+    mbedtls_ecp_keypair_init(&s_kunci);
+    mbedtls_ecp_gen_key(MBEDTLS_ECP_DP_SECP256R1, &s_kunci, acak, nullptr);
+    mbedtls_ecp_point_write_binary(&s_kunci.MBEDTLS_PRIVATE(grp), &s_kunci.MBEDTLS_PRIVATE(Q), MBEDTLS_ECP_PF_UNCOMPRESSED, &n, s_publik, 65);
+}
+
+static BleEvent mulai(uint8_t mayor, uint8_t minor, uint32_t ukuran, const uint8_t hash[32]) {
+    BleEvent e; e.type = BLE_EV_OTA; e.len = 109; e.data[0] = 1;
+    uint8_t* h = e.data + 1; uint8_t x[32];
+    memcpy(h, "BJFW\x01", 5); h[5] = mayor; h[6] = minor; h[7] = 0; memcpy(h + 8, &ukuran, 4); memcpy(h + 12, hash, 32);
+    mbedtls_sha256(h, 44, x, 0);
+    mbedtls_mpi r, s; mbedtls_mpi_init(&r); mbedtls_mpi_init(&s);
+    mbedtls_ecdsa_sign(&s_kunci.MBEDTLS_PRIVATE(grp), &r, &s, &s_kunci.MBEDTLS_PRIVATE(d), x, 32, acak, nullptr);
+    mbedtls_mpi_write_binary(&r, h + 44, 32); mbedtls_mpi_write_binary(&s, h + 76, 32);
+    mbedtls_mpi_free(&r); mbedtls_mpi_free(&s);
+    return e;
+}
+
+/// Kirim isi partisi seperti aplikasi. rusak = posisi byte yang diubah, hilang = tiap paket ke-n tidak sampai.
+static bool kirim(const esp_partition_t* p, uint32_t ukuran, uint32_t rusak = UINT32_MAX, int hilang = 0) {
+    static uint8_t b[244];
+    int k = 0, ulang = 0;
+    while (ble.ujiOta == OTA_OK && ulang < 20) {
+        const uint32_t blok = ble.ujiOtaOffset, akhir = min(blok + (uint32_t)OtaManager::BLOCK, ukuran);
+        ble.ujiOta = 0;
+        for (uint32_t a = blok; a < akhir; a += 240) {
+            const uint32_t n = min((uint32_t)240, akhir - a);
+            if (hilang && ++k % hilang == 0) continue;
+            memcpy(b, &a, 4); esp_partition_read(p, a, b + 4, n);
+            if (rusak >= a && rusak < a + n) b[4 + rusak - a] ^= 1;
+            ota.data(b, n + 4);
+        }
+        ota.update();
+        if (!ble.ujiOta) { ble.ujiOta = OTA_OK; ble.ujiOtaOffset = blok; ulang++; } else ulang = 0;    // tidak dijawab: ulangi blok
+    }
+    return ble.ujiOta == OTA_DONE;
+}
+
+static int tahap(int isi = -1) {
+    Preferences p; p.begin("uji", false);
+    if (isi >= 0) { p.putInt("tahap", isi); p.putInt("lulus", s_pass); p.putInt("gagal", s_fail); }
+    else { s_pass += p.getInt("lulus", 0); s_fail += p.getInt("gagal", 0); }
+    const int t = p.getInt("tahap", 0); p.end(); return t;
+}
+static bool slot(const char* n) { return !strcmp(esp_ota_get_running_partition()->label, n); }
+static bool menunggu() { esp_ota_img_states_t s; return esp_ota_get_state_partition(esp_ota_get_running_partition(), &s) == ESP_OK && s == ESP_OTA_IMG_PENDING_VERIFY; }
+
+static void ujiUpdate() {
+    cek(OtaManager::verify(UJI_KEPALA, UJI_KUNCI), "tanda tangan dari rilis_firmware.py diterima");
+    { uint8_t h[108]; int lolos = 0;
+      for (int i : {4, 5, 6, 8, 12, 43, 44, 107}) { memcpy(h, UJI_KEPALA, 108); h[i] ^= 1; lolos += OtaManager::verify(h, UJI_KUNCI); }
+      cek(!lolos, "kepala yang diubah ditolak"); }
+    buatKunci();
+    const esp_partition_t* p = esp_ota_get_running_partition();
+    esp_partition_pos_t pos = {p->address, p->size}; esp_image_metadata_t m = {}; m.start_addr = p->address;
+    esp_image_get_metadata(&pos, &m);
+    const uint32_t n = m.image_len;
+    uint8_t h[32], b[256]; mbedtls_sha256_context c; mbedtls_sha256_init(&c); mbedtls_sha256_starts(&c, 0);
+    for (uint32_t a = 0; a < n; a += 256) { const uint32_t k = min((uint32_t)256, n - a); esp_partition_read(p, a, b, k); mbedtls_sha256_update(&c, b, k); }
+    mbedtls_sha256_finish(&c, h);
+    Serial.printf("(firmware uji %u byte)\n", n);
+    ble.ujiSambung(true);
+    onBle(mulai(9, 0, n, h)); cek(ble.ujiOta == OTA_ERR_SIGNATURE && !ota.active(), "firmware bertanda tangan orang lain ditolak");
+    ota.ujiKey = s_publik;
+    onBle(mulai(4, 0, n, h)); cek(ble.ujiOta == OTA_ERR_VERSION, "versi lama ditolak");
+    onBle(mulai(9, 0, 3000000, h)); cek(ble.ujiOta == OTA_ERR_SIZE, "berkas terlalu besar ditolak");
+    onBle(mulai(9, 0, n, h)); cek(ble.ujiOta == OTA_OK && ota.active(), "update dimulai");
+    onEar(EAR_CLICK_BOTH); cek(state == STATE_FACE, "telinga diabaikan selama update");
+    onBle(ev(BLE_EV_DISCONNECTED, {})); cek(ble.ujiOta == OTA_ERR_STOPPED && !ota.active(), "HP menjauh = batal");
+    onBle(mulai(9, 0, 9000, h)); cek(!kirim(p, 9000) && ble.ujiOta == OTA_ERR_HASH, "isi tidak lengkap ditolak");
+    onBle(mulai(9, 0, n, h)); cek(!kirim(p, n, n / 2) && ble.ujiOta == OTA_ERR_HASH, "satu bit rusak ditolak");
+    cek(esp_ota_get_boot_partition() == p, "sesudah gagal tetap memakai firmware lama");
+    onBle(mulai(9, 0, n, h)); cek(kirim(p, n, UINT32_MAX, 97), "update berhasil walau ada paket hilang");
+    foto("update");
+    cek(esp_ota_get_boot_partition() != p, "firmware baru dipilih");
+    tahap(1); Serial.println("(menyala ulang)"); run(5000);
+    cek(false, "menyala ulang sendiri");
+}
+
+/// Sesudah menyala ulang: tahap 1 di firmware baru, tahap 2 kembali ke lama karena belum dinyatakan sehat, tahap 3 baru dan menetap.
+static void lanjutUpdate() {
+    const int t = tahap();
+    if (!t) return;
+    if (t == 1) { cek(slot("app1") && menunggu(), "berjalan di firmware baru, menunggu dinyatakan sehat"); tahap(2); ESP.restart(); }
+    if (t == 2) { cek(slot("app0"), "firmware baru gagal = kembali ke yang lama"); esp_ota_set_boot_partition(esp_ota_get_next_update_partition(nullptr)); tahap(3); ESP.restart(); }
+    if (t == 3) { cek(slot("app1") && menunggu(), "dicoba lagi"); run(OTA_CONFIRM_MS + 500); cek(!menunggu(), "dinyatakan sehat sesudah 10 detik"); tahap(4); ESP.restart(); }
+    cek(slot("app1"), "firmware baru menetap");
+    Serial.printf("SELESAI lulus=%d gagal=%d\n", s_pass, s_fail);
+    for (;;) delay(1000);
+}
+
 void loop() {
+    lanjutUpdate();
+    // uji_qemu.py menaruh tanda di ujung flash: 1 = semua selain update, 2 = hanya update (dua emulator berjalan bersamaan)
+    uint8_t bagian = 0; esp_flash_read(nullptr, &bagian, 0x3FFFF0, 1);
+    if (bagian == 2) ujiUpdate();
     ujiTelinga();
     cek(display.canvas().getBuffer() != nullptr, "kanvas 240x240 muat di RAM");
     cek(!rtc.valid(), "jam belum disetel saat baru menyala");
@@ -132,7 +253,9 @@ void loop() {
         mood.force((FaceExpressionType)i, 60000); state = STATE_FACE;
         face.setExpression((FaceExpressionType)i); face.update(millis() + 1000); foto(n);
     }
-    Serial.printf("RAM sisa terkecil %u\nSELESAI lulus=%d gagal=%d\n", ESP.getMinFreeHeap(), s_pass, s_fail);
+    Serial.printf("RAM sisa terkecil %u\n", ESP.getMinFreeHeap());
+    if (bagian != 1) ujiUpdate();
+    Serial.printf("SELESAI lulus=%d gagal=%d\n", s_pass, s_fail);
     for (;;) delay(1000);
 }
 #endif

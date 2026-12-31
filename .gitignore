@@ -21,6 +21,7 @@ build/
 *.jks
 *.keystore
 key.properties
+*.pem
 local.properties
 /code/.vscode/c_cpp_properties.json
 /code/.vscode/launch.json

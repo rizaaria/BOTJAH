@@ -6,7 +6,9 @@ import 'package:provider/provider.dart';
 import '../models/botjah_device.dart';
 import '../services/botjah_link.dart';
 import '../services/progress.dart';
+import '../services/updates.dart';
 import '../theme.dart';
+import '../widgets/backdrop_box.dart';
 import '../widgets/botjah_3d.dart';
 import '../widgets/cat_face.dart';
 import '../widgets/ui.dart';
@@ -35,12 +37,13 @@ class _DeskScreenState extends State<DeskScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final d = context.watch<BotjahDevice>(), l = context.watch<BotjahLink>(), b = Backdrop.all[d.scene.clamp(0, Backdrop.all.length - 1)], now = DateTime.now();
+    context.watch<Updates>(); // latar tambahan bisa datang belakangan
+    final d = context.watch<BotjahDevice>(), l = context.watch<BotjahLink>(), b = Backdrop.of(d.scene), now = DateTime.now();
     final p = context.read<Progress>(), fg = d.faceOnly || b.dark ? Colors.white : AppColors.ink;
     String two(int v) => v.toString().padLeft(2, '0');
     return Scaffold(
-      body: DecoratedBox(
-        decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: d.faceOnly ? const [Colors.black, Colors.black] : [b.top, b.bottom])),
+      body: BackdropBox(
+        d.faceOnly ? const Backdrop('Hitam', 1, Colors.black, Colors.black, Colors.black) : b,
         child: SafeArea(
           child: LayoutBuilder(builder: (_, c) {
             final s = min(c.maxWidth, c.maxHeight * .62), wide = c.maxWidth > c.maxHeight;

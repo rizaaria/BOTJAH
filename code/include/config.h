@@ -6,7 +6,7 @@
 // BOTJAH V4 - ESP32-C3 Super Mini, LCD bulat GC9A01 1,28" 240x240
 // Diagram kabel lengkap: WIRING.md
 // ============================================================
-#define FIRMWARE_VERSION    "4.2"
+#define FIRMWARE_VERSION    "4.3"
 
 // ===================== BENTUK ALAT INI =====================
 // Dibaca aplikasi saat pairing, supaya tampilannya langsung sama dengan alatnya.
@@ -67,6 +67,11 @@ enum LookTail  : uint8_t { TAIL_KUCING = 0, TAIL_BERUANG, TAIL_KELINCI, TAIL_TAN
 #define ALARM_MAX_RING_MS   180000UL    // alarm berhenti sendiri setelah 3 menit
 #define RECORD_MAX_MS       30000UL
 
+// ===================== UPDATE FIRMWARE =====================
+#define OTA_MIN_BATTERY     30          // persen
+#define OTA_TIMEOUT_MS      20000UL     // kiriman terhenti selama ini = batal
+#define OTA_CONFIRM_MS      10000UL     // firmware baru dianggap sehat sesudah berjalan selama ini
+
 // ===================== TAMPILAN =====================
 enum AppState : uint8_t {
     STATE_FACE = 0, STATE_CLOCK, STATE_ALARM_LIST, STATE_STATUS,   // digeser dengan telinga
@@ -117,6 +122,8 @@ enum FaceExpressionType : uint8_t {
 #define BLE_CHAR_SETTINGS_UUID      "b07a400a-1234-4321-abcd-000000000000"
 #define BLE_CHAR_LOOK_UUID          "b07a400b-1234-4321-abcd-000000000000"   // [versi 1, warna, telinga, ekor]
 #define BLE_CHAR_INFO_UUID          "b07a400c-1234-4321-abcd-000000000000"   // [versi 1, MAC 6 byte, firmware mayor, minor]
+#define BLE_CHAR_OTA_UUID           "b07a400d-1234-4321-abcd-000000000000"   // perintah dan jawaban update, lihat OtaManager.h
+#define BLE_CHAR_OTA_DATA_UUID      "b07a400e-1234-4321-abcd-000000000000"   // [posisi 4 byte][isi maks 240 byte]
 
 // ===================== SUARA =====================
 // Suara lewat BLE: PCM 8-bit unsigned, 8000 Hz, mono (dua arah)

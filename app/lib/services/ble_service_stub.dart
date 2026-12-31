@@ -36,6 +36,9 @@ class BleService extends ChangeNotifier {
   void retry() {}
   Future<bool> sendLook(List<int> look) async => false;
 
+  bool get canUpdate => false;
+  Future<void> updateFirmware(Uint8List package, void Function(double) onProgress) async {}
+
   Future<void> startScan() async {}
   void stopScan() {}
   Future<List<NearbyBot>> scanNearby() async => const [];

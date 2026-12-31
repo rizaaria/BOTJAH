@@ -7,7 +7,9 @@ import '../services/notif.dart';
 import '../models/alarm_model.dart';
 import '../services/progress.dart';
 import '../services/social.dart';
+import '../services/updates.dart';
 import '../widgets/ai_settings.dart';
+import '../widgets/update_panel.dart';
 import '../widgets/ui.dart';
 import 'dress_sheet.dart';
 
@@ -67,6 +69,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
+          const UpdatePanel(),
           const Heading('BOTJAH-ku'),
           _StatusTile(link: link),
           const SizedBox(height: 8),
@@ -112,6 +115,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ],
           const Heading('Tentang'),
           _AboutTile(link: link),
+          const SizedBox(height: 8),
+          _NavTile(Icons.system_update_rounded, 'Cek pembaruan', context.watch<Updates>().checking ? 'Mengecek...' : 'Aplikasi, firmware, dan latar', () async {
+            final u = context.read<Updates>(), d = context.read<BotjahDevice>();
+            final ok = await u.check(force: true);
+            if (!context.mounted) return;
+            toast(context, !ok ? 'Tidak bisa mengecek. Periksa internet.' : u.app != null || u.firmwareFor(d) != null ? 'Ada pembaruan. Lihat di bagian atas halaman ini.' : 'Semua sudah versi terbaru.');
+          }),
           const SizedBox(height: 8),
           TextButton(onPressed: () => showLicensePage(context: context, applicationName: 'BOTJAH'), child: const Text('Lisensi perangkat lunak')),
         ],
@@ -351,7 +361,7 @@ class _AboutTile extends StatelessWidget {
         const Divider(height: 16, color: AppColors.line),
         _InfoRow('Kode alat', link.demo ? 'virtual' : link.device.info?.code ?? '-'),
         const Divider(height: 16, color: AppColors.line),
-        _InfoRow('Versi aplikasi', '1.3.0'),
+        _InfoRow('Versi aplikasi', appVersion),
       ],
     ),
   );
