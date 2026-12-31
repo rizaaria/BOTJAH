@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'ble_types.dart';
@@ -26,7 +27,38 @@ const _infoUuid         = 'b07a400c-1234-4321-abcd-000000000000'; // [1, MAC 6 b
 const _otaUuid          = 'b07a400d-1234-4321-abcd-000000000000'; // perintah dan jawaban update, lihat ota_sender.dart
 const _otaDataUuid      = 'b07a400e-1234-4321-abcd-000000000000'; // [posisi 4 byte][isi]
 
+/// HP belum terdaftar di BOTJAH: kode salah, dibatalkan, atau tidak dimasukkan.
+class PairingError implements Exception {
+  const PairingError();
+}
+
 class BleService extends ChangeNotifier {
+  /// [bond] meminta kode lewat kotak bawaan Android; mengembalikan true bila HP ini memang sudah terdaftar.
+  BleService({Future<bool> Function(BluetoothDevice)? bond, Future<void> Function(BluetoothDevice)? unbond})
+      : _bond = bond ?? _androidBond,
+        _unbond = unbond ?? _androidUnbond;
+
+  final Future<bool> Function(BluetoothDevice) _bond;
+  final Future<void> Function(BluetoothDevice) _unbond;
+
+  static Future<bool> _androidBond(BluetoothDevice d) async {
+    if (!Platform.isAndroid) return false; // iOS memintanya sendiri
+    if (await d.bondState.first == BluetoothBondState.bonded) return true;
+    await d.createBond();
+    return false;
+  }
+
+  static Future<void> _androidUnbond(BluetoothDevice d) async {
+    if (Platform.isAndroid) await d.removeBond();
+  }
+
+  /// Kotak kode sedang tampil.
+  bool pairing = false;
+
+  /// Alat yang disimpan meminta kode lagi. Tidak diulang sendiri supaya kotaknya tidak muncul terus.
+  bool needsCode = false;
+  int _refused = 0;
+
   static const supported = true;
   String? lastError;
   BluetoothDevice? _device;
@@ -39,7 +71,7 @@ class BleService extends ChangeNotifier {
   BluetoothCharacteristic? _alarmChar;
   BluetoothCharacteristic? _settingsChar;
   BluetoothCharacteristic? _lookChar;
-  BluetoothCharacteristic? _infoChar;
+  BluetoothCharacteristic? _infoChar, _statusChar;
   BluetoothCharacteristic? _otaChar, _otaDataChar;
 
   BleConnectionState _state = BleConnectionState.disconnected;
@@ -132,7 +164,9 @@ class BleService extends ChangeNotifier {
       if (!isConnected) throw StateError('alat belum siap');
     } catch (e) {
       debugPrint('[BLE] Connect error: $e');
-      lastError = 'Gagal terhubung. Dekatkan BOTJAH dan coba lagi.';
+      lastError = e is PairingError
+          ? 'Kode belum cocok. Ketuk Hubungkan lagi, lalu masukkan 6 angka baru di layar BOTJAH.'
+          : 'Gagal terhubung. Dekatkan BOTJAH dan coba lagi.';
       _device?.disconnect().ignore();
       _setState(BleConnectionState.disconnected);
     }
@@ -147,7 +181,14 @@ class BleService extends ChangeNotifier {
 
   /// Dipanggil saat aplikasi dibuka, misalnya sesudah izin diberikan.
   void retry() {
-    if (_keep != null && !isConnected && !_auto) _reconnect();
+    if (_keep != null && !isConnected && !_auto && !needsCode && !pairing) _reconnect();
+  }
+
+  /// Pengguna siap memasukkan kode.
+  void enterCode() {
+    needsCode = false;
+    notifyListeners();
+    _reconnect();
   }
 
   Future<void> _reconnect() async {
@@ -183,12 +224,19 @@ class BleService extends ChangeNotifier {
     if (_preparing) return;
     _preparing = true;
     try {
-      if (_auto && defaultTargetPlatform == TargetPlatform.android) await _device!.requestMtu(247);
+      if (_auto && Platform.isAndroid) await _device!.requestMtu(247);
       await _discoverServices();
-      await _syncTime();
+      final info = await _infoBytes();
+      if (_asksCode(info)) {
+        await _pair();
+      } else {
+        await _syncTime();
+      }
+      await _subscribe(); // sesudah kode: alat tidak mengirim apa pun sebelum itu
       lastError = null;
+      needsCode = false;
       _setState(BleConnectionState.connected);
-      await _readInfo();
+      onInfo?.call(info);
       await _readLook();
     } catch (e) {
       debugPrint('[BLE] Prepare error: $e');
@@ -196,21 +244,79 @@ class BleService extends ChangeNotifier {
       // Sambungan setengah jadi: putus lalu coba lagi
       _auto = false;
       _device?.disconnect().ignore();
-      _again = Timer(const Duration(seconds: 5), _reconnect);
+      if (e is PairingError) {
+        needsCode = true;
+        notifyListeners();
+      } else {
+        _again = Timer(const Duration(seconds: 5), _reconnect);
+      }
     } finally {
       _preparing = false;
     }
   }
 
+  // ── Kode pairing ─────────────────────────────────────────────
+  /// Firmware 4.5 ke atas hanya menerima HP yang memasukkan kode di layarnya.
+  static bool _asksCode(List<int> info) => info.length >= 9 && info[7] * 100 + info[8] >= 405;
+
+  Future<void> _pair() async {
+    final d = _device!;
+    var known = false;
+    pairing = true;
+    notifyListeners();
+    try {
+      known = await _bond(d);
+    } catch (e) {
+      debugPrint('[BLE] Pairing: $e');
+      throw const PairingError();
+    } finally {
+      pairing = false;
+      notifyListeners();
+    }
+    try {
+      await _syncTime(); // perintah terkunci pertama: membuktikan kuncinya masih berlaku
+      _refused = 0;
+    } catch (e) {
+      // HP merasa terdaftar, tetapi alat menolak: mungkin "Lupakan HP" dipilih di alat.
+      // Sekali gagal bisa karena sinyal, jadi baru dihapus pada kegagalan kedua.
+      if (!known || (_auto && ++_refused < 2)) rethrow;
+      _refused = 0;
+      try {
+        await _unbond(d);
+      } catch (e) {
+        debugPrint('[BLE] Unbond: $e');
+      }
+      throw const PairingError();
+    }
+  }
+
   // ── Disconnect ───────────────────────────────────────────────
+  /// Melepas alat: HP ini juga menghapus kuncinya.
   void disconnect() {
+    final d = _device ?? (_keep == null ? null : BluetoothDevice.fromId(_keep!));
+    needsCode = pairing = false;
+    _refused = 0;
     _keep = null;
     _auto = false;
     _again?.cancel();
     _connSub?.cancel();
-    _device?.disconnect().ignore();
+    if (d != null) _release(d);
+    _device = null;
     _clearChars();
     _setState(BleConnectionState.disconnected);
+  }
+
+  Future<void> _release(BluetoothDevice d) async {
+    try {
+      await d.disconnect();
+    } catch (e) {
+      debugPrint('[BLE] Disconnect: $e');
+    }
+    try {
+      await _unbond(d);
+    } catch (e) {
+      debugPrint('[BLE] Unbond: $e');
+    }
   }
 
   // ── Bentuk alat ──────────────────────────────────────────────
@@ -219,13 +325,8 @@ class BleService extends ChangeNotifier {
   /// Kode alat dan versi firmware. Kosong: firmware lama yang belum punya.
   void Function(List<int>)? onInfo;
 
-  Future<void> _readInfo() async {
-    try {
-      onInfo?.call(await _infoChar?.read() ?? const []);
-    } catch (e) {
-      debugPrint('[BLE] Info error: $e');
-    }
-  }
+  /// Gagal dibaca = sambungan diulang, supaya alat yang meminta kode tidak dikira firmware lama.
+  Future<List<int>> _infoBytes() async => await _infoChar?.read() ?? const [];
 
   Future<void> _readLook() async {
     try {
@@ -252,7 +353,7 @@ class BleService extends ChangeNotifier {
 
   void _clearChars() {
     _timeSyncChar = _notifChar = _coupleChar = _settingsChar = _lookChar = _infoChar = _otaChar = _otaDataChar = null;
-    _audioChar = _walkieChar = _quickActionChar = _alarmChar = null;
+    _audioChar = _walkieChar = _quickActionChar = _alarmChar = _statusChar = null;
   }
 
   // ── Discover services ────────────────────────────────────────
@@ -266,27 +367,25 @@ class BleService extends ChangeNotifier {
         if (uuid == _timeSyncUuid)     _timeSyncChar = c;
         if (uuid == _notificationUuid) _notifChar    = c;
         if (uuid == _coupleUuid)       _coupleChar   = c;
-        if (uuid == _deviceStatusUuid) await _listen(c, _onStatus);
-        if (uuid == _audioStreamUuid) {
-          _audioChar = c;
-          await _listen(c, (d) => onVoiceData?.call(d));
-        }
+        if (uuid == _deviceStatusUuid) _statusChar   = c;
+        if (uuid == _audioStreamUuid)  _audioChar    = c;
         if (uuid == _walkieCmdUuid)    _walkieChar   = c;
-        if (uuid == _quickActionUuid) {
-          _quickActionChar = c;
-          await _listen(c, _onEvent);
-        }
+        if (uuid == _quickActionUuid)  _quickActionChar = c;
         if (uuid == _alarmSyncUuid)    _alarmChar    = c;
         if (uuid == _settingsUuid)     _settingsChar = c;
         if (uuid == _lookUuid)         _lookChar     = c;
         if (uuid == _infoUuid)         _infoChar     = c;
         if (uuid == _otaDataUuid)      _otaDataChar  = c;
-        if (uuid == _otaUuid) {
-          _otaChar = c;
-          await _listen(c, _otaReplies.add);
-        }
+        if (uuid == _otaUuid)          _otaChar      = c;
       }
     }
+  }
+
+  Future<void> _subscribe() async {
+    await _listen(_statusChar, _onStatus);
+    await _listen(_audioChar, (d) => onVoiceData?.call(d));
+    await _listen(_quickActionChar, _onEvent);
+    await _listen(_otaChar, _otaReplies.add);
   }
 
   // ── Update firmware ──────────────────────────────────────────
@@ -318,7 +417,8 @@ class BleService extends ChangeNotifier {
   }
 
   // ── Kiriman dari alat ────────────────────────────────────────
-  Future<void> _listen(BluetoothCharacteristic c, void Function(List<int>) onData) async {
+  Future<void> _listen(BluetoothCharacteristic? c, void Function(List<int>) onData) async {
+    if (c == null) return;
     try {
       // Didaftarkan sebelum menyalakan notifikasi supaya kiriman pertama tidak terlewat
       _device!.cancelWhenDisconnected(c.onValueReceived.listen(onData));

@@ -13,6 +13,7 @@ namespace Screens {
     void menu(LGFX_Sprite& c, MenuItem i, const char* value);
     void ringing(LGFX_Sprite& c, const AlarmEntry& a, bool blink);
     void popup(LGFX_Sprite& c, const NotificationManager& n, uint32_t now);
+    void pairing(LGFX_Sprite& c, uint32_t code);
     void updating(LGFX_Sprite& c, uint8_t percent);
 }
 #endif

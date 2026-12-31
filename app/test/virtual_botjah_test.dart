@@ -37,6 +37,21 @@ void main() {
     expect(v.screen, LcdScreen.face);
   });
 
+  test('menu: lupakan HP ditanya dulu', () {
+    v.tapEar(Ear.both);
+    for (var i = 0; i < 3; i++) {
+      v.tapEar(Ear.right);
+    }
+    v.tapEar(Ear.both);
+    expect((v.phones, v.asking), (1, true));
+    v.tapEar(Ear.right);
+    v.tapEar(Ear.left);
+    expect(v.asking, isFalse);
+    v.tapEar(Ear.both);
+    v.tapEar(Ear.both);
+    expect((v.phones, v.asking), (0, false));
+  });
+
   test('tahan kanan mendengar, lepas jadi senang lalu santai', () {
     v.holdEar(Ear.right);
     expect(v.mood, MoodType.listening);

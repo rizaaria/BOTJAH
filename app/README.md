@@ -39,6 +39,10 @@ Warna, telinga, dan ekor bawaan ada di `code/include/config.h` (`DEFAULT_COLOR`,
 
 Dibaca dari `...400c` (9 byte: versi 1, MAC 6 byte, versi firmware mayor dan minor) lewat `DeviceInfo`.
 
+## Kode pairing
+
+Firmware 4.5 ke atas meminta kode. `BleService` membaca `...400c` dulu; bila alat meminta kode, kotak bawaan Android dibuka, dan baru sesudah itu aplikasi mengirim jam dan mendengarkan alat. Bila dibatalkan, aplikasi tidak bertanya lagi sampai "Masukkan kode" di Pengaturan ditekan. Bila alat sudah melupakan HP ini, kunci lama di HP dihapus pada kegagalan kedua. Alurnya diuji di `test/pairing_test.dart` memakai alat tiruan.
+
 ## Pembaruan (`lib/services/updates.dart`)
 
 Katalog dicek paling sering tiap 12 jam dan disimpan untuk dipakai offline. Firmware dikirim oleh `ota_sender.dart` per blok 4 KB lewat `...400d` (perintah dan jawaban) dan `...400e` (isi). Aturannya ada di `code/src/system/OtaManager.h`.

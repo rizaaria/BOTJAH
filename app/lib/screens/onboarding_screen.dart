@@ -90,12 +90,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   child: Text(ble.state == BleConnectionState.scanning
                       ? 'Mencari BOTJAH...'
                       : ble.state == BleConnectionState.connecting
-                          ? 'Menghubungkan...'
+                          ? ble.pairing ? 'Menunggu kode...' : 'Menghubungkan...'
                           : 'Hubungkan alat BOTJAH'),
                 ),
                 if (busy) const Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.teal)),
+                if (ble.pairing) const Padding(padding: EdgeInsets.only(bottom: 12), child: CodeHint()),
                 ...ble.scanResults.map((r) => _DeviceTile(result: r, onConnect: () => _connect(r))),
-                if (_searched && !busy && ble.scanResults.isEmpty)
+                if (_searched && !busy && (ble.scanResults.isEmpty || ble.lastError != null))
                   Text(
                     !BleService.supported
                         ? 'Bluetooth hanya tersedia di aplikasi ponsel.'
@@ -110,6 +111,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
     );
   }
+}
+
+/// Tampil selama kotak kode dari Android terbuka.
+class CodeHint extends StatelessWidget {
+  const CodeHint({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: AppColors.sunBg, borderRadius: BorderRadius.circular(20)),
+        child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(Icons.pin_rounded, color: AppColors.accent),
+          SizedBox(width: 12),
+          Expanded(
+            child: Text('Lihat layar BOTJAH, lalu ketik 6 angkanya di HP ini. Bila kotaknya tidak muncul, buka panel notifikasi HP. Cukup sekali saja.',
+                style: TextStyle(fontSize: 14, height: 1.4, color: AppColors.ink)),
+          ),
+        ]),
+      );
 }
 
 class _DeviceTile extends StatelessWidget {

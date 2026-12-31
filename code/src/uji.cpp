@@ -208,6 +208,21 @@ void loop() {
     onEar(EAR_CLICK_LEFT); onEar(EAR_CLICK_LEFT); cek(menu.selected() == MENU_ABOUT, "menu memutar ke belakang");
     onEar(EAR_HOLD_BOTH); cek(state == STATE_FACE, "tahan keduanya = kembali");
 
+    // Kode pairing (radionya sendiri tidak ada di emulator)
+    cek(BLEManager::ujiLolos(true, true) && !BLEManager::ujiLolos(true, false) && !BLEManager::ujiLolos(false, true), "hanya HP dengan kode benar yang diterima");
+    { bool beda = false; const uint32_t a = ble.onPassKeyDisplay(); for (int i = 0; i < 5; i++) { const uint32_t k = ble.onPassKeyDisplay(); beda |= k != a; if (k > 999999) beda = false; }
+      cek(beda, "kode 6 angka, acak tiap kali"); BleEvent e; while (ble.poll(e)) {} }
+    onBle(ev(BLE_EV_PASSKEY, {42, 0, 0, 0})); foto("kode_hp"); onEar(EAR_CLICK_LEFT); cek(ble.ujiPutus, "sentuh telinga menolak HP"); ble.ujiPutus = false;
+    onEar(EAR_CLICK_RIGHT); cek(state == STATE_CLOCK, "sesudah ditolak telinga normal lagi"); state = STATE_FACE;
+    ble.ujiTamu(millis()); ble.update(millis() + BLE_PAIR_MS - 100); cek(!ble.ujiPutus, "HP diberi waktu memasukkan kode");
+    ble.update(millis() + BLE_PAIR_MS + 1); cek(ble.ujiPutus, "HP tanpa kode diputus sesudah 1 menit"); ble.ujiPutus = false;
+    ble.ujiSambung(true); ble.update(millis() + 3 * BLE_PAIR_MS); cek(!ble.ujiPutus, "HP yang lolos tidak diputus"); ble.ujiSambung(false); ble.ujiTamu(millis() + 86400000UL);
+    onBle(ev(BLE_EV_PASSKEY, {42, 0, 0, 0})); onBle(ev(BLE_EV_CONNECTED, {})); run(100); cek(mood.mood() == EXPR_WINK, "kode benar: berkedip"); onEar(EAR_CLICK_RIGHT); cek(!ble.ujiPutus && state == STATE_CLOCK, "kode hilang sesudah tersambung"); state = STATE_FACE;
+    ble.ujiHp = 2; onEar(EAR_CLICK_BOTH); for (int i = 0; i < 3; i++) onEar(EAR_CLICK_RIGHT); foto("menu_hp");
+    onEar(EAR_CLICK_BOTH); cek(ble.phones() == 2 && menu.asking(), "lupakan HP: ditanya dulu"); foto("menu_hp_yakin");
+    onEar(EAR_CLICK_RIGHT); onEar(EAR_CLICK_LEFT); onEar(EAR_CLICK_BOTH); cek(ble.phones() == 2, "pindah menu membatalkan"); onEar(EAR_CLICK_BOTH); cek(ble.phones() == 0, "ketuk dua kali: semua HP dilupakan");
+    onEar(EAR_HOLD_BOTH);
+
     onBle(ev(BLE_EV_SETTINGS, {255, 35})); cek(audio.volume() == 35, "volume dari aplikasi");
     { uint8_t i[9]; char k[16]; DeviceId::info(i);
       snprintf(k, sizeof(k), "%02X%02X-%02X%02X-%02X%02X", i[1], i[2], i[3], i[4], i[5], i[6]);

@@ -78,7 +78,7 @@ Pasang satu per satu, jangan sekaligus:
 2. Dua TTP223: ketuk kanan/kiri menggeser layar.
 3. SW-18010P: digoyang, matanya berputar. Kurang/terlalu peka: ubah `SHAKE_PULSES`.
 4. PAM8403 + speaker: bunyi saat menyala.
-5. Aplikasi: tekan "Hubungkan alat BOTJAH". Jam langsung tersetel.
+5. Aplikasi: tekan "Hubungkan alat BOTJAH", lalu ketik 6 angka di layar alat. Jam langsung tersetel.
 6. INMP441.
 7. Terakhir baterai, TP4056, saklar, dioda. Cek dulu tegangan VBAT 3,5-4,2 V dengan multimeter.
 
@@ -105,6 +105,12 @@ Hitam, telinga kucing, ekor kucing. Ubah `DEFAULT_COLOR`, `DEFAULT_EARS`, dan `D
 ## Kode alat
 
 Tiap alat memakai MAC bawaan ESP32-nya sebagai kode, misalnya `A1B2-C3D4-E5F6`. Kode ini sama dengan baris `MAC:` saat upload, dan tampil di layar Status, log serial, serta aplikasi (Pengaturan). Nama Bluetooth-nya `BOTJAH-` ditambah 4 huruf terakhir. Kode ini bukan rahasia, jadi jangan dipakai sebagai kata sandi.
+
+## Kode pairing
+
+HP baru harus mengetik 6 angka acak yang tampil di layar alat, sekali saja. Sesudah itu sambungannya terenkripsi dan tersambung sendiri. Sebelum lolos, HP hanya bisa membaca kode alat dan versi firmware, dan diputus sesudah 1 menit. Menyentuh telinga saat kode tampil = menolak.
+
+Alat mengingat 3 HP; HP keempat menggantikan yang terlama. Untuk menghapus semuanya: menu > Lupakan HP, lalu pilih dua kali. Lakukan ini bila HP hilang atau alat diberikan ke orang lain. Memasang firmware lewat USB tidak menghapusnya, kecuali memori dihapus penuh (`pio run -t erase`).
 
 ## Mengubah wajah
 

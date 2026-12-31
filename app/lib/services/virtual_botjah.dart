@@ -22,7 +22,7 @@ class VirtualBotjah extends ChangeNotifier {
     now = _lastActivity = _clock();
   }
 
-  static const menuItems = ['Kecerahan', 'Volume', 'Bluetooth', 'Senyap', 'Tentang'];
+  static const menuItems = ['Kecerahan', 'Volume', 'Bluetooth', 'Lupakan HP', 'Senyap', 'Tentang'];
   static const _scroll = [LcdScreen.face, LcdScreen.clock, LcdScreen.alarms, LcdScreen.status];
 
   // Dipercepat dibanding alat asli (30 menit / 1 jam) agar mudah dilihat.
@@ -44,6 +44,8 @@ class VirtualBotjah extends ChangeNotifier {
   int volume = 60;
   bool muted = false;
   bool bluetooth = true;
+  int phones = 1; // HP terdaftar
+  bool asking = false; // "Lupakan HP" butuh dua kali pilih
 
   LcdScreen screen = LcdScreen.face;
   int menuIndex = 0;
@@ -139,6 +141,7 @@ class VirtualBotjah extends ChangeNotifier {
   void tapEar(Ear ear) {
     if (_wakeOrDismiss()) return;
     if (screen == LcdScreen.menu) {
+      if (ear != Ear.both) asking = false;
       switch (ear) {
         case Ear.right:
           menuIndex = (menuIndex + 1) % menuItems.length;
@@ -150,6 +153,7 @@ class VirtualBotjah extends ChangeNotifier {
     } else if (ear == Ear.both) {
       screen = LcdScreen.menu;
       menuIndex = 0;
+      asking = false;
     } else {
       final i = _scroll.indexOf(screen) + (ear == Ear.right ? 1 : -1);
       screen = _scroll[i.clamp(0, _scroll.length - 1)];
@@ -215,8 +219,12 @@ class VirtualBotjah extends ChangeNotifier {
       case 2:
         bluetooth = !bluetooth;
       case 3:
-        muted = !muted;
+        if (phones == 0) return;
+        if (asking) phones = 0;
+        asking = !asking;
       case 4:
+        muted = !muted;
+      case 5:
         screen = LcdScreen.status;
     }
   }

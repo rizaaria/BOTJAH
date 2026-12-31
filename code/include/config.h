@@ -6,7 +6,7 @@
 // BOTJAH V4 - ESP32-C3 Super Mini, LCD bulat GC9A01 1,28" 240x240
 // Diagram kabel lengkap: WIRING.md
 // ============================================================
-#define FIRMWARE_VERSION    "4.4"
+#define FIRMWARE_VERSION    "4.5"
 
 // ===================== BENTUK ALAT INI =====================
 // Dibaca aplikasi saat pairing, supaya tampilannya langsung sama dengan alatnya.
@@ -115,6 +115,7 @@ enum FaceExpressionType : uint8_t {
 // ===================== BLE (sama dengan aplikasi) =====================
 #define BLE_DEVICE_NAME "BOTJAH"
 #define BLE_MTU_SIZE    247
+#define BLE_PAIR_MS     60000UL     // HP yang belum lolos kode diputus sesudah ini
 #define BLE_SERVICE_UUID            "b07a4001-1234-4321-abcd-000000000000"
 #define BLE_CHAR_TIME_SYNC_UUID     "b07a4002-1234-4321-abcd-000000000000"
 #define BLE_CHAR_NOTIFICATION_UUID  "b07a4003-1234-4321-abcd-000000000000"

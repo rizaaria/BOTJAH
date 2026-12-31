@@ -210,7 +210,7 @@ class _StatusTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final on = link.isConnected;
+    final on = link.isConnected, code = !link.demo && !on && link.ble.needsCode;
     final (label, action) = link.demo
         ? ('Pakai alat asli', () => link.forgetDevice())
         : (
@@ -222,8 +222,8 @@ class _StatusTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(24)),
-      child: Row(
-        children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
           Icon(
             link.demo ? Icons.smart_toy_rounded : on ? Icons.bluetooth_connected_rounded : Icons.bluetooth_disabled_rounded,
             color: on ? AppColors.teal : AppColors.ink3,
@@ -234,9 +234,9 @@ class _StatusTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(link.demo ? 'BOTJAH virtual' : on ? 'BOTJAH terhubung' : 'Tidak terhubung',
+                Text(link.demo ? 'BOTJAH virtual' : on ? 'BOTJAH terhubung' : link.ble.pairing ? 'Menunggu kode' : code ? 'Perlu kode' : 'Tidak terhubung',
                     style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.ink)),
-                Text(link.demo ? 'Berjalan tanpa alat' : on ? 'Tersambung sendiri saat dekat' : 'Dicari terus. Sentuh telinganya bila sedang tidur.',
+                Text(link.demo ? 'Berjalan tanpa alat' : on ? 'Tersambung sendiri saat dekat' : link.ble.pairing || code ? 'BOTJAH menampilkan 6 angka di layarnya untuk dimasukkan di HP ini.' : 'Dicari terus. Sentuh telinganya bila sedang tidur.',
                     style: const TextStyle(fontSize: 13, color: AppColors.ink3)),
               ],
             ),
@@ -245,8 +245,9 @@ class _StatusTile extends StatelessWidget {
             constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width.clamp(0, 480) * .34),
             child: TextButton(onPressed: action, child: Text(label, textAlign: TextAlign.end, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
           ),
-        ],
-      ),
+        ]),
+        if (code) Padding(padding: const EdgeInsets.only(top: 12), child: FilledButton(onPressed: link.ble.enterCode, child: const Text('Masukkan kode'))),
+      ]),
     );
   }
 }

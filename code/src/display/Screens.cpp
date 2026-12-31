@@ -123,6 +123,16 @@ void Screens::popup(LGFX_Sprite& c, const NotificationManager& n, uint32_t now) 
     for (int i = 0; pages > 1 && i < pages; i++) c.fillSmoothCircle(120 + (i * 2 - pages + 1) * 5, 220, 2, i == p ? COLOR_PINK : COLOR_OFF);
 }
 
+void Screens::pairing(LGFX_Sprite& c, uint32_t code) {
+    char b[12];
+    snprintf(b, sizeof(b), "%03u %03u", (unsigned)(code / 1000), (unsigned)(code % 1000));
+    c.fillArc(120, 120, 110, 117, 0, 360, COLOR_PINK_DARK);
+    text(c, "Kode HP", 66, &fonts::FreeSansBold12pt7b, COLOR_PINK);
+    text(c, b, 118, &fonts::FreeSansBold24pt7b, COLOR_TEXT);
+    text(c, "Ketik di HP-mu", 160, &fonts::FreeSans9pt7b, COLOR_MUTED);
+    text(c, "Sentuh = batal", 184, &fonts::FreeSans9pt7b, COLOR_OFF);
+}
+
 void Screens::updating(LGFX_Sprite& c, uint8_t p) {
     char b[8];
     snprintf(b, sizeof(b), "%d%%", p);

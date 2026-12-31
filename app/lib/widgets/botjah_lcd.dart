@@ -83,7 +83,7 @@ class BotjahLcd extends StatelessWidget {
         ]);
       case LcdScreen.menu:
         final i = v.menuIndex, m = VirtualBotjah.menuItems;
-        final value = ['${v.brightness}%', '${v.volume}%', v.bluetooth ? 'Nyala' : 'Mati', v.muted ? 'Ya' : 'Tidak', 'Buka'][i];
+        final value = ['${v.brightness}%', '${v.volume}%', v.bluetooth ? 'Nyala' : 'Mati', v.asking ? 'Yakin? Ketuk lagi' : '${v.phones} terdaftar', v.muted ? 'Ya' : 'Tidak', 'Buka'][i];
         return Column(mainAxisSize: MainAxisSize.min, children: [
           Text(m[(i - 1 + m.length) % m.length], style: small),
           const SizedBox(height: 10),

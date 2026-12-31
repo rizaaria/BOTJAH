@@ -1,7 +1,7 @@
 {
   "aplikasi": {
-    "versi": "1.2.0",
-    "catatan": "Lebih ringan, bisa di lebih banyak HP. Pertanyaan pasangan jadi 120, riwayat jawaban, tanggal jadian, dan minum bareng."
+    "versi": "1.3.0",
+    "catatan": "Sambungan ke BOTJAH kini memakai kode 6 angka, jadi orang lain tidak bisa menyambung ke alatmu."
   },
   "latar": [
     {
@@ -44,8 +44,8 @@
     }
   ],
   "firmware": {
-    "versi": "4.4",
-    "berkas": "firmware-4.4.bin",
-    "catatan": "Pelukan, cubitan, dan kangen punya reaksi sendiri dan menyebut pengirimnya. Pengingat minum tidak lagi kadang terlewat."
+    "versi": "4.5",
+    "berkas": "firmware-4.5.bin",
+    "catatan": "Sambungan Bluetooth memakai kode 6 angka yang tampil di layar BOTJAH, dan HP lama bisa dilupakan dari menu."
   }
 }

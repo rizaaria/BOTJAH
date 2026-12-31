@@ -44,8 +44,8 @@ Sudah berjalan di Android tanpa server, dengan menjaga aplikasi tetap hidup. Kel
 | Keperluan | Catatan |
 |---|---|
 | Sertifikat alat telekomunikasi (Komdigi, dulu SDPPI/Postel) | perangkat Bluetooth termasuk yang wajib. Biayanya belum dipastikan; tanyakan tarif terbaru di pelayanansdppi.postel.go.id |
-| Keamanan Bluetooth | sekarang siapa pun di dekat alat bisa menyambung. Perlu kode pairing |
-| Pembaruan firmware dari aplikasi | sekarang hanya lewat kabel USB |
+| Keamanan Bluetooth | **sudah** ada kode pairing 6 angka (firmware 4.5), belum diuji di alat asli |
+| Pembaruan firmware dari aplikasi | **sudah** lewat Bluetooth, baru diuji di emulator |
 | Baterai | pakai sel berproteksi, uji isi ulang dan panas, sertakan petunjuk |
 | Lisensi | cek lisensi model 3D pihak lain bila file desain ikut dijual |
 
@@ -71,7 +71,7 @@ Tiga fitur pertama **sudah dibuat**, tanpa server (cara pakainya di [`pembaruan/
 - Status "sudah bayar" harus diputuskan server, bukan aplikasi.
 
 **Keamanan:**
-- Firmware OTA sudah ditandatangani, diperiksa alat, dan kembali ke versi lama bila gagal menyala. Bluetooth belum memakai kode pairing: orang di dekat alat bisa menyambung dan memasang versi resmi yang lebih baru, tetapi tidak bisa memasang firmware buatan sendiri.
+- Firmware OTA sudah ditandatangani, diperiksa alat, dan kembali ke versi lama bila gagal menyala. Sejak firmware 4.5, hanya HP yang memasukkan kode di layar alat yang bisa mengirim perintah, mendengar mic, atau memperbarui firmware.
 - `code/kunci-firmware.pem` adalah kunci tanda tangannya. Cadangkan di luar laptop dan jangan dibagikan.
 - MAC bisa dilihat orang di sekitar dan bisa ditiru. Untuk membuktikan kepemilikan perlu kode aktivasi rahasia di tiap alat.
 - Pengguna harus diberi tahu dan menyetujui data yang dikirim. Isi pesan, suara, dan lokasi tidak perlu dikirim ke dashboard.
@@ -79,7 +79,7 @@ Tiga fitur pertama **sudah dibuat**, tanpa server (cara pakainya di [`pembaruan/
 ## Urutan yang disarankan
 
 1. Rakit satu alat dan uji bersama HP.
-2. Perbaiki hasil uji, tambah kode pairing.
+2. Perbaiki hasil uji, terutama kode pairing di beberapa merek HP.
 3. Coba update firmware lewat Bluetooth di alat asli (bagian 6).
 4. Pindah ke EMQX Serverless gratis, coba dengan 5-10 orang.
 5. Dashboard dengan Supabase gratis: jumlah alat dan yang aktif.

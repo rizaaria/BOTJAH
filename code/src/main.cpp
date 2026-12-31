@@ -26,6 +26,8 @@ static int8_t ringSlot = 0;
 static uint8_t brightness = 100;
 static bool screenOff = false;
 static bool untouched = true;       // belum disentuh atau dipakai sejak menyala
+static int32_t pairCode = -1;       // kode pairing di layar, -1 = tidak ada
+static uint32_t pairStart = 0;
 uint8_t look[3] = {DEFAULT_COLOR, DEFAULT_EARS, DEFAULT_TAIL};
 
 // ── Pengaturan tersimpan ─────────────────────────────────────
@@ -74,6 +76,7 @@ static void runMenu() {
         case MENU_BRIGHTNESS: brightness = brightness >= 100 ? 25 : min(brightness / 25 * 25 + 25, 100); break;
         case MENU_VOLUME:     audio.setVolume(audio.volume() >= 100 ? 20 : min(audio.volume() / 20 * 20 + 20, 100)); break;
         case MENU_BLE:        ble.setOn(!ble.isOn()); break;
+        case MENU_PHONES:     if (ble.phones() && menu.confirm()) ble.forgetPhones(); return;
         case MENU_MUTE:       audio.setMuted(!audio.muted()); break;
         case MENU_ABOUT:      state = STATE_STATUS; return;
         default: return;
@@ -96,6 +99,11 @@ void onEar(EarAction a) {
         audio.stop();
         state = STATE_FACE;
         mood.force(EXPR_HAPPY, 2000);
+        return;
+    }
+    if (pairCode >= 0) {        // bukan HP-nya sendiri: tolak
+        pairCode = -1;
+        ble.dropPeer();
         return;
     }
     if (asleep) {
@@ -177,11 +185,26 @@ void onBle(const BleEvent& e) {
     const bool ringing = state == STATE_ALARM_ACTIVE;
     untouched = false;
     switch (e.type) {
+        case BLE_EV_PASSKEY: {
+            uint32_t k;
+            if (e.len != 4) break;
+            memcpy(&k, e.data, 4);
+            pairCode = k % 1000000;
+            pairStart = millis();
+            stopRecording();
+            notif.dismiss();
+            touchActivity();
+            if (!ringing) { state = STATE_FACE; audio.play(SOUND_NOTIF); }
+            break;
+        }
         case BLE_EV_CONNECTED:
+            pairCode = -1;
+            ble.sendStatus(battery.percent(), mood.mood());
             touchActivity();
             mood.force(EXPR_WINK, 2000);
             break;
         case BLE_EV_DISCONNECTED:
+            pairCode = -1;
             stopRecording();
             ota.cancel();
             break;
@@ -320,6 +343,7 @@ void drawFrame(uint32_t now) {
     LGFX_Sprite& c = display.canvas();
     c.fillScreen(COLOR_BG);
     if (ota.active()) { Screens::updating(c, ota.percent()); display.push(); return; }
+    if (pairCode >= 0 && state != STATE_ALARM_ACTIVE) { Screens::pairing(c, pairCode); display.push(); return; }
     switch (state) {
         case STATE_FACE:       face.draw(); break;
         case STATE_CLOCK:      Screens::clock(c, rtc.now(), rtc.valid()); break;
@@ -328,11 +352,12 @@ void drawFrame(uint32_t now) {
             Screens::status(c, battery.percent(), battery.present(), battery.voltage(), ble.isOn(), ble.connected(), audio.muted(), audio.volume());
             break;
         case STATE_MENU: {
-            char v[8];
+            char v[20];
             switch (menu.selected()) {
                 case MENU_BRIGHTNESS: snprintf(v, sizeof(v), "%d%%", brightness); break;
                 case MENU_VOLUME:     snprintf(v, sizeof(v), "%d%%", audio.volume()); break;
                 case MENU_BLE:        strcpy(v, ble.isOn() ? "Nyala" : "Mati"); break;
+                case MENU_PHONES:     if (menu.asking()) strcpy(v, "Yakin? Ketuk lagi"); else snprintf(v, sizeof(v), "%d terdaftar", ble.phones()); break;
                 case MENU_MUTE:       strcpy(v, audio.muted() ? "Ya" : "Tidak"); break;
                 default:              strcpy(v, "Buka"); break;
             }
@@ -365,7 +390,8 @@ static void render(uint32_t now, uint32_t idle) {
     }
     key = key * 31 + state;
     key = key * 31 + (notif.active() ? notif.serial() + 1 + notif.page(now) * 256 : 0);
-    key = key * 31 + menu.selected() + brightness * 7 + audio.volume() * 11 + audio.muted() * 13 + ble.isOn() * 17;
+    key = key * 31 + menu.selected() + brightness * 7 + audio.volume() * 11 + audio.muted() * 13 + ble.isOn() * 17 + menu.asking() * 19;
+    if (pairCode >= 0 && state != STATE_ALARM_ACTIVE) key = 0x0C000000 + pairCode;
     if (ota.active()) key = 0x07A00000 + ota.percent();
     if (key == lastKey && !first) return;
     lastKey = key;
@@ -428,6 +454,8 @@ void tick() {
     if (now - lastClock >= 200) { lastClock = now; rtc.update(); checkAlarm(now); checkWater(); }
 
     if (recordStart && now - recordStart >= RECORD_MAX_MS) stopRecording();
+    ble.update(now);
+    if (pairCode >= 0 && (int32_t)(now - pairStart) >= (int32_t)BLE_PAIR_MS) pairCode = -1;
     audio.update();
     if (audio.isVoice()) { mood.force(EXPR_TALKING, 400); touchActivity(); }
     notif.update(now);

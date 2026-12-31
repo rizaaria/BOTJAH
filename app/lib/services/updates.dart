@@ -10,7 +10,7 @@ import 'ota_sender.dart';
 import 'progress.dart';
 
 /// Sama dengan `version` di pubspec.yaml (dijaga test/updates_test.dart).
-const appVersion = '1.2.0';
+const appVersion = '1.3.0';
 
 class Release {
   const Release(this.version, this.note, [this.file = '']);

@@ -10,11 +10,17 @@ void BLEManager::begin(void (*onVoice)(const uint8_t*, size_t), void (*onOta)(co
     NimBLEDevice::init(name.c_str());
     NimBLEDevice::setPower(6);
     NimBLEDevice::setMTU(BLE_MTU_SIZE);
+    // Kunci identitas (ID) wajib ikut: HP mengganti alamat Bluetooth-nya terus, tanpa itu ia dianggap HP baru.
+    NimBLEDevice::setSecurityAuth(true, true, true);
+    NimBLEDevice::setSecurityIOCap(BLE_HS_IO_DISPLAY_ONLY);
+    NimBLEDevice::setSecurityInitKey(BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID);
+    NimBLEDevice::setSecurityRespKey(BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID);
     _server = NimBLEDevice::createServer();
     _server->setCallbacks(this, false);
     NimBLEService* s = _server->createService(BLE_SERVICE_UUID);
     // Aplikasi menulis "tanpa balasan", jadi WRITE_NR wajib ada di semua karakteristik
-    const uint32_t W = NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR, R = NIMBLE_PROPERTY::READ, N = NIMBLE_PROPERTY::NOTIFY;
+    const uint32_t W = NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR | NIMBLE_PROPERTY::WRITE_ENC | NIMBLE_PROPERTY::WRITE_AUTHEN,
+                   R = NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC | NIMBLE_PROPERTY::READ_AUTHEN, N = NIMBLE_PROPERTY::NOTIFY;
     _time = add(s, BLE_CHAR_TIME_SYNC_UUID, W);
     _notif = add(s, BLE_CHAR_NOTIFICATION_UUID, W);
     _couple = add(s, BLE_CHAR_COUPLE_UUID, W | R | N);
@@ -29,7 +35,8 @@ void BLEManager::begin(void (*onVoice)(const uint8_t*, size_t), void (*onOta)(co
     _otaData = add(s, BLE_CHAR_OTA_DATA_UUID, W);
     uint8_t info[9];
     DeviceId::info(info);
-    add(s, BLE_CHAR_INFO_UUID, R)->setValue(info, sizeof(info));
+    // Satu-satunya yang terbuka: aplikasi memakainya untuk tahu alat ini meminta kode
+    add(s, BLE_CHAR_INFO_UUID, NIMBLE_PROPERTY::READ)->setValue(info, sizeof(info));
     NimBLEAdvertising* a = NimBLEDevice::getAdvertising();
     a->addServiceUUID(BLE_SERVICE_UUID);
     a->enableScanResponse(true);
@@ -69,10 +76,56 @@ void BLEManager::post(BleEventType t, const uint8_t* d, size_t n) {
 
 bool BLEManager::poll(BleEvent& e) { return _queue && xQueueReceive(_queue, &e, 0) == pdTRUE; }
 
-void BLEManager::onConnect(NimBLEServer*, NimBLEConnInfo&) { _connected = true; post(BLE_EV_CONNECTED); }
+/// Belum dianggap terhubung: tunggu sampai lolos kode
+void BLEManager::onConnect(NimBLEServer*, NimBLEConnInfo& c) { _since = millis(); _peer = c.getConnHandle(); }
+
+uint32_t BLEManager::onPassKeyDisplay() {
+    const uint32_t k = esp_random() % 1000000;      // baru tiap kali, tidak pernah dipakai ulang
+    post(BLE_EV_PASSKEY, (const uint8_t*)&k, 4);
+    return k;
+}
+
+void BLEManager::onAuthenticationComplete(NimBLEConnInfo& c) {
+    if (!trusted(c.isEncrypted(), c.isAuthenticated())) {     // kode salah, atau HP meminta pairing tanpa kode
+        _server->disconnect(c.getConnHandle());
+        return;
+    }
+    if (_connected) return;
+    _connected = true;
+    post(BLE_EV_CONNECTED);
+}
+
+void BLEManager::update(uint32_t now) {
+    if (_peer != NO_PEER && !_connected && (int32_t)(now - _since) >= (int32_t)BLE_PAIR_MS) { _since = now; dropPeer(); }
+}
+
+void BLEManager::dropPeer() {
+#ifdef BOTJAH_UJI
+    ujiPutus = true;
+#else
+    if (_peer != NO_PEER) _server->disconnect(_peer);
+#endif
+}
+
+int BLEManager::phones() const {
+#ifdef BOTJAH_UJI
+    return ujiHp;
+#else
+    return NimBLEDevice::getNumBonds();
+#endif
+}
+
+void BLEManager::forgetPhones() {
+#ifdef BOTJAH_UJI
+    ujiHp = 0;
+#else
+    NimBLEDevice::deleteAllBonds();     // HP yang sedang tersambung ikut diputus
+#endif
+}
 
 void BLEManager::onDisconnect(NimBLEServer*, NimBLEConnInfo&, int) {
     _connected = false;
+    _peer = NO_PEER;
     post(BLE_EV_DISCONNECTED);
     if (_on) advertise();
 }
@@ -85,7 +138,7 @@ void BLEManager::onWrite(NimBLECharacteristic* c, NimBLEConnInfo&) {
     const NimBLEAttValue v = c->getValue();
     const uint8_t* d = v.data();
     const size_t n = v.size();
-    if (!n) return;
+    if (!n || !_connected) return;
     if (c == _otaData) { if (_onOta) _onOta(d, n); }
     else if (c == _audio) { if (_onVoice) _onVoice(d, n); }
     else if (c == _time) post(BLE_EV_TIME, d, n);

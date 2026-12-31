@@ -25,6 +25,9 @@ class BleService extends ChangeNotifier {
   final BleConnectionState state = BleConnectionState.disconnected;
   bool get isConnected => false;
   String? get lastError => null;
+  bool get pairing => false;
+  bool get needsCode => false;
+  void enterCode() {}
   final List<ScanResult> scanResults = const [];
   StubDevice? get connectedDevice => null;
   void Function(DeviceStatus)? onStatusUpdate;
