@@ -1,6 +1,8 @@
 #include "MoodEngine.h"
 
-void MoodEngine::force(FaceExpressionType e, uint32_t ms) {
+void MoodEngine::force(FaceExpressionType e, uint32_t ms, FaceExpressionType then, uint32_t thenMs) {
+    _then = then;
+    _thenMs = thenMs;
     _mood = e;
     _until = millis() + ms;
     _forced = true;
@@ -9,6 +11,7 @@ void MoodEngine::force(FaceExpressionType e, uint32_t ms) {
 void MoodEngine::update(uint32_t now, uint32_t idle, uint8_t battery, int hour) {
     if (_forced) {
         if ((int32_t)(_until - now) > 0) return;
+        if (_then != EXPR_COUNT) { force(_then, _thenMs); return; }
         _forced = false;
     }
     const bool night = hour >= 22 || (hour >= 0 && hour < 5);

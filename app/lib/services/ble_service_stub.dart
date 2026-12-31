@@ -45,6 +45,8 @@ class BleService extends ChangeNotifier {
   Future<void> connectToDevice(ScanResult result) async {}
   void disconnect() {}
   void sendCoupleAction(int type) {}
+  void sendDrink(int glasses) {}
+  Future<void> sendWater(List<int> payload) async {}
   void sendWalkieCommand(int cmd) {}
   void sendNotification(String title, String message) {}
   void sendSettings({int? brightness, int? volume}) {}

@@ -17,6 +17,14 @@ class _CatFaceState extends State<CatFace> with SingleTickerProviderStateMixin {
   late final AnimationController _c =
       AnimationController(vsync: this, duration: const Duration(seconds: 60))..repeat();
 
+  double _start = 0; // detik saat ekspresi ini mulai
+
+  @override
+  void didUpdateWidget(CatFace old) {
+    super.didUpdateWidget(old);
+    if (old.mood != widget.mood) _start = _c.value * 60;
+  }
+
   @override
   void dispose() {
     _c.dispose();
@@ -29,7 +37,7 @@ class _CatFaceState extends State<CatFace> with SingleTickerProviderStateMixin {
     return Semantics(
       label: 'Wajah BOTJAH: ${widget.mood.name}',
       child: RepaintBoundary(
-        child: CustomPaint(size: Size.square(widget.size), painter: CatFacePainter(widget.mood, still ? null : _c)),
+        child: CustomPaint(size: Size.square(widget.size), painter: CatFacePainter(widget.mood, still ? null : _c, _start)),
       ),
     );
   }
@@ -93,7 +101,8 @@ Path svgPath(String d) {
 class CatFacePainter extends CustomPainter {
   final MoodType mood;
   final Animation<double>? anim;
-  CatFacePainter(this.mood, [this.anim]) : super(repaint: anim);
+  final double start;
+  CatFacePainter(this.mood, [this.anim, this.start = 0]) : super(repaint: anim);
 
   static const _l = 70.0, _r = 170.0, _ey = 102.0;
 
@@ -440,9 +449,25 @@ class CatFacePainter extends CustomPainter {
         _nose();
         _omega(w: 16);
         _f('M141 163Q149 176 145 182Q139 186 136 180Q134 172 137 164Z', _blue, stroke: _white, w: 2);
+      case MoodType.drinking:
+        final t = (_t - start) % 60, sip = anim == null ? .35 : (t / 2.8).clamp(0.0, 1.0);
+        _whiskers(-5);
+        for (final x in const [_l, _r]) {
+          _s('M${x - 27} 108Q$x 60 ${x + 27} 108', w: 7);
+        }
+        _blush(o: 1);
+        _nose();
+        final g = sip < 1 && anim != null ? math.max(0, _wave(2)).toDouble() : 0.0; // meneguk
+        _round(y: 159, rx: 7 - g, ry: 6 + g);
+        const glass = 'M97 178L102 218Q102 220 105 220H135Q138 220 138 218L143 178';
+        _f(glass, _dark);
+        final top = 184 + 30 * sip, h = 21 - (top - 178) / 8;
+        _f('M${120 - h} ${top}H${120 + h}L136 217H104Z', _blue);
+        _s(glass, w: 3.5);
+        _s('M120 161V215', c: _pinkSoft, w: 5);
     }
   }
 
   @override
-  bool shouldRepaint(CatFacePainter old) => old.mood != mood || old.anim != anim;
+  bool shouldRepaint(CatFacePainter old) => old.mood != mood || old.anim != anim || old.start != start;
 }

@@ -18,12 +18,14 @@ MoodEngine          mood;
 MenuSystem          menu;
 NotificationManager notif;
 OtaManager          ota;
+WaterReminder       water;
 
 AppState state = STATE_FACE;
 static uint32_t lastActivity = 0, ringStart = 0, recordStart = 0, settingsChanged = 0;
 static int8_t ringSlot = 0;
 static uint8_t brightness = 100;
 static bool screenOff = false;
+static bool untouched = true;       // belum disentuh atau dipakai sejak menyala
 uint8_t look[3] = {DEFAULT_COLOR, DEFAULT_EARS, DEFAULT_TAIL};
 
 // ── Pengaturan tersimpan ─────────────────────────────────────
@@ -81,6 +83,7 @@ static void runMenu() {
 
 void onEar(EarAction a) {
     if (ota.active()) return;
+    untouched = false;
     if (a >= EAR_RELEASE_RIGHT) {
         if (a == EAR_RELEASE_RIGHT) stopRecording();
         return;
@@ -141,6 +144,7 @@ void onEar(EarAction a) {
 
 void onShake() {
     if (ota.active()) return;
+    untouched = false;
     touchActivity();
     if (state == STATE_ALARM_ACTIVE) return;
     state = STATE_FACE;
@@ -150,6 +154,11 @@ void onShake() {
 
 // ── Perintah dari aplikasi ───────────────────────────────────
 static int32_t secondsToAlarm() { return rtc.valid() ? alarms.secondsToNext(rtc.now()) : -1; }
+/// Alarm atau pengingat minum, mana yang lebih dulu
+static int32_t secondsToWake() {
+    const int32_t a = secondsToAlarm(), w = rtc.valid() ? water.secondsToNext(rtc.now()) : -1;
+    return a < 0 ? w : w < 0 ? a : min(a, w);
+}
 
 static void startUpdate(const BleEvent& e) {
     const int32_t s = secondsToAlarm();
@@ -166,6 +175,7 @@ static void startUpdate(const BleEvent& e) {
 
 void onBle(const BleEvent& e) {
     const bool ringing = state == STATE_ALARM_ACTIVE;
+    untouched = false;
     switch (e.type) {
         case BLE_EV_CONNECTED:
             touchActivity();
@@ -194,6 +204,13 @@ void onBle(const BleEvent& e) {
             static const char* names[] = {"Pelukan", "Cubitan", "Mood Ring"};
             if (!e.len) break;
             touchActivity();
+            if (e.data[0] == 3) {       // [3, gelas hari ini]: pemiliknya minum, BOTJAH ikut minum
+                if (e.len > 1) water.setGlasses(e.data[1], rtc.now());
+                notif.dismiss();
+                mood.force(EXPR_DRINKING, DRINK_MS, EXPR_HAPPY, 2000);
+                if (!ringing) { state = STATE_FACE; audio.play(SOUND_DRINK); }
+                break;
+            }
             if (e.data[0] < 3) notif.push("Dari Pasangan", names[e.data[0]]);
             mood.force(EXPR_LOVE, NOTIF_DISPLAY_MS);
             if (!ringing) { state = STATE_FACE; audio.play(SOUND_LOVE); }
@@ -208,7 +225,8 @@ void onBle(const BleEvent& e) {
             } else if (e.data[0] == 1 && audio.isVoice()) audio.stop();
             break;
         case BLE_EV_ALARM:
-            alarms.syncFromData(e.data, e.len);
+            if (e.len && e.data[0] == WATER_SYNC) water.sync(e.data, e.len, rtc.now());
+            else alarms.syncFromData(e.data, e.len);
             break;
         case BLE_EV_SETTINGS:   // [kecerahan, volume], 255 = tidak diubah
             if (e.len < 2) break;
@@ -244,6 +262,7 @@ static void checkAlarm(uint32_t now) {
     const int8_t slot = alarms.check(rtc.now());
     if (slot < 0) return;
     stopRecording();
+    untouched = false;
     ringSlot = slot;
     ringStart = now;
     state = STATE_ALARM_ACTIVE;
@@ -251,11 +270,29 @@ static void checkAlarm(uint32_t now) {
     audio.play((Sound)(SOUND_ALARM_1 + alarms.get(slot).tone), true);
 }
 
+/// Waktunya minum. Menunggu bila alarm berbunyi atau sedang merekam.
+static void checkWater() {
+    static bool due = false;
+    if (!rtc.valid()) return;
+    if (water.check(rtc.now())) due = true;
+    if (!due || state == STATE_ALARM_ACTIVE || recordStart) return;
+    due = false;
+    char b[32];
+    const int n = water.glasses(rtc.now());
+    if (n) snprintf(b, sizeof(b), "Kamu sudah %d dari %d gelas", n, WATER_GOAL);
+    else strcpy(b, "Yuk, gelas pertamamu!");
+    touchActivity();
+    state = STATE_FACE;
+    notif.push("Waktunya minum", b);
+    mood.force(EXPR_VERY_HAPPY, notif.duration());
+    audio.play(SOUND_NOTIF);
+}
+
 static void goToSleep(bool withAlarm) {
     saveSettings();
     audio.stop();
     display.sleep();
-    Power::deepSleep(withAlarm ? secondsToAlarm() : -1);
+    Power::deepSleep(withAlarm ? secondsToWake() : -1);
 }
 
 static void managePower(uint32_t idle) {
@@ -263,9 +300,9 @@ static void managePower(uint32_t idle) {
     if (state == STATE_ALARM_ACTIVE) return;
     if (idle >= SLEEPY_AFTER_MS) state = STATE_FACE;
     screenOff = idle >= SCREEN_OFF_AFTER_MS;
-    if (idle >= DEEP_SLEEP_AFTER_MS && !ble.connected()) {
-        // Alarm kurang dari 1 menit lagi: tunggu saja
-        const int32_t s = secondsToAlarm();
+    if (idle >= (untouched && Power::wokeByTimer() ? REMINDER_AWAKE_MS : DEEP_SLEEP_AFTER_MS) && !ble.connected()) {
+        // Alarm atau pengingat kurang dari 1 menit lagi: tunggu saja
+        const int32_t s = secondsToWake();
         if (s < 0 || s > 60) goToSleep(true);
     }
 }
@@ -334,10 +371,11 @@ void setup() {
     Serial.begin(115200);
     rtc.update();
     alarms.begin();
+    water.begin();
 
     // Bangun sebentar karena waktu alarm: bila masih lama, tidur lagi tanpa menyalakan layar
     if (Power::wokeByTimer() && rtc.valid()) {
-        const int32_t s = secondsToAlarm();
+        const int32_t s = secondsToWake();
         if (s > 90) Power::deepSleep(s);
     }
 
@@ -375,7 +413,7 @@ void tick() {
     if (ota.active()) { touchActivity(); render(now, 0); return; }
 
     static uint32_t lastClock = 0;
-    if (now - lastClock >= 200) { lastClock = now; rtc.update(); checkAlarm(now); }
+    if (now - lastClock >= 200) { lastClock = now; rtc.update(); checkAlarm(now); checkWater(); }
 
     if (recordStart && now - recordStart >= RECORD_MAX_MS) stopRecording();
     audio.update();

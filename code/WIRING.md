@@ -94,7 +94,7 @@ Pasang satu per satu, jangan sekaligus:
 | saat ada pesan di layar | ketuk = tutup pesan, tahan = tutup lalu langsung balas |
 | ketuk apa saja | mematikan alarm, menutup pesan, membangunkan |
 
-Tanpa sentuhan: 1 menit redup, 5 menit ngantuk, 10 menit tidur, 13 menit layar mati, 15 menit deep sleep (hanya bila HP tidak terhubung). Saat deep sleep aplikasi tidak bisa menemukan BOTJAH, jadi sentuh telinganya dulu. Alarm tetap membangunkannya. Semua angka ada di `include/config.h`.
+Tanpa sentuhan: 1 menit redup, 5 menit ngantuk, 10 menit tidur, 13 menit layar mati, 15 menit deep sleep (hanya bila HP tidak terhubung). Saat deep sleep aplikasi tidak bisa menemukan BOTJAH, jadi sentuh telinganya dulu. Alarm dan pengingat minum tetap membangunkannya; sesudah mengingatkan ia tidur lagi dalam 1 menit bila tidak disentuh. Semua angka ada di `include/config.h`.
 
 Jam hilang bila saklar dimatikan, lalu tersetel lagi saat aplikasi terhubung.
 

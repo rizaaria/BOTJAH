@@ -226,6 +226,22 @@ void loop() {
     onBle(pesan("Ibu", "Halo"));
     onEar(EAR_CLICK_LEFT); cek(!notif.active() && state == STATE_FACE, "ketuk menutup pesan");
     onBle(ev(BLE_EV_NOTIF, {50, 'a', 'b'})); cek(!notif.active(), "pesan rusak ditolak");
+    // Pengingat minum (jam alat sekarang Senin 4 Januari 2027)
+    onBle(ev(BLE_EV_TIME, {2027 >> 8, 2027 & 255, 1, 4, 9, 59, 58, 1}));
+    onBle(ev(BLE_EV_ALARM, {16, 1, 3, 2, 10, 0, 15, 30})); cek(water.secondsToNext(rtc.now()) == 2 && water.glasses(rtc.now()) == 3, "jadwal minum dari aplikasi");
+    { const tm t = rtc.now(); const uint8_t salah[] = {16, 1, 0, 1, 24, 0};
+      cek(!water.sync(salah, 6, t) && !water.sync(salah, 5, t) && water.secondsToNext(t) == 2, "jadwal minum rusak ditolak");
+      WaterReminder w; w.begin(); cek(w.secondsToNext(t) == 2, "jadwal minum tersimpan di alat"); }
+    onEar(EAR_CLICK_BOTH); run(2600);
+    cek(state == STATE_FACE && notif.active() && notif.message() == "Kamu sudah 3 dari 8 gelas", "diingatkan minum tepat waktu"); foto("ingat_minum");
+    notif.dismiss(); run(400); cek(!notif.active(), "pengingat tidak berulang");
+    cek(water.secondsToNext(rtc.now()) > 5 * 3600, "pengingat berikutnya 15:30");
+    onBle(ev(BLE_EV_COUPLE, {3, 4})); run(300); cek(mood.mood() == EXPR_DRINKING && water.glasses(rtc.now()) == 4 && !notif.active(), "BOTJAH ikut minum"); foto("minum_awal"); run(2700); foto("minum_akhir");
+    run(900); cek(mood.mood() == EXPR_HAPPY, "sesudah minum terlihat senang");
+    onBle(ev(BLE_EV_TIME, {2027 >> 8, 2027 & 255, 1, 4, 15, 29, 59, 1}));
+    onBle(ev(BLE_EV_ALARM, {16, 1, 8, 2, 10, 0, 15, 30})); run(1500); cek(!notif.active() && water.secondsToNext(rtc.now()) > 18 * 3600, "target tercapai = tidak diingatkan lagi");
+    onBle(ev(BLE_EV_TIME, {2027 >> 8, 2027 & 255, 1, 5, 9, 59, 59, 2})); cek(water.glasses(rtc.now()) == 0, "hari baru mulai dari nol");
+    onBle(ev(BLE_EV_ALARM, {16, 0, 0, 2, 10, 0, 15, 30})); run(1500); cek(!notif.active() && water.secondsToNext(rtc.now()) == -1, "pengingat dimatikan = diam");
     onBle(ev(BLE_EV_COUPLE, {0})); run(100); cek(mood.mood() == EXPR_LOVE, "pelukan dari pasangan"); foto("pelukan"); notif.dismiss();
     onEar(EAR_HOLD_RIGHT); cek(mood.mood() == EXPR_CONFUSED, "bicara tanpa HP = bingung");
     ble.ujiSambung(true);

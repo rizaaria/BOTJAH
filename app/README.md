@@ -16,6 +16,10 @@
 - Server penghubung: `Social.brokerUrl`, sekarang broker MQTT umum untuk uji coba. **Ganti dengan server sendiri sebelum dijual.**
 - Identitas ada di HP. Menghapus aplikasi menghapus akun dan daftar teman.
 
+## Minum (`lib/services/water.dart`)
+
+Catatan minum untuk pengguna, target 8 gelas. Tiap gelas dicatat, BOTJAH ikut minum. Pengingatnya mati sampai dinyalakan dari kartu di Beranda, paling banyak 8 jam per hari, dan berhenti setelah target tercapai. Jadwalnya disimpan di dua tempat: alarm Android (`Minum.kt`) dan BOTJAH sendiri (`WaterReminder` di firmware), jadi tetap jalan saat aplikasi ditutup atau HP jauh. Notifikasi HP bisa telat beberapa menit saat HP tidur.
+
 ## Notifikasi (Android)
 
 `lib/services/notif.dart`, `Otak.kt`, `JagaService.kt`. Tanpa server: layanan latar depan menjaga aplikasi tetap hidup, jadi sambungan ke teman dan BOTJAH tidak putus saat aplikasi ditutup. Sambungan dicek tiap +-9 menit saat HP tidur, dan menyala lagi sesudah HP dihidupkan ulang. "Paksa berhenti" mematikannya sampai aplikasi dibuka lagi.

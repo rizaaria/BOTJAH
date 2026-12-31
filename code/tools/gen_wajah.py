@@ -18,7 +18,7 @@ LIRIK='''
 _mata=mata
 def mata(cx,cy=EY,*a,dx=0,**k): return _mata(cx,cy,*a,dx=dx+(%d),**k)
 '''
-dasar=muat(); kedip=muat(KEDIP); kiri=muat(LIRIK%-9); kanan=muat(LIRIK%9); nama=list(dasar['EX']); assert len(nama)==18
+dasar=muat(); kedip=muat(KEDIP); kiri=muat(LIRIK%-9); kanan=muat(LIRIK%9); nama=list(dasar['EX']); N=len(nama)
 svg=[dasar['svg'](dasar['EX'][n][0],480) for n in nama]+[kedip['svg'](kedip['EX'][n][0],480) for n in nama]+[g['svg'](g['EX'][nama[0]][0],480) for g in(kiri,kanan)]
 def potret(svg):
     tmp=tempfile.mkdtemp(); K=8; W,H=K*480,math.ceil(len(svg)/K)*480
@@ -48,27 +48,27 @@ def tambah(im,box):
     if box is None: entri.append((0,0,0,0,0,0)); return
     d=rle(im.crop(box).tobytes()); entri.append((box[0],box[1],box[2]-box[0],box[3]-box[1],len(data),len(d))); data.extend(d)
 hitam=Image.new('RGB',(240,240))
-for i in range(18): tambah(P[i],G[i].getbbox())
-for i in range(18): tambah(P[18+i],ImageChops.difference(P[i].convert('RGB'),P[18+i].convert('RGB')).getbbox())
-for i in(36,37): tambah(P[i],ImageChops.difference(P[0].convert('RGB'),P[i].convert('RGB')).getbbox())
+for i in range(N): tambah(P[i],G[i].getbbox())
+for i in range(N): tambah(P[N+i],ImageChops.difference(P[i].convert('RGB'),P[N+i].convert('RGB')).getbbox())
+for i in(2*N,2*N+1): tambah(P[i],ImageChops.difference(P[0].convert('RGB'),P[i].convert('RGB')).getbbox())
 c565=lambda r,g,b:(r>>3)<<11|(g>>2)<<5|b>>3
 hx=lambda L,f,n:',\n'.join('  '+','.join(f%v for v in L[i:i+n]) for i in range(0,len(L),n))
 open(ROOT+'/src/display/faces_data.cpp','w',encoding='utf8',newline='\n').write('// Dibuat oleh tools/gen_wajah.py - jangan diedit manual\n#include "faces_data.h"\n\nconst uint16_t FACE_PALETTE[128] = {\n'
  +hx([c565(*pal[i*3:i*3+3]) for i in range(128)],'0x%04X',12)+'\n};\n\nconst FaceImage FACE_IMAGES[FACE_IMAGE_COUNT] = {\n'+'\n'.join('  {%d,%d,%d,%d,%d,%d},'%e for e in entri)+'\n};\n\nconst uint8_t FACE_DATA[] = {\n'+hx(data,'%d',40)+'\n};\n')
-open(ROOT+'/src/display/faces_data.h','w',encoding='utf8',newline='\n').write('''// Dibuat oleh tools/gen_wajah.py - jangan diedit manual
+open(ROOT+'/src/display/faces_data.h','w',encoding='utf8',newline='\n').write(f'''// Dibuat oleh tools/gen_wajah.py - jangan diedit manual
 #ifndef FACES_DATA_H
 #define FACES_DATA_H
 #include <stdint.h>
 
-struct FaceImage { uint8_t x, y, w, h; uint32_t offset, length; };   // w == 0 -> tidak ada gambar
+struct FaceImage {{ uint8_t x, y, w, h; uint32_t offset, length; }};   // w == 0 -> tidak ada gambar
 
-// 0-17  : wajah penuh, urut FaceExpressionType
-// 18-35 : potongan mata berkedip untuk wajah yang sama
-// 36,37 : wajah santai melirik kiri / kanan
-#define FACE_BLINK_FIRST 18
-#define FACE_LOOK_LEFT   36
-#define FACE_LOOK_RIGHT  37
-#define FACE_IMAGE_COUNT 38
+// 0-{N-1}  : wajah penuh, urut FaceExpressionType
+// {N}-{2*N-1} : potongan mata berkedip untuk wajah yang sama
+// {2*N},{2*N+1} : wajah santai melirik kiri / kanan
+#define FACE_BLINK_FIRST {N}
+#define FACE_LOOK_LEFT   {2*N}
+#define FACE_LOOK_RIGHT  {2*N+1}
+#define FACE_IMAGE_COUNT {2*N+2}
 
 extern const uint16_t  FACE_PALETTE[128];
 extern const FaceImage FACE_IMAGES[FACE_IMAGE_COUNT];

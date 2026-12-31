@@ -53,11 +53,13 @@ class VirtualBotjah extends ChangeNotifier {
   MoodType _base = MoodType.idle;
   MoodType? _forced;
   DateTime? _forcedUntil;
+  (MoodType, Duration)? _next; // ekspresi lanjutan
   MoodType get mood => _forced ?? _base;
 
   List<AlarmModel> alarms = const [];
   AlarmModel? ringing;
-  String? _lastRing;
+  String? _lastRing, _lastWater;
+  List<int> _water = const [];
 
   late DateTime now;
   late DateTime _lastActivity;
@@ -75,7 +77,7 @@ class VirtualBotjah extends ChangeNotifier {
     ringing = null;
     popup = null;
     screen = LcdScreen.face;
-    _forced = null;
+    _forced = _next = null;
     _base = MoodType.idle;
   }
 
@@ -84,7 +86,11 @@ class VirtualBotjah extends ChangeNotifier {
     now = _clock();
     _battery = (_battery + (charging ? .5 : -.01)).clamp(0, 100);
     if (_popupUntil != null && !now.isBefore(_popupUntil!)) _closePopup();
-    if (_forcedUntil != null && !now.isBefore(_forcedUntil!)) _forced = _forcedUntil = null;
+    if (_forcedUntil != null && !now.isBefore(_forcedUntil!)) {
+      final n = _next;
+      _forced = _forcedUntil = _next = null;
+      if (n != null) force(n.$1, n.$2);
+    }
 
     final idle = now.difference(_lastActivity);
     if (idle >= sleepAfter) {
@@ -98,6 +104,7 @@ class VirtualBotjah extends ChangeNotifier {
       _base = MoodType.idle;
     }
     _checkAlarms();
+    _checkWater();
     _changed();
   }
 
@@ -112,6 +119,17 @@ class VirtualBotjah extends ChangeNotifier {
         _lastActivity = now;
         return;
       }
+    }
+  }
+
+  /// Pengingat minum, aturannya sama dengan WaterReminder di firmware.
+  void _checkWater() {
+    final key = '${now.day} ${now.hour}:${now.minute}', w = _water;
+    if (_lastWater == key || ringing != null) return;
+    _lastWater = key;
+    if (w.length < 4 || w[1] == 0 || w[2] >= 8) return;
+    for (var i = 4; i + 1 < w.length; i += 2) {
+      if (w[i] == now.hour && w[i + 1] == now.minute) return notifyMessage('Waktunya minum', w[2] == 0 ? 'Yuk, gelas pertamamu!' : 'Kamu sudah ${w[2]} dari 8 gelas');
     }
   }
 
@@ -230,6 +248,15 @@ class VirtualBotjah extends ChangeNotifier {
     force(MoodType.veryHappy, const Duration(seconds: 5));
   }
 
+  void setWater(List<int> payload) => _water = payload;
+
+  void drink() {
+    _touch();
+    _closePopup();
+    force(MoodType.drinking, const Duration(milliseconds: 3500));
+    _next = (MoodType.happy, const Duration(seconds: 2));
+  }
+
   void coupleAction(int type) {
     _touch();
     const names = ['Pelukan', 'Cubitan', 'Mood Ring'];
@@ -256,6 +283,7 @@ class VirtualBotjah extends ChangeNotifier {
 
   void force(MoodType m, Duration d) {
     _forced = m;
+    _next = null;
     _forcedUntil = _clock().add(d);
     screen = screen == LcdScreen.ringing ? screen : (m == MoodType.happy ? screen : LcdScreen.face);
     _changed();

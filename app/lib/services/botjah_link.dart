@@ -46,6 +46,18 @@ class BotjahLink extends ChangeNotifier {
     _apply();
   }
 
+  List<int>? _water;
+
+  /// Jadwal minum untuk BOTJAH. Diingat dan dikirim lagi tiap tersambung.
+  void setWater(List<int> payload) {
+    _water = payload;
+    if (demo) return virtual.setWater(payload);
+    if (ble.isConnected) ble.sendWater(payload);
+  }
+
+  /// Pengguna minum segelas: BOTJAH ikut minum.
+  void drink(int glasses) => demo ? virtual.drink() : ble.sendDrink(glasses);
+
   void _onEvent(List<int> d) {
     if (d.isEmpty) return;
     switch (d[0]) {
@@ -66,6 +78,7 @@ class BotjahLink extends ChangeNotifier {
     if (demo && !virtual.running) {
       virtual.start();
       virtual.setAlarms(device.alarms);
+      if (_water != null) virtual.setWater(_water!);
     } else if (!demo && virtual.running) {
       virtual.stop();
     }
@@ -74,9 +87,14 @@ class BotjahLink extends ChangeNotifier {
   }
 
   void _bleChanged() {
-    if (ble.isConnected && !_wasConnected) syncAlarms();
+    if (ble.isConnected && !_wasConnected) _sync();
     _wasConnected = ble.isConnected;
     notifyListeners();
+  }
+
+  Future<void> _sync() async {
+    await syncAlarms();
+    if (_water != null && ble.isConnected) await ble.sendWater(_water!);
   }
 
   Future<void> startDemo() async {

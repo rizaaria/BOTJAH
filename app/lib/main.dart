@@ -12,6 +12,7 @@ import 'services/notif.dart';
 import 'services/progress.dart' hide Badge;
 import 'services/social.dart';
 import 'services/updates.dart';
+import 'services/water.dart';
 import 'models/botjah_device.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/home_screen.dart';
@@ -26,8 +27,8 @@ void main() async {
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(['Nunito'], await rootBundle.loadString('assets/fonts/OFL.txt'));
   });
-  final botjah = BotjahDevice(), ai = AiService(), progress = Progress(), notif = Notif(), updates = Updates();
-  await Future.wait([botjah.load(), ai.load(), progress.load(), notif.load(), updates.load()]);
+  final botjah = BotjahDevice(), ai = AiService(), progress = Progress(), notif = Notif(), updates = Updates(), water = Water();
+  await Future.wait([botjah.load(), ai.load(), progress.load(), notif.load(), updates.load(), water.load()]);
   final social = Social(device: botjah, progress: progress);
   if (notif.headless) social.setForeground(false);
   notif.onBeat = () {
@@ -35,12 +36,12 @@ void main() async {
     updates.check(); // paling sering tiap 12 jam
   };
   await social.load();
-  runApp(botjahProviders(botjah, ai: ai, progress: progress, social: social, notif: notif, updates: updates, child: const BotjahApp()));
+  runApp(botjahProviders(botjah, ai: ai, progress: progress, social: social, notif: notif, updates: updates, water: water, child: const BotjahApp()));
 }
 
 /// Service dibuat di sini, bukan di dalam `create`, karena BotjahLink langsung
 /// mengirim status dan itu tidak boleh terjadi saat widget sedang dibangun.
-Widget botjahProviders(BotjahDevice device, {required Widget child, AiService? ai, Inbox? inbox, Progress? progress, Social? social, Notif? notif, Updates? updates}) {
+Widget botjahProviders(BotjahDevice device, {required Widget child, AiService? ai, Inbox? inbox, Progress? progress, Social? social, Notif? notif, Updates? updates, Water? water}) {
   final ble = BleService();
   final link = BotjahLink(ble: ble, device: device, inbox: inbox);
   final p = progress ?? Progress();
@@ -55,6 +56,7 @@ Widget botjahProviders(BotjahDevice device, {required Widget child, AiService? a
       ChangeNotifierProvider(create: (_) => p, lazy: false),
       ChangeNotifierProvider(create: (_) => notif ?? Notif(supported: false), lazy: false),
       ChangeNotifierProvider(create: (_) => updates ?? Updates(enabled: false), lazy: false),
+      ChangeNotifierProvider(create: (_) => water ?? Water(), lazy: false),
       ChangeNotifierProvider(create: (_) => s, lazy: false),
     ],
     child: child,
@@ -92,6 +94,8 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
   late final _social = context.read<Social>();
   late final _notif = context.read<Notif>();
   late final _updates = context.read<Updates>();
+  late final _water = context.read<Water>();
+  String _waterSent = '';
   late bool _visible = !_notif.headless;
   Timer? _minute;
 
@@ -109,12 +113,15 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _context();
+      _syncWater();
       _notif.onOpen = _openTarget;
       _updates
         ..onNew = ((v) => _say('Aplikasi versi $v tersedia. Buka Pengaturan untuk mengunduh.', Icons.system_update_rounded, target: 'botjah', title: 'Versi baru BOTJAH'))
         ..check();
     });
     _device.addListener(_context);
+    _water.addListener(_syncWater);
+    _progress.addListener(_syncWater);
     _minute = Timer.periodic(const Duration(minutes: 1), (_) => _progress.roll());
   }
 
@@ -124,6 +131,8 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _device.removeListener(_context);
+    _water.removeListener(_syncWater);
+    _progress.removeListener(_syncWater);
     _minute?.cancel();
     super.dispose();
   }
@@ -139,11 +148,22 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
       _updates.check();
       _notif
         ..clear('botjah')
+        ..clear('minum')
         ..refresh();
     } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden || state == AppLifecycleState.detached) {
       _visible = false;
       _social.setForeground(false);
     }
+  }
+
+  /// Jadwal atau jumlah gelas berubah: kabari BOTJAH dan alarm Android.
+  void _syncWater() {
+    final n = _progress.count(Act.water), day = _progress.today, key = '$day $n ${_water.active}';
+    if (key == _waterSent) return;
+    _waterSent = key;
+    if (n > 0) _notif.clear('minum');
+    _link.setWater(_water.payload(n));
+    _notif.water(_water.active, n, day);
   }
 
   void _readOpen() {
@@ -160,7 +180,7 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
     final f = _social.friends.where((f) => f.id == target).firstOrNull;
     if (f != null && _social.openChat == f.id) return;
     nav.popUntil((r) => r.isFirst);
-    go(target == 'botjah' ? 0 : 2);
+    go(target == 'botjah' || target == 'minum' ? 0 : 2);
     if (f != null) nav.push(MaterialPageRoute<void>(builder: (_) => FriendChatScreen(id: f.id)));
   }
 

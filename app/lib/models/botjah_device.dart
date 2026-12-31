@@ -8,7 +8,7 @@ enum MoodType {
   idle, happy, veryHappy, sad, angry, annoyed, dizzy,
   confused, sleepy, sleeping, love, walkieRecv, listening, talking,
   // indeks 14+ hanya ada di firmware V4 (ESP32-C3)
-  wink, shy, surprised, hungry
+  wink, shy, surprised, hungry, drinking
 }
 
 /// Warna, telinga, dan ekor. Urutannya sama dengan LookColor/LookEars/LookTail di firmware.
@@ -143,6 +143,7 @@ class BotjahDevice extends ChangeNotifier {
       case MoodType.shy:        return 'Malu-malu';
       case MoodType.surprised:  return 'Kaget';
       case MoodType.hungry:     return 'Lapar';
+      case MoodType.drinking:   return 'Minum';
       default:                  return 'Santai';
     }
   }

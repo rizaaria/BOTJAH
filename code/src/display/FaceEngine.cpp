@@ -1,6 +1,8 @@
 #include "FaceEngine.h"
 #include "faces_data.h"
 
+static const int GLASS_BOTTOM = 224;     // dasar gelas di Ekspresi/lcd_kucing/gen_ekspresi.py (19_minum) + 7
+
 void FaceEngine::setExpression(FaceExpressionType e) {
     if (e == _expr || e >= EXPR_COUNT) return;
     _expr = e;
@@ -16,6 +18,7 @@ uint32_t FaceEngine::update(uint32_t now) {
     _overlay = 0;
     _dy = 0;
     _ring = -1;
+    _water = 0;
 
     // Kedip, kadang dua kali berturut-turut
     if ((int32_t)(now - _nextBlink) >= 0) {
@@ -49,15 +52,27 @@ uint32_t FaceEngine::update(uint32_t now) {
         case EXPR_DIZZY: { static const int8_t sway[4] = {0, 3, 0, -3}; _dy = sway[(t / 90) % 4]; break; }
         case EXPR_SURPRISED: if (t < 200) _dy = -8; break;
         case EXPR_LISTENING: _ring = (t / 120) % 6; break;
+        case EXPR_DRINKING: {   // tiap teguk badannya naik sedikit, airnya berkurang
+            static const int8_t gulp[8] = {0, 0, 0, -1, -2, -2, -1, 0};
+            if (t < 2800) _dy = gulp[(t / 64) % 8];
+            _water = 34 - min<uint32_t>(t, 2800) * 30 / 2800;
+            break;
+        }
         default: break;
     }
     if (_overlay && !FACE_IMAGES[_overlay].w) _overlay = 0;
-    return _base | _overlay << 6 | (uint32_t)(uint8_t)(_dy + 16) << 12 | (uint32_t)(_ring + 1) << 20;
+    return _base | _overlay << 6 | (uint32_t)(uint8_t)(_dy + 16) << 12 | (uint32_t)(_ring + 1) << 20 | (uint32_t)_water << 24;
 }
 
 void FaceEngine::draw() {
     blit(_base, _dy);
     if (_overlay) blit(_overlay, _dy);
+    for (int i = 0; i < _water; i++) {      // isi gelas; sedotan di tengah (x 117-122) dibiarkan
+        const int y = GLASS_BOTTOM - i, half = 15 + i / 8;
+        const uint16_t c = i == _water - 1 ? 0xCF7F : 0x6E5F;
+        _display.canvas().drawFastHLine(120 - half, y + _dy, half - 3, c);
+        _display.canvas().drawFastHLine(123, y + _dy, half - 3, c);
+    }
     if (_ring >= 0) {
         LGFX_Sprite& c = _display.canvas();
         const int w = 2 + (_ring < 3 ? _ring : 5 - _ring) * 2;

@@ -6,11 +6,14 @@
 class MoodEngine {
 public:
     void update(uint32_t now, uint32_t idleMs, uint8_t battery, int hour);   // hour < 0 = jam belum disetel
-    void force(FaceExpressionType e, uint32_t ms);
+    /// then: ekspresi lanjutan sesudahnya
+    void force(FaceExpressionType e, uint32_t ms, FaceExpressionType then = EXPR_COUNT, uint32_t thenMs = 0);
     bool forced() const { return _forced; }
     FaceExpressionType mood() const { return _mood; }
 private:
     FaceExpressionType _mood = EXPR_IDLE;
+    FaceExpressionType _then = EXPR_COUNT;
+    uint32_t _thenMs = 0;
     uint32_t _until = 0, _nextPlay = 25000;
     bool _forced = false;
 };

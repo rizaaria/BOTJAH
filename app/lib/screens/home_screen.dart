@@ -13,6 +13,7 @@ import '../widgets/botjah_lcd.dart';
 import '../widgets/cat_face.dart';
 import '../widgets/inbox_card.dart';
 import '../widgets/ui.dart';
+import '../widgets/water_card.dart';
 import 'ai_chat_screen.dart';
 import 'dress_sheet.dart';
 import 'play_screens.dart';
@@ -37,7 +38,7 @@ class HomeScreen extends StatelessWidget {
             SizedBox(height: 10),
             _MoodCheck(),
             SizedBox(height: 10),
-            _Water(),
+            WaterCard(),
             Heading('Dari BOTJAH'),
             InboxCard(),
             _Simulator(),
@@ -304,31 +305,6 @@ class _MoodCheck extends StatelessWidget {
               ]),
           ]),
         ],
-      ]),
-    );
-  }
-}
-
-class _Water extends StatelessWidget {
-  const _Water();
-  @override
-  Widget build(BuildContext context) {
-    final p = context.watch<Progress>(), n = p.count(Act.water);
-    return Panel(
-      padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
-      child: Row(children: [
-        const Icon(Icons.water_drop_rounded, color: AppColors.teal, size: 28),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('$n dari 8 gelas air', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 6),
-            Bar(n / 8, color: AppColors.teal, back: AppColors.tealBg),
-          ]),
-        ),
-        const SizedBox(width: 8),
-        IconButton(tooltip: 'Kurangi segelas', onPressed: n == 0 ? null : p.undoWater, icon: const Icon(Icons.remove_rounded)),
-        IconButton(tooltip: 'Tambah segelas', onPressed: () => p.record(Act.water), icon: const Icon(Icons.add_rounded), style: IconButton.styleFrom(backgroundColor: AppColors.tealBg, foregroundColor: AppColors.teal, fixedSize: const Size(44, 44))),
       ]),
     );
   }

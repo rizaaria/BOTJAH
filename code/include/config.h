@@ -57,6 +57,10 @@ enum LookTail  : uint8_t { TAIL_KUCING = 0, TAIL_BERUANG, TAIL_KELINCI, TAIL_TAN
 #define WAKE_BY_SHAKE       0       // 1 = goyangan membangunkan. Boros bila dipakai jadi gantungan tas.
 
 // ===================== WAKTU & DAYA =====================
+#define WATER_GOAL          8           // gelas per hari, sama dengan aplikasi
+#define WATER_SYNC          0x10        // jadwal minum, lewat karakteristik alarm (nomor slot alarm hanya 0-4)
+#define DRINK_MS            3500
+#define REMINDER_AWAKE_MS   60000UL     // terbangun hanya untuk mengingatkan: tidur lagi sesudah 1 menit
 #define NOTIF_DISPLAY_MS    5000
 #define NOTIF_PAGE_MS       2500    // pesan panjang dibagi per 2 baris, berganti otomatis
 #define DIM_AFTER_MS        60000UL     // layar diredupkan
@@ -91,6 +95,7 @@ enum FaceExpressionType : uint8_t {
     EXPR_IDLE = 0, EXPR_HAPPY, EXPR_VERY_HAPPY, EXPR_SAD, EXPR_ANGRY, EXPR_ANNOYED,
     EXPR_DIZZY, EXPR_CONFUSED, EXPR_SLEEPY, EXPR_SLEEPING, EXPR_LOVE, EXPR_WALKIE_RECV,
     EXPR_LISTENING, EXPR_TALKING, EXPR_WINK, EXPR_SHY, EXPR_SURPRISED, EXPR_HUNGRY,
+    EXPR_DRINKING,
     EXPR_COUNT
 };
 

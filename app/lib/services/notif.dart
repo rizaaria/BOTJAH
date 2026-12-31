@@ -19,7 +19,7 @@ class Notif extends ChangeNotifier {
   /// Dinyalakan sistem tanpa layar, misalnya sesudah HP dihidupkan ulang.
   bool headless = false;
 
-  /// Tujuan notifikasi yang diketuk: id teman, atau 'botjah'.
+  /// Tujuan notifikasi yang diketuk: id teman, 'botjah', atau 'minum'.
   void Function(String target)? _onOpen;
   String? _opened;
   VoidCallback? onBeat;
@@ -77,6 +77,20 @@ class Notif extends ChangeNotifier {
     } catch (_) {}
     await _call<bool>('jaga', v);
     await refresh();
+  }
+
+  /// Minta izin menampilkan notifikasi, tanpa menyalakan layanan latar belakang.
+  Future<void> ask() async {
+    if (!supported) return;
+    try {
+      if (!await Permission.notification.isGranted) await Permission.notification.request();
+    } catch (_) {}
+    await refresh();
+  }
+
+  /// Jadwal minum (menit sejak tengah malam) untuk alarm Android. Kosong berarti mati.
+  void water(List<int> times, int glasses, String day) {
+    if (supported) _call<void>('minum', {'jam': times, 'gelas': glasses, 'hari': day});
   }
 
   Future<void> openSettings() async => openAppSettings();

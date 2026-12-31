@@ -68,12 +68,13 @@ EX={
 '16_malu':    (kumis(2)+mata(LX,dx=-7,dy=8,p=.95,bawah=128)+mata(RX,dx=-7,dy=8,p=.95,bawah=128)+pipi(PI,.95,146)+''.join(ga(f'M{x} 150l5 -9',PU,2.5) for x in(48,56,64,172,180,188))+hidung(y=141)+ga('M108 160Q114 153 120 160T132 160',PU,4)+hati(120,50,10,PI2),'Malu'),
 '17_kaget':   (kumis(-10)+mata(LX,rx=36,ry=39,p=.5)+mata(RX,rx=36,ry=39,p=.5)+ga('M120 24V48',ME,9)+el(120,63,5,5,ME)+hidung(y=141)+bulat(y=170,rx=12,ry=16),'Kaget'),
 '18_lapar':   (kumis(-4)+mata(LX,dy=5,p=1.05)+mata(RX,dy=5,p=1.05)+f'<g transform="translate(120 44)"><path d="M-22 0Q-6 -17 12 -2L25 -12Q21 0 25 12L12 2Q-6 17 -22 0Z" fill="{BI}" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><circle cx="-10" cy="-2" r="2.6" fill="#060608"/></g>'+pipi()+hidung()+omega(w=16)+f'<path d="M141 163Q149 176 145 182Q139 186 136 180Q134 172 137 164Z" fill="{BI}" stroke="#fff" stroke-width="2"/>','Lapar'),
+'19_minum':   (kumis(-5)+lengkung(LX)+lengkung(RX)+pipi(o=1)+hidung()+bulat(y=159,rx=7,ry=6)+ga('M97 178L102 218Q102 220 105 220H135Q138 220 138 218L143 178',PU,3.5,HI)+ga('M120 161V215',PI2,5),'Minum'),   # airnya digambar firmware/aplikasi
 }
 def svg(b,s=240): return f'<svg xmlns="http://www.w3.org/2000/svg" width="{s}" height="{s}" viewBox="0 0 240 240"><circle cx="120" cy="120" r="120" fill="#000"/><g transform="translate(0 7)">{b}</g></svg>'
 if __name__=='__main__':
     for d in('svg','png'): os.makedirs(f'{D}/{d}',exist_ok=True)
     for k,(b,_) in EX.items(): open(f'{D}/svg/{k}.svg','w').write(svg(b))
-    W,Hh=1640,960
+    W,Hh=1640,24+-(-len(EX)//6)*312
     t='<style>body{margin:0;background:#F6EBDD;font:600 21px Segoe UI;color:#5a4636;text-align:center}div{position:absolute;width:240px}</style>'
     for i,(k,(b,nm)) in enumerate(EX.items()): t+=f'<div style="left:{28+i%6*268}px;top:{24+i//6*312}px">{svg(b)}<br>{nm}</div>'
     tmp=tempfile.mkdtemp(); f=tmp+'/a.html'; open(f,'w',encoding='utf8').write('<meta charset=utf8>'+t)

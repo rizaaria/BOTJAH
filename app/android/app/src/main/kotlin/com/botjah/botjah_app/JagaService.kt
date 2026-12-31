@@ -56,6 +56,9 @@ class JagaService : Service() {
 /** Menyala lagi sesudah HP dihidupkan ulang atau aplikasi diperbarui, dan denyut berkala. */
 class Bangun : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
+        if (i.action == Minum.AKSI) return Minum.ingatkan(c)
+        if (i.action != "denyut") Minum.jadwal(c) // HP menyala ulang, aplikasi diperbarui, atau jam HP diubah
+        if (i.action == Intent.ACTION_TIME_CHANGED || i.action == Intent.ACTION_TIMEZONE_CHANGED) return
         if (!Otak.harusJaga(c)) return
         if (i.action == "denyut") {
             (c.getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "botjah:denyut").acquire(15_000)

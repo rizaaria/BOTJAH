@@ -18,6 +18,7 @@ private:
     uint8_t _overlay = 0;     // gambar potongan di atas wajah, 0 = tidak ada
     uint8_t _base = 0;
     int8_t _dy = 0;
+    uint8_t _water = 0;       // tinggi air di gelas saat minum
     int8_t _ring = -1;        // cincin merah saat merekam
     bool _look = false;
 };

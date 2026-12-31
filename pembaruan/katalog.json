@@ -1,7 +1,7 @@
 {
   "aplikasi": {
     "versi": "1.1.0",
-    "catatan": "Latar baru dan update firmware lewat Bluetooth."
+    "catatan": "Latar baru, pengingat minum, dan update firmware lewat Bluetooth."
   },
   "latar": [
     {
@@ -46,6 +46,6 @@
   "firmware": {
     "versi": "4.3",
     "berkas": "firmware-4.3.bin",
-    "catatan": "Bisa diperbarui lewat Bluetooth."
+    "catatan": "Bisa diperbarui lewat Bluetooth, dan mengingatkan minum."
   }
 }

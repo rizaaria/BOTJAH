@@ -16,6 +16,7 @@
 #include "system/MenuSystem.h"
 #include "system/NotificationManager.h"
 #include "system/PowerManager.h"
+#include "system/WaterReminder.h"
 #include "system/OtaManager.h"
 
 // Dipakai bersama oleh main.cpp dan uji.cpp
@@ -30,6 +31,7 @@ extern NotificationManager notif;
 extern MenuSystem menu;
 extern BLEManager ble;
 extern OtaManager ota;
+extern WaterReminder water;
 extern AppState state;
 void onEar(EarAction a);
 void onShake();

@@ -18,6 +18,7 @@ object Otak {
     const val BUKA = "buka"
     private const val KIRIMAN = "kiriman"
     const val JAGA = "jaga"
+    const val MINUM = "minum"
     private var mesin: FlutterEngine? = null
     private var kanal: MethodChannel? = null
     private var dibuka: String? = null
@@ -39,6 +40,10 @@ object Otak {
                     "jaga" -> r.success(jaga(app, m.arguments == true))
                     "tampil" -> {
                         tampil(app, m.argument("tag") ?: "", m.argument("judul") ?: "", m.argument("isi") ?: "")
+                        r.success(null)
+                    }
+                    "minum" -> {
+                        Minum.simpan(app, m.argument<List<Int>>("jam") ?: emptyList(), m.argument("gelas") ?: 0, m.argument("hari") ?: "")
                         r.success(null)
                     }
                     "tautan" -> r.success(
@@ -101,6 +106,7 @@ object Otak {
         manajer(c).createNotificationChannels(
             listOf(
                 NotificationChannel(KIRIMAN, "Pelukan, pesan, dan suara", NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(MINUM, "Pengingat minum", NotificationManager.IMPORTANCE_HIGH),
                 NotificationChannel(JAGA, "Tetap terhubung", NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) },
             )
         )
@@ -116,12 +122,13 @@ object Otak {
             .setContentIntent(PendingIntent.getActivity(c, tag?.hashCode() ?: 0, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
     }
 
-    private fun tampil(c: Context, tag: String, judul: String, isi: String) {
-        val b = dasar(c, KIRIMAN, tag)
+    fun tampil(c: Context, tag: String, judul: String, isi: String, saluran: String = KIRIMAN) {
+        buatSaluran(c) // pengingat bisa muncul tanpa mesin Dart
+        val b = dasar(c, saluran, tag)
             .setContentTitle(judul)
             .setContentText(isi)
             .setStyle(Notification.BigTextStyle().bigText(isi))
-            .setCategory(Notification.CATEGORY_MESSAGE)
+            .setCategory(if (saluran == MINUM) Notification.CATEGORY_REMINDER else Notification.CATEGORY_MESSAGE)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
         @Suppress("DEPRECATION")
