@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <Preferences.h>
 #include "botjah.h"
+#include "system/DeviceId.h"
 
 static int s_fail = 0, s_pass = 0;
 static void cek(bool ok, const char* nama) { ok ? s_pass++ : s_fail++; Serial.printf("%s %s\n", ok ? "LULUS" : "GAGAL", nama); }
@@ -87,6 +88,10 @@ void loop() {
     onEar(EAR_HOLD_BOTH); cek(state == STATE_FACE, "tahan keduanya = kembali");
 
     onBle(ev(BLE_EV_SETTINGS, {255, 35})); cek(audio.volume() == 35, "volume dari aplikasi");
+    { uint8_t i[9]; char k[16]; DeviceId::info(i);
+      snprintf(k, sizeof(k), "%02X%02X-%02X%02X-%02X%02X", i[1], i[2], i[3], i[4], i[5], i[6]);
+      cek(DeviceId::code() == k && DeviceId::bleName() == String("BOTJAH-") + (k + 10), "kode alat = MAC ESP32");
+      cek(i[0] == 1 && String(i[7]) + "." + String(i[8]) == FIRMWARE_VERSION, "versi firmware untuk aplikasi"); }
     { extern uint8_t look[3];
       cek(look[0] == COLOR_HITAM && look[1] == EARS_KUCING && look[2] == TAIL_KUCING, "bentuk bawaan: hitam, telinga dan ekor kucing");
       onBle(ev(BLE_EV_LOOK, {1, 9, 0, 0})); onBle(ev(BLE_EV_LOOK, {2, 0, 0, 0})); onBle(ev(BLE_EV_LOOK, {1, 0})); cek(look[0] == COLOR_HITAM, "bentuk salah ditolak");

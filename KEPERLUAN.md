@@ -33,7 +33,7 @@ Sudah berjalan di Android tanpa server, dengan menjaga aplikasi tetap hidup. Kel
 
 | Keperluan | Biaya | Catatan |
 |---|---|---|
-| Kunci tanda tangan aplikasi | gratis | sekarang masih kunci percobaan. Simpan baik-baik: hilang berarti aplikasi tidak bisa diperbarui |
+| Kunci tanda tangan aplikasi | gratis | sudah dibuat, tersimpan di laptop. Cadangkan: hilang berarti aplikasi tidak bisa diperbarui |
 | Akun Google Play | US$25 sekali bayar | akun pribadi baru wajib uji tertutup dengan minimal 12 penguji selama 14 hari berturut-turut |
 | Kebijakan privasi | gratis (halaman web) | wajib untuk Play Store, karena ada Bluetooth, suara, dan pesan |
 | Penjelasan layanan latar belakang | gratis | diminta Play Store untuk izin "tetap terhubung" |
@@ -49,12 +49,40 @@ Sudah berjalan di Android tanpa server, dengan menjaga aplikasi tetap hidup. Kel
 | Baterai | pakai sel berproteksi, uji isi ulang dan panas, sertakan petunjuk |
 | Lisensi | cek lisensi model 3D pihak lain bila file desain ikut dijual |
 
+## 6. Dashboard admin
+
+Belum dibuat. Fiturnya terbagi dua, dan bagian pertama tidak butuh server.
+
+| Fitur | Cara | Butuh server? |
+|---|---|---|
+| Tambah latar belakang | daftar latar di GitHub, diunduh aplikasi | tidak |
+| Pemberitahuan aplikasi versi baru | aplikasi mengecek GitHub Release | tidak |
+| Update firmware (OTA) | berkas firmware di GitHub Release, dikirim aplikasi ke alat lewat Bluetooth. Memori ESP32 sudah punya dua slot untuk ini | tidak |
+| Jumlah alat yang tersebar | alat didaftarkan memakai kode MAC saat pertama dipasangkan | ya |
+| Alat yang online | alat tidak memakai WiFi, jadi yang terlihat adalah kapan aplikasinya terakhir aktif | ya |
+| Pembayaran fitur lanjutan | lihat di bawah | ya |
+| Login admin dan catatan perubahan | hanya akun Anda, dengan verifikasi dua langkah | ya |
+
+**Server:** paket gratis Supabase cukup untuk awal (50.000 pengguna aktif per bulan, database 500 MB), tetapi proyek gratis dihentikan sementara bila lama tidak dipakai. Paket berbayarnya mulai US$25 per bulan. Server umum EMQX tidak boleh dipakai untuk dashboard, karena siapa pun bisa membaca dan memalsukan datanya.
+
+**Pembayaran:**
+- Aplikasi dari Play Store: fitur digital pada dasarnya wajib lewat pembayaran Google Play. Menurut Google, sebagian besar pengembang membayar potongan 15% atau kurang. Aturan untuk Indonesia sedang berubah karena putusan KPPU, jadi cek lagi saat mendaftar.
+- Aplikasi dari luar Play Store: bisa memakai QRIS lewat payment gateway. Tarif Midtrans dilaporkan sekitar 0,7% per transaksi; pastikan di situs resminya.
+- Status "sudah bayar" harus diputuskan server, bukan aplikasi.
+
+**Keamanan:**
+- Firmware OTA wajib ditandatangani dan diperiksa alat, dan alat harus bisa kembali ke versi lama bila gagal. Bluetooth perlu kode pairing lebih dulu.
+- MAC bisa dilihat orang di sekitar dan bisa ditiru. Untuk membuktikan kepemilikan perlu kode aktivasi rahasia di tiap alat.
+- Pengguna harus diberi tahu dan menyetujui data yang dikirim. Isi pesan, suara, dan lokasi tidak perlu dikirim ke dashboard.
+
 ## Urutan yang disarankan
 
 1. Rakit satu alat dan uji bersama HP.
 2. Perbaiki hasil uji, tambah kode pairing.
-3. Pindah ke EMQX Serverless gratis, coba dengan 5-10 orang.
-4. Kunci tanda tangan, Play Store, dan uji 12 penguji.
-5. Sertifikasi dan VPS setelah ada kepastian pembeli.
+3. Buat update latar, aplikasi, dan firmware lewat GitHub (bagian 6, tanpa server).
+4. Pindah ke EMQX Serverless gratis, coba dengan 5-10 orang.
+5. Dashboard dengan Supabase gratis: jumlah alat dan yang aktif.
+6. Play Store dan uji 12 penguji.
+7. Pembayaran, sertifikasi, dan VPS setelah ada kepastian pembeli.
 
-Sumber: [syarat penguji Google Play](https://support.google.com/googleplay/android-developer/answer/14151465), [harga EMQX](https://docs.emqx.com/en/cloud/latest/price/pricing.html), [VPS DomaiNesia](https://www.whtop.com/id/plans/domainesia.com/148838), [VPS IDCloudHost](https://www.whtop.com/id/plans/idcloudhost.com/148727), [standar pelayanan sertifikasi](https://pelayanansdppi.postel.go.id/assets/pdf2/26%20-%2012082024%20-%20NON%20PARAF%20-%20SK%20STANDAR%20PELAYANAN%20SAPT%202025.pdf).
+Sumber: [syarat penguji Google Play](https://support.google.com/googleplay/android-developer/answer/14151465), [harga EMQX](https://docs.emqx.com/en/cloud/latest/price/pricing.html), [VPS DomaiNesia](https://www.whtop.com/id/plans/domainesia.com/148838), [Supabase](https://supabase.com/pricing), [biaya Google Play](https://support.google.com/googleplay/android-developer/answer/12570971?hl=en), [putusan KPPU](https://techcrunch.com/2025/01/22/google-hit-with-12-6m-fine-in-indonesia-for-monopolistic-practices-in-payment-system), [tarif Midtrans](https://docs.midtrans.com/docs/pricing), [VPS IDCloudHost](https://www.whtop.com/id/plans/idcloudhost.com/148727), [standar pelayanan sertifikasi](https://pelayanansdppi.postel.go.id/assets/pdf2/26%20-%2012082024%20-%20NON%20PARAF%20-%20SK%20STANDAR%20PELAYANAN%20SAPT%202025.pdf).

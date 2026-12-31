@@ -102,6 +102,10 @@ Jam hilang bila saklar dimatikan, lalu tersetel lagi saat aplikasi terhubung.
 
 Hitam, telinga kucing, ekor kucing. Ubah `DEFAULT_COLOR`, `DEFAULT_EARS`, dan `DEFAULT_TAIL` di `include/config.h` sesuai hasil cetak, sebelum upload. Aplikasi menyesuaikan saat pairing.
 
+## Kode alat
+
+Tiap alat memakai MAC bawaan ESP32-nya sebagai kode, misalnya `A1B2-C3D4-E5F6`. Kode ini sama dengan baris `MAC:` saat upload, dan tampil di layar Status, log serial, serta aplikasi (Pengaturan). Nama Bluetooth-nya `BOTJAH-` ditambah 4 huruf terakhir. Kode ini bukan rahasia, jadi jangan dipakai sebagai kata sandi.
+
 ## Mengubah wajah
 
 Edit `Ekspresi/lcd_kucing/gen_ekspresi.py`, lalu `python tools/gen_wajah.py` dan upload ulang.

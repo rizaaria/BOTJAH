@@ -1,4 +1,5 @@
 #include "Screens.h"
+#include "../system/DeviceId.h"
 
 static void text(LGFX_Sprite& c, const char* s, int y, const lgfx::IFont* f, uint16_t color) {
     c.setFont(f);
@@ -66,7 +67,8 @@ void Screens::status(LGFX_Sprite& c, uint8_t p, bool present, float volt, bool b
     text(c, connected ? "HP terhubung" : ble ? "Menunggu HP" : "Bluetooth mati", 144, &fonts::FreeSans9pt7b, COLOR_TEXT);
     snprintf(b, sizeof(b), "Volume %d%%", volume);
     text(c, muted ? "Senyap" : b, 166, &fonts::FreeSans9pt7b, COLOR_TEXT);
-    text(c, "BOTJAH " FIRMWARE_VERSION, 194, &fonts::FreeSans9pt7b, COLOR_OFF);
+    text(c, "BOTJAH " FIRMWARE_VERSION, 188, &fonts::FreeSans9pt7b, COLOR_OFF);
+    text(c, DeviceId::code().c_str(), 209, &fonts::DejaVu12, COLOR_MUTED);
 }
 
 void Screens::menu(LGFX_Sprite& c, MenuItem i, const char* value) {

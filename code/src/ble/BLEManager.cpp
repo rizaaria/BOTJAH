@@ -1,10 +1,12 @@
 #include "BLEManager.h"
+#include "../system/DeviceId.h"
 
 void BLEManager::begin(void (*onVoice)(const uint8_t*, size_t)) {
     _onVoice = onVoice;
     _queue = xQueueCreate(8, sizeof(BleEvent));
 #ifndef BOTJAH_UJI
-    NimBLEDevice::init(BLE_DEVICE_NAME);
+    const String name = DeviceId::bleName();
+    NimBLEDevice::init(name.c_str());
     NimBLEDevice::setPower(6);
     NimBLEDevice::setMTU(BLE_MTU_SIZE);
     _server = NimBLEDevice::createServer();
@@ -22,10 +24,13 @@ void BLEManager::begin(void (*onVoice)(const uint8_t*, size_t)) {
     _alarm = add(s, BLE_CHAR_ALARM_SYNC_UUID, W);
     _settings = add(s, BLE_CHAR_SETTINGS_UUID, W | R);
     _look = add(s, BLE_CHAR_LOOK_UUID, W | R);
+    uint8_t info[9];
+    DeviceId::info(info);
+    add(s, BLE_CHAR_INFO_UUID, R)->setValue(info, sizeof(info));
     NimBLEAdvertising* a = NimBLEDevice::getAdvertising();
     a->addServiceUUID(BLE_SERVICE_UUID);
     a->enableScanResponse(true);
-    a->setName(BLE_DEVICE_NAME);
+    a->setName(name.c_str());
 #endif
 }
 

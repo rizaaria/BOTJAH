@@ -1,6 +1,7 @@
 // BOTJAH V4 - ESP32-C3 Super Mini
 #include <Arduino.h>
 #include <Preferences.h>
+#include "system/DeviceId.h"
 #include "botjah.h"
 
 DisplayManager      display;
@@ -319,6 +320,7 @@ void setup() {
     }
 
     Serial.println("\n--- BOTJAH " FIRMWARE_VERSION " ---");
+    Serial.printf("[Kode alat] %s\n", DeviceId::code().c_str());
     if (!display.begin()) Serial.println("[LCD] GAGAL");      // paling awal: butuh 115 KB RAM utuh
     if (!audio.begin()) Serial.println("[Audio] GAGAL");
     if (!mic.begin()) Serial.println("[Mic] GAGAL");

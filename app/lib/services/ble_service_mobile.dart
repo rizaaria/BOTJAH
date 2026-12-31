@@ -21,6 +21,7 @@ const _quickActionUuid  = 'b07a4008-1234-4321-abcd-000000000000';
 const _alarmSyncUuid    = 'b07a4009-1234-4321-abcd-000000000000';
 const _settingsUuid     = 'b07a400a-1234-4321-abcd-000000000000'; // [kecerahan %, volume %], 255 = tetap
 const _lookUuid         = 'b07a400b-1234-4321-abcd-000000000000'; // [1, warna, telinga, ekor]
+const _infoUuid         = 'b07a400c-1234-4321-abcd-000000000000'; // [1, MAC 6 byte, firmware mayor, minor]
 
 class BleService extends ChangeNotifier {
   static const supported = true;
@@ -35,6 +36,7 @@ class BleService extends ChangeNotifier {
   BluetoothCharacteristic? _alarmChar;
   BluetoothCharacteristic? _settingsChar;
   BluetoothCharacteristic? _lookChar;
+  BluetoothCharacteristic? _infoChar;
 
   BleConnectionState _state = BleConnectionState.disconnected;
   BleConnectionState get state => _state;
@@ -182,6 +184,7 @@ class BleService extends ChangeNotifier {
       await _syncTime();
       lastError = null;
       _setState(BleConnectionState.connected);
+      await _readInfo();
       await _readLook();
     } catch (e) {
       debugPrint('[BLE] Prepare error: $e');
@@ -209,6 +212,17 @@ class BleService extends ChangeNotifier {
   // ── Bentuk alat ──────────────────────────────────────────────
   void Function(List<int>)? onLook;
 
+  /// Kode alat dan versi firmware. Kosong: firmware lama yang belum punya.
+  void Function(List<int>)? onInfo;
+
+  Future<void> _readInfo() async {
+    try {
+      onInfo?.call(await _infoChar?.read() ?? const []);
+    } catch (e) {
+      debugPrint('[BLE] Info error: $e');
+    }
+  }
+
   Future<void> _readLook() async {
     try {
       final c = _lookChar;
@@ -233,7 +247,7 @@ class BleService extends ChangeNotifier {
   }
 
   void _clearChars() {
-    _timeSyncChar = _notifChar = _coupleChar = _settingsChar = _lookChar = null;
+    _timeSyncChar = _notifChar = _coupleChar = _settingsChar = _lookChar = _infoChar = null;
     _audioChar = _walkieChar = _quickActionChar = _alarmChar = null;
   }
 
@@ -261,6 +275,7 @@ class BleService extends ChangeNotifier {
         if (uuid == _alarmSyncUuid)    _alarmChar    = c;
         if (uuid == _settingsUuid)     _settingsChar = c;
         if (uuid == _lookUuid)         _lookChar     = c;
+        if (uuid == _infoUuid)         _infoChar     = c;
       }
     }
   }

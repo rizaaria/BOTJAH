@@ -345,13 +345,13 @@ class _AboutTile extends StatelessWidget {
     decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(24)),
     child: Column(
       children: [
-        _InfoRow('Firmware', 'BOTJAH V4.0'),
+        _InfoRow('Firmware', link.demo ? 'virtual' : link.device.info?.firmware ?? '-'),
         const Divider(height: 16, color: AppColors.line),
         _InfoRow('Board', 'ESP32-C3 Super Mini'),
         const Divider(height: 16, color: AppColors.line),
-        _InfoRow('Alamat alat', link.demo ? 'virtual' : link.ble.connectedDevice?.remoteId.str ?? '-'),
+        _InfoRow('Kode alat', link.demo ? 'virtual' : link.device.info?.code ?? '-'),
         const Divider(height: 16, color: AppColors.line),
-        _InfoRow('Versi aplikasi', '1.2.0'),
+        _InfoRow('Versi aplikasi', '1.3.0'),
       ],
     ),
   );

@@ -33,6 +33,22 @@ void main() {
     expect(Look.parse(const Look('putih', 'kelinci', '').bytes), const Look('putih', 'kelinci', ''));
   });
 
+  test('kode alat dari MAC: dibaca, disimpan, dihapus saat dilepas', () async {
+    SharedPreferences.setMockInitialValues({});
+    final d = BotjahDevice();
+    await d.setInfo(DeviceInfo.parse([1, 0x0A, 0xB1, 0xC2, 0xD3, 0xE4, 0xF5, 4, 2]));
+    await d.setDeviceMac('0A:B1:C2:D3:E4:F7'); // urutan saat pairing: info dulu, lalu alamat
+    expect((d.info!.code, d.info!.firmware), ('0AB1-C2D3-E4F5', '4.2'));
+    final again = BotjahDevice();
+    await again.load();
+    expect(again.info!.code, '0AB1-C2D3-E4F5');
+    await d.setInfo(DeviceInfo.parse(const [])); // firmware lama
+    expect(d.info, isNull);
+    await again.setDeviceMac('');
+    expect(again.info, isNull);
+    expect(DeviceInfo.parse([2, 0, 0, 0, 0, 0, 0, 4, 2]), isNull);
+  });
+
   test('notifikasi: dinyalakan tanpa layar, diketuk, denyut', () async {
     SharedPreferences.setMockInitialValues({'notif_on': true});
     final calls = <String>[];

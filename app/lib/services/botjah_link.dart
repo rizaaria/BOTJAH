@@ -35,6 +35,7 @@ class BotjahLink extends ChangeNotifier {
     ble.onVoiceData = (d) {
       if (!demo) _voice.add(d);
     };
+    ble.onInfo = (d) => device.setInfo(DeviceInfo.parse(d));
     ble.onLook = (d) {
       final l = Look.parse(d);
       if (l != null) device.adopt(l);

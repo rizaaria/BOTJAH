@@ -19,7 +19,11 @@ Robot kecil berbentuk kucing untuk meja, bisa juga jadi gantungan kunci. Wajahny
 | [`DAFTAR_BELANJA.md`](DAFTAR_BELANJA.md) | Komponen dan kisaran harga |
 | [`KEPERLUAN.md`](KEPERLUAN.md) | Yang masih kurang sampai siap dipakai penuh |
 
-Unduh lalu buka `3D Design/BOTJAH_Cangkang/lihat_kucing_3d.html` di browser untuk memutar model, membuka isinya, dan melihat jalur kabel.
+## Coba langsung
+
+- **Aplikasi Android:** [unduh BOTJAH.apk](https://github.com/rizaaria/BOTJAH/releases/latest/download/BOTJAH.apk), buka di HP, lalu izinkan pemasangan dari browser.
+- **Tampilan 3D:** [buka di browser](https://rizaaria.github.io/BOTJAH/3D%20Design/BOTJAH_Cangkang/lihat_kucing_3d.html) untuk memutar model, membuka isinya, dan melihat jalur kabel.
+- **Rakitan CAD:** [`BOTJAH_rakitan.step`](3D%20Design/BOTJAH_Cangkang/BOTJAH_rakitan.step) untuk SolidWorks/Fusion, [`BOTJAH_rakitan.glb`](3D%20Design/BOTJAH_Cangkang/BOTJAH_rakitan.glb) untuk 3D Viewer/Blender.
 
 ## Perangkat keras
 

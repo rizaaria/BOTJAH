@@ -121,3 +121,12 @@ Ukuran dan posisi komponen ada di `layout.py`, bentuk di `gen.py`. Badan dihitun
 Skrip melaporkan tabrakan antar bagian, sapuan telinga +-40 derajat, dan STL yang tidak rapat. Folder `_rakit` berisi semua bagian + model kotak komponen (`k_*`) pada posisi terpasang.
 
 Model komponen di `_model_asli` (`.stp`, `.stl`) tidak ikut di repo karena izin sebarnya belum jelas. Tanpa berkas itu STL cetak dan penampil tetap bisa dipakai; hanya pembuatan ulang penampil yang membutuhkannya.
+
+## Rakitan (assembly)
+
+`python rakitan.py [telinga] [ekor] [tegak|miring]` membuat dua berkas berisi semua bagian di posisi terpasang: cangkang, komponen, 35 kabel, dan lakban tembaga.
+
+- `BOTJAH_rakitan.step`: untuk CAD, satuan mm, tiap bagian bernama dan dikelompokkan. Permukaan disederhanakan maks 0,1 mm menjadi bidang datar, dan ESP32 serta mic memakai bentuk selubung. Cocok untuk melihat susunan dan mengukur, bukan untuk mencetak atau mengubah fitur.
+- `BOTJAH_rakitan.glb`: berwarna dan halus, untuk 3D Viewer Windows atau Blender.
+
+Untuk mencetak tetap pakai `STL_kucing`. Model ESP32 berasal dari github.com/mrtnvgr/KiCad_ESP32-C3-SuperMini, yang tidak mencantumkan lisensi.

@@ -24,6 +24,17 @@
 
 Warna, telinga, dan ekor bawaan ada di `code/include/config.h` (`DEFAULT_COLOR`, `DEFAULT_EARS`, `DEFAULT_TAIL`). Aplikasi membacanya saat tersambung (`...400b`, 4 byte: versi 1, warna, telinga, ekor). Mencoba bentuk lain di Dandani hanya mengubah aplikasi, kecuali ditekan "Simpan ke BOTJAH".
 
+## Kode alat
+
+Dibaca dari `...400c` (9 byte: versi 1, MAC 6 byte, versi firmware mayor dan minor) lewat `DeviceInfo`.
+
+## Merilis APK
+
+1. Naikkan `version` di `pubspec.yaml` (angka sesudah `+` wajib naik), lalu bangun APK release.
+2. Unggah sebagai `BOTJAH.apk` ke GitHub Release.
+
+Kunci tanda tangan ada di `android/botjah-rilis.jks` dan `android/key.properties`, tidak masuk git. Cadangkan keduanya: tanpa kunci yang sama, versi baru tidak bisa menimpa versi lama.
+
 ## AI
 
 Pengaturan > AI. Pilihan: jawaban bawaan, Groq (GPT-OSS, gratis dengan kunci sendiri), atau laptop (Ollama/llama.cpp).

@@ -51,7 +51,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Future<String?> _showNameDialog(String deviceName) async {
-    return askText(context, title: 'Beri nama BOTJAH-mu', initial: deviceName.isEmpty ? 'BOTJAH' : deviceName, ok: 'Lanjut', max: 20);
+    return askText(context, title: 'Beri nama BOTJAH-mu', initial: deviceName.isEmpty || deviceName.startsWith('BOTJAH-') ? 'BOTJAH' : deviceName, ok: 'Lanjut', max: 20);
   }
 
   @override

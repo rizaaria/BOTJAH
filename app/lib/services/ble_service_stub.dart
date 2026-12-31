@@ -31,6 +31,7 @@ class BleService extends ChangeNotifier {
   void Function(List<int>)? onDeviceEvent;
   void Function(List<int>)? onVoiceData;
   void Function(List<int>)? onLook;
+  void Function(List<int>)? onInfo;
   void keep(String mac) {}
   void retry() {}
   Future<bool> sendLook(List<int> look) async => false;

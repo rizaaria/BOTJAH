@@ -32,6 +32,23 @@ class Look {
   int get hashCode => Object.hash(color, ears, tail);
 }
 
+/// Kode alat (MAC ESP32) dan versi firmware, dibaca lewat Bluetooth.
+@immutable
+class DeviceInfo {
+  const DeviceInfo(this.bytes);
+  final List<int> bytes; // [1, MAC 6 byte, mayor, minor]
+
+  static DeviceInfo? parse(List<int> d) =>
+      d.length < 9 || d[0] != 1 || d.any((x) => x < 0 || x > 255) ? null : DeviceInfo(List.unmodifiable(d.take(9)));
+
+  String get code {
+    final h = [for (final x in bytes.sublist(1, 7)) x.toRadixString(16).padLeft(2, '0')].join().toUpperCase();
+    return '${h.substring(0, 4)}-${h.substring(4, 8)}-${h.substring(8)}';
+  }
+
+  String get firmware => '${bytes[7]}.${bytes[8]}';
+}
+
 class BotjahDevice extends ChangeNotifier {
   static const demoMac = 'DEMO';
   static const bodyColors = ['krem', 'oren', 'abu', 'hitam', 'putih'];
@@ -57,6 +74,15 @@ class BotjahDevice extends ChangeNotifier {
 
   /// Bentuk alat aslinya, dibaca lewat Bluetooth. null: belum pernah terhubung.
   Look? real;
+  DeviceInfo? info;
+
+  Future<void> setInfo(DeviceInfo? i) async {
+    if (listEquals(i?.bytes, info?.bytes)) return;
+    info = i;
+    notifyListeners();
+    await _save();
+  }
+
   Look get look => Look(_bodyColor, ears, tail);
   bool get experimenting => real != null && real != look;
 
@@ -140,6 +166,7 @@ class BotjahDevice extends ChangeNotifier {
     _bodyColor = prefs.getString('body_color') ?? 'hitam';
     if (!bodyColors.contains(_bodyColor)) _bodyColor = 'hitam';
     real = Look.parse([for (final x in prefs.getStringList('real_look') ?? const <String>[]) int.tryParse(x) ?? -1]);
+    info = DeviceInfo.parse([for (final x in prefs.getStringList('device_info') ?? const <String>[]) int.tryParse(x) ?? -1]);
     final saved = prefs.getString('alarms');
     if (saved != null) {
       _alarms = [for (final a in jsonDecode(saved) as List) AlarmModel.fromList(List<int>.from(a as List))];
@@ -155,7 +182,7 @@ class BotjahDevice extends ChangeNotifier {
 
   Future<void> setDeviceMac(String mac) async {
     _deviceMac = mac;
-    if (mac.isEmpty || mac == demoMac) real = null; // alat dilepas
+    if (mac.isEmpty || mac == demoMac) real = info = null; // alat dilepas
     notifyListeners();
     await _save();
   }
@@ -192,5 +219,6 @@ class BotjahDevice extends ChangeNotifier {
     await prefs.setInt('scene', scene);
     await prefs.setBool('face_only', faceOnly);
     real == null ? await prefs.remove('real_look') : await prefs.setStringList('real_look', [for (final b in real!.bytes) '$b']);
+    info == null ? await prefs.remove('device_info') : await prefs.setStringList('device_info', [for (final b in info!.bytes) '$b']);
   }
 }
