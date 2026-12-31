@@ -1,0 +1,48 @@
+// Dipakai saat tidak ada Bluetooth (web). Aplikasi tetap jalan lewat BOTJAH virtual.
+import 'package:flutter/foundation.dart';
+import 'ble_types.dart';
+
+export 'ble_types.dart';
+
+class StubRemoteId {
+  final String str;
+  const StubRemoteId(this.str);
+}
+
+class StubDevice {
+  final String platformName;
+  final StubRemoteId remoteId;
+  const StubDevice(this.platformName, this.remoteId);
+}
+
+class ScanResult {
+  final StubDevice device;
+  const ScanResult(this.device);
+}
+
+class BleService extends ChangeNotifier {
+  static const supported = false;
+  final BleConnectionState state = BleConnectionState.disconnected;
+  bool get isConnected => false;
+  String? get lastError => null;
+  final List<ScanResult> scanResults = const [];
+  StubDevice? get connectedDevice => null;
+  void Function(DeviceStatus)? onStatusUpdate;
+  void Function(List<int>)? onDeviceEvent;
+  void Function(List<int>)? onVoiceData;
+  void Function(List<int>)? onLook;
+  void keep(String mac) {}
+  void retry() {}
+  Future<bool> sendLook(List<int> look) async => false;
+
+  Future<void> startScan() async {}
+  void stopScan() {}
+  Future<List<NearbyBot>> scanNearby() async => const [];
+  Future<void> connectToDevice(ScanResult result) async {}
+  void disconnect() {}
+  void sendCoupleAction(int type) {}
+  void sendWalkieCommand(int cmd) {}
+  void sendNotification(String title, String message) {}
+  void sendSettings({int? brightness, int? volume}) {}
+  Future<void> syncAlarms(List<List<int>> payloads) async {}
+}

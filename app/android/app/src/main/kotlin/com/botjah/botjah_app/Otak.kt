@@ -1,0 +1,122 @@
+package com.botjah.botjah_app
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.util.Log
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.dart.DartExecutor
+import io.flutter.plugin.common.MethodChannel
+
+/** Satu mesin Dart untuk layar dan layanan latar belakang, plus jembatan notifikasi ke lib/services/notif.dart. */
+object Otak {
+    const val BUKA = "buka"
+    private const val KIRIMAN = "kiriman"
+    const val JAGA = "jaga"
+    private var mesin: FlutterEngine? = null
+    private var kanal: MethodChannel? = null
+    private var dibuka: String? = null
+    private var tanpaLayar = false
+
+    fun mesin(c: Context, terlihat: Boolean = false): FlutterEngine {
+        mesin?.let { return it }
+        val app = c.applicationContext
+        tanpaLayar = !terlihat
+        buatSaluran(app)
+        val e = FlutterEngine(app)
+        kanal = MethodChannel(e.dartExecutor.binaryMessenger, "botjah/notif").apply {
+            setMethodCallHandler { m, r ->
+                when (m.method) {
+                    "siap" -> {
+                        r.success(mapOf("tanpaLayar" to tanpaLayar, "buka" to dibuka))
+                        dibuka = null
+                    }
+                    "jaga" -> r.success(jaga(app, m.arguments == true))
+                    "tampil" -> {
+                        tampil(app, m.argument("tag") ?: "", m.argument("judul") ?: "", m.argument("isi") ?: "")
+                        r.success(null)
+                    }
+                    "hapus" -> {
+                        manajer(app).cancel(m.arguments as? String, 2)
+                        r.success(null)
+                    }
+                    else -> r.notImplemented()
+                }
+            }
+        }
+        mesin = e
+        e.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
+        return e
+    }
+
+    fun denyut() { kanal?.invokeMethod("denyut", null) }
+
+    fun buka(tag: String) {
+        dibuka = tag
+        kanal?.invokeMethod("buka", tag, object : MethodChannel.Result {
+            override fun success(r: Any?) { dibuka = null }
+            override fun error(a: String, b: String?, c: Any?) {}
+            override fun notImplemented() {} // Dart belum siap: diambil lewat "siap"
+        })
+    }
+
+    // ── Layanan ──
+    private fun simpanan(c: Context) = c.getSharedPreferences("botjah_native", Context.MODE_PRIVATE)
+    fun harusJaga(c: Context) = simpanan(c).getBoolean("jaga", false)
+
+    fun jaga(c: Context, on: Boolean): Boolean {
+        simpanan(c).edit().putBoolean("jaga", on).apply()
+        val i = Intent(c, JagaService::class.java)
+        if (!on) {
+            c.stopService(i)
+            return true
+        }
+        return try {
+            if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
+            true
+        } catch (e: Exception) { // Android menolak menyalakan layanan dari latar belakang
+            Log.w("BOTJAH", "Layanan belum bisa dinyalakan", e)
+            false
+        }
+    }
+
+    // ── Notifikasi ──
+    fun manajer(c: Context) = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+    private fun buatSaluran(c: Context) {
+        if (Build.VERSION.SDK_INT < 26) return
+        manajer(c).createNotificationChannels(
+            listOf(
+                NotificationChannel(KIRIMAN, "Pelukan, pesan, dan suara", NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(JAGA, "Tetap terhubung", NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) },
+            )
+        )
+    }
+
+    fun dasar(c: Context, saluran: String, tag: String?): Notification.Builder {
+        val i = Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        if (tag != null) i.putExtra(BUKA, tag)
+        @Suppress("DEPRECATION")
+        val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, saluran) else Notification.Builder(c)
+        return b.setSmallIcon(R.drawable.ic_notif)
+            .setColor(0xFF4A3DB8.toInt())
+            .setContentIntent(PendingIntent.getActivity(c, tag?.hashCode() ?: 0, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+    }
+
+    private fun tampil(c: Context, tag: String, judul: String, isi: String) {
+        val b = dasar(c, KIRIMAN, tag)
+            .setContentTitle(judul)
+            .setContentText(isi)
+            .setStyle(Notification.BigTextStyle().bigText(isi))
+            .setCategory(Notification.CATEGORY_MESSAGE)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL)
+        manajer(c).notify(tag, 2, b.build())
+    }
+}

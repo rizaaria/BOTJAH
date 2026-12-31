@@ -1,0 +1,38 @@
+# Cadangan lama. backup_sebelum_c3 berisi token layanan lama: JANGAN diunggah
+/backup_sebelum_c3/
+/_cadangan_app_lama/
+
+# Hasil bangun
+__pycache__/
+*.pyc
+*.log
+node_modules/
+build/
+.dart_tool/
+.pio/
+.idea/
+*.iml
+/app/test/alat/*.png
+/app/test/**/failures/
+/3D Design/BOTJAH_Cangkang/_rakit/
+
+# Rahasia dan pengaturan komputer
+.env*
+*.jks
+*.keystore
+key.properties
+local.properties
+/code/.vscode/c_cpp_properties.json
+/code/.vscode/launch.json
+
+# Milik pihak lain (foto acuan dan model unduhan), izin sebarnya belum jelas
+/*.jpeg
+/*.jpg
+/Ekspresi/*.jpeg
+/3D Design/Mentahan/
+/3D Design/*.SLDPRT
+!/3D Design/Enclosure.SLDPRT
+/3D Design/BOTJAH_Cangkang/_model_asli/*.stp
+/3D Design/BOTJAH_Cangkang/_model_asli/*.stl
+
+/PESAN_COMMIT.txt

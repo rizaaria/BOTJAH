@@ -1,0 +1,107 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Notifikasi dan layanan latar belakang (Android). Tanpa server: aplikasi sendiri yang
+/// menjaga sambungan ke BOTJAH dan teman. Sisi Android: Otak.kt dan JagaService.kt.
+class Notif extends ChangeNotifier {
+  Notif({bool? supported}) : supported = supported ?? (!kIsWeb && defaultTargetPlatform == TargetPlatform.android);
+  static const channel = MethodChannel('botjah/notif');
+  final bool supported;
+
+  /// Menyala di latar belakang, dipilih pengguna.
+  bool on = false;
+  bool allowed = false; // izin menampilkan notifikasi
+  bool unlimited = false; // bebas dari penghemat baterai
+  bool _asked = false;
+
+  /// Dinyalakan sistem tanpa layar, misalnya sesudah HP dihidupkan ulang.
+  bool headless = false;
+
+  /// Tujuan notifikasi yang diketuk: id teman, atau 'botjah'.
+  void Function(String target)? _onOpen;
+  String? _opened;
+  VoidCallback? onBeat;
+
+  set onOpen(void Function(String target)? f) {
+    _onOpen = f;
+    final o = _opened;
+    if (f == null || o == null) return;
+    _opened = null;
+    f(o);
+  }
+
+  Future<void> load() async {
+    if (!supported) return;
+    final p = await SharedPreferences.getInstance();
+    _asked = p.containsKey('notif_on');
+    on = p.getBool('notif_on') ?? false;
+    channel.setMethodCallHandler((c) async {
+      if (c.method == 'denyut') onBeat?.call();
+      if (c.method == 'buka') {
+        _opened = c.arguments as String;
+        onOpen = _onOpen;
+      }
+    });
+    final s = await _call<Map<Object?, Object?>>('siap');
+    headless = s?['tanpaLayar'] == true;
+    _opened = s?['buka'] as String? ?? _opened;
+    if (on && !headless) await _call<bool>('jaga', true);
+    await refresh();
+  }
+
+  /// Dicek ulang tiap aplikasi dibuka, karena izin bisa diubah di pengaturan HP.
+  Future<void> refresh() async {
+    if (!supported) return;
+    try {
+      allowed = await Permission.notification.isGranted;
+      unlimited = await Permission.ignoreBatteryOptimizations.isGranted;
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  /// Ditawarkan sekali saat fitur teman atau alat pertama dipakai.
+  Future<void> offer() async {
+    if (supported && !_asked) await enable(true);
+  }
+
+  Future<void> enable(bool v) async {
+    if (!supported) return;
+    on = v;
+    _asked = true;
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).setBool('notif_on', v);
+    try {
+      if (v && !await Permission.notification.isGranted) await Permission.notification.request();
+    } catch (_) {}
+    await _call<bool>('jaga', v);
+    await refresh();
+  }
+
+  Future<void> openSettings() async => openAppSettings();
+
+  Future<void> askUnlimited() async {
+    try {
+      await Permission.ignoreBatteryOptimizations.request();
+    } catch (_) {}
+    await refresh();
+  }
+
+  void show(String target, String title, String body) {
+    if (supported) _call<void>('tampil', {'tag': target, 'judul': title, 'isi': body});
+  }
+
+  void clear(String target) {
+    if (supported) _call<void>('hapus', target);
+  }
+
+  Future<T?> _call<T>(String m, [Object? a]) async {
+    try {
+      return await channel.invokeMethod<T>(m, a);
+    } catch (e) {
+      debugPrint('[Notif] $m: $e');
+      return null;
+    }
+  }
+}

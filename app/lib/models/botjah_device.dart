@@ -1,0 +1,196 @@
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../services/ble_types.dart';
+import 'alarm_model.dart';
+import 'dart:convert';
+
+enum MoodType {
+  idle, happy, veryHappy, sad, angry, annoyed, dizzy,
+  confused, sleepy, sleeping, love, walkieRecv, listening, talking,
+  // indeks 14+ hanya ada di firmware V4 (ESP32-C3)
+  wink, shy, surprised, hungry
+}
+
+/// Warna, telinga, dan ekor. Urutannya sama dengan LookColor/LookEars/LookTail di firmware.
+@immutable
+class Look {
+  const Look(this.color, this.ears, this.tail);
+  final String color, ears, tail;
+
+  static Look? parse(List<int> d) {
+    final c = BotjahDevice.bodyColors, e = BotjahDevice.earNames.keys.toList(), t = BotjahDevice.tailNames.keys.toList();
+    if (d.length < 4 || d[0] != 1 || d.any((x) => x < 0) || d[1] >= c.length || d[2] >= e.length || d[3] >= t.length) return null;
+    return Look(c[d[1]], e[d[2]], t[d[3]]);
+  }
+
+  List<int> get bytes => [1, BotjahDevice.bodyColors.indexOf(color), BotjahDevice.earNames.keys.toList().indexOf(ears), BotjahDevice.tailNames.keys.toList().indexOf(tail)];
+  String get label => 'warna $color, telinga ${BotjahDevice.earNames[ears]!.toLowerCase()}, ${tail.isEmpty ? 'tanpa ekor' : 'ekor ${BotjahDevice.tailNames[tail]!.toLowerCase()}'}';
+
+  @override
+  bool operator ==(Object o) => o is Look && o.color == color && o.ears == ears && o.tail == tail;
+  @override
+  int get hashCode => Object.hash(color, ears, tail);
+}
+
+class BotjahDevice extends ChangeNotifier {
+  static const demoMac = 'DEMO';
+  static const bodyColors = ['krem', 'oren', 'abu', 'hitam', 'putih'];
+  static const maxAlarms = 5;
+  static const earNames = {'klasik': 'Kucing', 'mungil': 'Mungil', 'lancip': 'Lancip', 'beruang': 'Beruang', 'kelinci': 'Kelinci'};
+  static const tailNames = {'kucing': 'Kucing', 'beruang': 'Beruang', 'kelinci': 'Kelinci', '': 'Tanpa ekor'};
+
+  // Device info
+  String _name = 'BOTJAH';
+  String _deviceMac = '';
+  int _batteryPercent = 50;
+  MoodType _mood = MoodType.idle;
+  String _bodyColor = 'hitam'; // sama dengan bawaan firmware (include/config.h)
+  List<AlarmModel> _alarms = const [
+    AlarmModel(slot: 0, hour: 6, minute: 30, daysMask: 62, tone: 0, enabled: true),
+  ];
+
+  // Tampilan di aplikasi, samakan dengan hasil cetak
+  String ears = 'klasik';
+  String tail = 'kucing';
+  int scene = 0;
+  bool faceOnly = false;
+
+  /// Bentuk alat aslinya, dibaca lewat Bluetooth. null: belum pernah terhubung.
+  Look? real;
+  Look get look => Look(_bodyColor, ears, tail);
+  bool get experimenting => real != null && real != look;
+
+  /// Alat baru, atau bentuknya diubah di alat: tampilan ikut. Kalau sama, percobaan pengguna dibiarkan.
+  Future<void> adopt(Look l) async {
+    if (l == real) return;
+    real = l;
+    await backToReal();
+  }
+
+  Future<void> backToReal() async {
+    final r = real;
+    if (r == null) return;
+    _bodyColor = r.color;
+    ears = r.ears;
+    tail = r.tail;
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> markReal() async {
+    real = look;
+    notifyListeners();
+    await _save();
+  }
+
+  String get name => _name;
+  String get deviceMac => _deviceMac;
+  bool get isDemo => _deviceMac == demoMac;
+  String get bodyColor => _bodyColor;
+  List<AlarmModel> get alarms => List.unmodifiable(_alarms);
+
+  /// Selalu 5 slot, supaya alarm yang dihapus ikut mati di alat.
+  List<List<int>> alarmPayloads() => [
+        for (int i = 0; i < maxAlarms; i++)
+          i < _alarms.length ? _alarms[i].copyWith(slot: i).toBlePaylad() : [i, 0, 0, 0, 0, 0],
+      ];
+  int get batteryPercent => _batteryPercent;
+  MoodType get mood => _mood;
+  String get moodLabel => moodName(_mood);
+
+  static String moodName(MoodType m) {
+    switch (m) {
+      case MoodType.happy:      return 'Senang';
+      case MoodType.veryHappy:  return 'Sangat Senang';
+      case MoodType.sad:        return 'Sedih';
+      case MoodType.angry:      return 'Marah';
+      case MoodType.annoyed:    return 'Kesal';
+      case MoodType.dizzy:      return 'Pusing';
+      case MoodType.confused:   return 'Bingung';
+      case MoodType.sleepy:     return 'Ngantuk';
+      case MoodType.sleeping:   return 'Tidur';
+      case MoodType.love:       return 'Sayang';
+      case MoodType.listening:  return 'Mendengar';
+      case MoodType.talking:    return 'Berbicara';
+      case MoodType.walkieRecv: return 'Ada pesan';
+      case MoodType.wink:       return 'Genit';
+      case MoodType.shy:        return 'Malu-malu';
+      case MoodType.surprised:  return 'Kaget';
+      case MoodType.hungry:     return 'Lapar';
+      default:                  return 'Santai';
+    }
+  }
+
+  void updateFromStatus(DeviceStatus status) {
+    final mood = MoodType.values[status.mood.clamp(0, MoodType.values.length - 1)];
+    if (mood == _mood && status.batteryPercent == _batteryPercent) return;
+    _batteryPercent = status.batteryPercent;
+    _mood = mood;
+    notifyListeners();
+  }
+
+  Future<void> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    _name = prefs.getString('botjah_name') ?? 'BOTJAH';
+    _deviceMac = prefs.getString('device_mac') ?? '';
+    ears = earNames.containsKey(prefs.getString('ears')) ? prefs.getString('ears')! : 'klasik';
+    tail = tailNames.containsKey(prefs.getString('tail')) ? prefs.getString('tail')! : 'kucing';
+    scene = prefs.getInt('scene') ?? 0;
+    faceOnly = prefs.getBool('face_only') ?? false;
+    _bodyColor = prefs.getString('body_color') ?? 'hitam';
+    if (!bodyColors.contains(_bodyColor)) _bodyColor = 'hitam';
+    real = Look.parse([for (final x in prefs.getStringList('real_look') ?? const <String>[]) int.tryParse(x) ?? -1]);
+    final saved = prefs.getString('alarms');
+    if (saved != null) {
+      _alarms = [for (final a in jsonDecode(saved) as List) AlarmModel.fromList(List<int>.from(a as List))];
+    }
+    notifyListeners();
+  }
+
+  Future<void> setName(String name) async {
+    _name = name;
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> setDeviceMac(String mac) async {
+    _deviceMac = mac;
+    if (mac.isEmpty || mac == demoMac) real = null; // alat dilepas
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> setBodyColor(String c) async {
+    _bodyColor = c;
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> setAlarms(List<AlarmModel> list) async {
+    _alarms = list.take(maxAlarms).toList();
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> setLook({String? ears, String? tail, int? scene, bool? faceOnly}) async {
+    this.ears = ears ?? this.ears;
+    this.tail = tail ?? this.tail;
+    this.scene = scene ?? this.scene;
+    this.faceOnly = faceOnly ?? this.faceOnly;
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> _save() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('botjah_name', _name);
+    await prefs.setString('device_mac', _deviceMac);
+    await prefs.setString('body_color', _bodyColor);
+    await prefs.setString('alarms', jsonEncode([for (final a in _alarms) a.toBlePaylad()]));
+    await prefs.setString('ears', ears);
+    await prefs.setString('tail', tail);
+    await prefs.setInt('scene', scene);
+    await prefs.setBool('face_only', faceOnly);
+    real == null ? await prefs.remove('real_look') : await prefs.setStringList('real_look', [for (final b in real!.bytes) '$b']);
+  }
+}

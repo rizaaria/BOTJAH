@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digital Companion — Design Sheet v2</title>
+<style>
+  :root{
+    --bg:#F6F4EF; --card:#FFFFFF; --card2:#F1EFE8; --ink:#2C2C2A; --ink2:#5F5E5A; --ink3:#888780;
+    --line:#E3E0D7; --teal:#1D9E75; --teal-bg:#E1F5EE; --pink:#D4537E; --pink-bg:#FBEAF0;
+    --pink-line:#F4C0D1; --purple:#7F77DD; --purple-bg:#EEEDFE; --accent:#378ADD; --accent-bg:#E6F1FB;
+    --amber:#BA7517; --amber-bg:#FAEEDA; --shell:#D3D1C7; --ok:#3B6D11; --ok-bg:#EAF3DE; --warn:#854F0B; --warn-bg:#FAEEDA;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#1A1A18; --card:#242422; --card2:#2C2C2A; --ink:#EDEBE3; --ink2:#B4B2A9; --ink3:#888780;
+      --line:#3A3A37; --teal:#5DCAA5; --teal-bg:#0F3B30; --pink:#ED93B1; --pink-bg:#3A1622;
+      --pink-line:#5c2a3c; --purple:#AFA9EC; --purple-bg:#26215C; --accent:#85B7EB; --accent-bg:#0C2E4E;
+      --amber:#EF9F27; --amber-bg:#3a2a08; --shell:#3a3a37; --ok:#97C459; --ok-bg:#1c3010; --warn:#EF9F27; --warn-bg:#3a2a08;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:ui-rounded,"SF Pro Rounded","Segoe UI",system-ui,-apple-system,sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1000px;margin:0 auto;padding:32px 20px 72px}
+  header{text-align:center;padding:24px 0 8px}
+  .logo{display:inline-flex;align-items:center;gap:10px;font-size:13px;color:var(--ink2);background:var(--card);border:1px dashed var(--line);border-radius:999px;padding:6px 16px}
+  h1{font-size:40px;font-weight:700;margin:18px 0 4px;letter-spacing:-0.02em}
+  .tag{font-size:15px;color:var(--pink);font-style:italic;margin:0 0 8px}
+  .lede{font-size:16px;color:var(--ink2);max-width:560px;margin:0 auto}
+  section{margin-top:52px}
+  h2{font-size:13px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--ink3);margin:0 0 16px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  h3{font-size:18px;font-weight:600;margin:0 0 6px;letter-spacing:-0.01em}
+  p{margin:0 0 12px}
+  .muted{color:var(--ink2);font-size:14px}
+  .tiny{color:var(--ink3);font-size:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px}
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+  .g3{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+  .g4{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:4px 12px;border-radius:999px;background:var(--accent-bg);color:var(--accent)}
+  .pill.pk{background:var(--pink-bg);color:var(--pink)} .pill.pu{background:var(--purple-bg);color:var(--purple)}
+  svg{max-width:100%;height:auto;display:block;margin:0 auto}
+  .svgt{fill:var(--ink);font-size:14px;font-weight:500;font-family:inherit}
+  .svgs{fill:var(--ink2);font-size:12px;font-family:inherit}
+  .lead{stroke:var(--ink3);stroke-width:.6;stroke-dasharray:4 4;fill:none}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--ink3);font-weight:600}
+  code{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12.5px}
+  pre{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12.5px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;color:var(--ink)}
+  .note{border-radius:12px;padding:11px 14px;font-size:13px;margin-top:10px}
+  .note.ac{background:var(--accent-bg);color:var(--accent)} .note.pk{background:var(--pink-bg);color:var(--pink)}
+  .note.ok{background:var(--ok-bg);color:var(--ok)} .note.wn{background:var(--warn-bg);color:var(--warn)} .note.pu{background:var(--purple-bg);color:var(--purple)}
+  .phones{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+  .phone{background:var(--card);border:1px solid var(--line);border-radius:26px;padding:10px 10px 0;display:flex;flex-direction:column}
+  .plabel{font-size:12px;color:var(--ink3);text-align:center;padding:6px 0 8px}
+  .pscreen{background:var(--card2);border-radius:18px;padding:13px;flex:1;min-height:270px}
+  .nav{display:flex;justify-content:space-around;padding:11px 0;font-size:17px;color:var(--ink3);border-top:1px solid var(--line)}
+  .nav .on{color:var(--accent)}
+  .face-sm{width:66px;height:66px;border-radius:50%;background:#2B2B29;display:flex;align-items:center;justify-content:center;color:#5DCAA5;font-size:20px;margin:0 auto}
+  .face-xs{width:38px;height:38px;border-radius:50%;background:#2B2B29;display:flex;align-items:center;justify-content:center;font-size:12px}
+  .bar{height:8px;background:var(--line);border-radius:8px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--pink)}
+  .row{display:flex;justify-content:space-between;align-items:center}
+  .tile{background:var(--card);border-radius:12px;padding:9px 11px;margin-top:8px}
+  .chip{flex:1;text-align:center;font-size:12px;padding:7px 0;border-radius:10px;background:var(--accent-bg);color:var(--accent)}
+  .bubble{max-width:82%;padding:8px 11px;border-radius:14px;font-size:12px;margin-bottom:7px;line-height:1.4}
+  .bubble.u{background:var(--accent);color:#fff;margin-left:auto;border-bottom-right-radius:4px}
+  .bubble.a{background:var(--card);color:var(--ink);border:1px solid var(--line);border-bottom-left-radius:4px}
+  .lvl{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 14px;margin-bottom:7px}
+  .lvl.cp{background:var(--pink-bg);border-color:var(--pink-line)} .lvl.mx{background:var(--purple-bg);border:2px solid var(--purple)}
+  .lvl .f{width:42px;height:42px;border-radius:50%;background:#2B2B29;display:flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+  .xp{font-size:12px;color:var(--ink3);flex:none}
+  .step{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 13px;margin-bottom:7px;font-size:13px}
+  .step b{color:var(--accent)} .step.pk b{color:var(--pink)}
+  .fbox{border-radius:12px;padding:12px;border:1px solid var(--line);background:var(--card2);text-align:center;flex:1;min-width:100px}
+  .flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .arr{color:var(--ink3);font-size:18px}
+  .bus{border-radius:12px;padding:12px 14px;border:1px solid var(--line);background:var(--card2)}.bus b{display:block;font-size:13px;margin-bottom:2px}
+  .sm{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+  .sm .s{flex:1;min-width:120px;border-radius:12px;padding:12px;text-align:center;border:1px solid}
+  .sm .s.a{background:var(--teal-bg);border-color:var(--teal)} .sm .s.a h3{color:var(--teal)}
+  .sm .s.b{background:var(--amber-bg);border-color:var(--amber)} .sm .s.b h3{color:var(--amber)}
+  .sm .s.c{background:var(--card2);border-color:var(--line)}
+  footer{margin-top:60px;text-align:center;color:var(--ink3);font-size:13px;border-top:1px solid var(--line);padding-top:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <span class="logo">🐱 nama produk belum final</span>
+    <h1>Digital Companion</h1>
+    <p class="tag">"your moody little pookie"</p>
+    <p class="lede">Companion ekspresif berbentuk bola bertelinga kucing — telinga bergerak independen, bisa ngobrol via AI &amp; walkie-talkie, tumbuh dekat denganmu, dan bisa berpasangan.</p>
+  </header>
+
+  <section>
+    <h2>Desain perangkat</h2>
+    <div class="card">
+      <h3 style="margin-bottom:14px">Tampak miring</h3>
+      <svg viewBox="0 0 680 440" role="img" aria-label="Tampak miring device">
+        <ellipse cx="315" cy="406" rx="150" ry="20" fill="#B4B2A9" opacity="0.3"/>
+        <path d="M228 150 C232 96 250 62 268 60 C282 64 286 108 280 150 Z" fill="#B7B5AC" stroke="#9a988f"/>
+        <path d="M240 142 C243 104 255 80 266 80 C275 84 277 116 272 142 Z" fill="#F2C0D0"/>
+        <path d="M392 148 C392 96 404 60 420 58 C436 64 444 100 440 150 Z" fill="#B7B5AC" stroke="#9a988f"/>
+        <path d="M404 142 C405 104 415 82 424 82 C434 88 436 116 432 142 Z" fill="#F2C0D0"/>
+        <circle cx="318" cy="248" r="150" fill="#C9C7BD"/>
+        <circle cx="288" cy="218" r="120" fill="#D8D6CD" opacity="0.55"/>
+        <path d="M318 98 A150 150 0 0 1 468 248 A150 150 0 0 1 400 375 A150 150 0 0 0 318 98 Z" fill="#B4B2A9" opacity="0.35"/>
+        <circle cx="316" cy="244" r="96" fill="#2B2B29"/><circle cx="316" cy="244" r="96" fill="none" stroke="#4a4945" stroke-width="4"/>
+        <path d="M280 224 q10 -14 20 0" fill="none" stroke="#5DCAA5" stroke-width="8" stroke-linecap="round"/>
+        <path d="M332 224 q10 -14 20 0" fill="none" stroke="#5DCAA5" stroke-width="8" stroke-linecap="round"/>
+        <path d="M296 272 q20 18 40 0" fill="none" stroke="#5DCAA5" stroke-width="8" stroke-linecap="round"/>
+        <circle cx="272" cy="262" r="9" fill="#EE9E9E" opacity="0.6"/><circle cx="360" cy="262" r="9" fill="#EE9E9E" opacity="0.6"/>
+        <rect x="392" y="330" width="34" height="15" rx="7" fill="#2B2B29"/><circle cx="250" cy="150" r="3.5" fill="#2B2B29"/>
+        <line class="lead" x1="352" y1="180" x2="470" y2="150"/><text class="svgt" x="476" y="154">Layar wajah GC9A01</text>
+        <line class="lead" x1="416" y1="90" x2="480" y2="72"/><text class="svgt" x="486" y="76">Telinga (servo)</text>
+        <line class="lead" x1="424" y1="337" x2="486" y2="360"/><text class="svgt" x="492" y="364">Port USB-C</text>
+        <line class="lead" x1="250" y1="150" x2="152" y2="120"/><text class="svgs" x="148" y="124" text-anchor="end">Lubang mic</text>
+      </svg>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h3 style="margin-bottom:6px">Exploded view</h3>
+      <p class="tiny" style="margin-bottom:10px">Urutan rakit depan → belakang. Diameter sphere disarankan Ø64–66mm (Ø60mm praktis penuh).</p>
+      <svg viewBox="0 0 680 480" role="img" aria-label="Exploded view komponen">
+        <line x1="250" y1="46" x2="250" y2="452" stroke="var(--ink3)" stroke-width="0.6" stroke-dasharray="4 5"/>
+        <path d="M212 66 C214 40 224 30 232 30 C239 34 238 54 234 68 Z" fill="var(--card2)" stroke="#8f8e87"/>
+        <path d="M219 62 C220 44 226 38 231 38 C236 42 235 56 232 64 Z" fill="#F2C0D0"/>
+        <path d="M266 66 C266 40 276 30 285 30 C293 34 291 54 287 68 Z" fill="var(--card2)" stroke="#8f8e87"/>
+        <path d="M272 62 C272 44 279 38 284 38 C289 42 288 56 285 64 Z" fill="#F2C0D0"/>
+        <ellipse cx="250" cy="74" rx="62" ry="18" fill="var(--card2)" stroke="#8f8e87"/><ellipse cx="250" cy="74" rx="30" ry="9" fill="#2B2B29" opacity="0.55"/>
+        <line class="lead" x1="312" y1="72" x2="352" y2="66"/><text class="svgt" x="356" y="70">Cangkang depan + telinga</text>
+        <ellipse cx="250" cy="126" rx="52" ry="15" fill="#7FB2E8" stroke="#4f86c6"/><ellipse cx="250" cy="126" rx="30" ry="8.5" fill="#2B2B29"/>
+        <line class="lead" x1="302" y1="124" x2="352" y2="118"/><text class="svgt" x="356" y="122">Display GC9A01</text>
+        <ellipse cx="212" cy="172" rx="20" ry="9" fill="#ED93B1" stroke="#c76d92"/><ellipse cx="288" cy="172" rx="20" ry="9" fill="#ED93B1" stroke="#c76d92"/>
+        <line class="lead" x1="308" y1="172" x2="352" y2="168"/><text class="svgt" x="356" y="172">Servo ×2 (independen)</text>
+        <ellipse cx="250" cy="220" rx="58" ry="16" fill="#8A8981" stroke="#67665f"/><circle cx="228" cy="220" r="4" fill="#5DCAA5"/><circle cx="262" cy="218" r="3.5" fill="#EFA637"/>
+        <line class="lead" x1="308" y1="218" x2="352" y2="214"/><text class="svgt" x="356" y="218">Board ESP32 Lite + modul</text>
+        <ellipse cx="250" cy="270" rx="40" ry="12" fill="#F0997B" stroke="#c86a48"/><rect x="286" y="264" width="18" height="12" rx="3" fill="#c86a48"/>
+        <line class="lead" x1="304" y1="268" x2="352" y2="264"/><text class="svgt" x="356" y="268">Speaker + PAM8403</text>
+        <ellipse cx="250" cy="320" rx="54" ry="16" fill="#97C459" stroke="#6f9636"/>
+        <line class="lead" x1="304" y1="318" x2="352" y2="314"/><text class="svgt" x="356" y="318">Baterai LiPo 1000–2000mAh</text>
+        <ellipse cx="250" cy="370" rx="44" ry="13" fill="#EFA637" stroke="#bd8016"/><rect x="242" y="366" width="16" height="8" rx="2" fill="#2B2B29"/>
+        <line class="lead" x1="294" y1="368" x2="352" y2="364"/><text class="svgt" x="356" y="368">Charger + boost (USB-C)</text>
+        <path d="M196 420 A54 22 0 0 1 304 420" fill="var(--card2)" stroke="#8f8e87"/><ellipse cx="250" cy="420" rx="54" ry="16" fill="var(--card2)" stroke="#8f8e87" opacity="0.5"/>
+        <line class="lead" x1="304" y1="418" x2="352" y2="414"/><text class="svgt" x="356" y="418">Cangkang belakang</text>
+      </svg>
+    </div>
+    <p class="note wn">Ilustrasi teknis flat (SVG), bukan render 3D. Untuk model yang bisa diputar / dicetak, gunakan CAD (Fusion 360, Blender, Tinkercad).</p>
+  </section>
+
+  <section>
+    <h2>Daftar komponen (BOM final)</h2>
+    <div class="card" style="padding:8px 12px">
+    <table>
+      <tr><th>No</th><th>Komponen</th><th>Qty</th><th>Catatan</th></tr>
+      <tr><td>1</td><td><b>WEMOS ESP32 Lite V1.0.0</b></td><td>1</td><td>ESP32 klasik (WROOM-32) · dual core · BLE · DAC · pin lega</td></tr>
+      <tr><td>2</td><td>Display GC9A01 1.28"</td><td>1</td><td>SPI · CS→GND, RST→3V3</td></tr>
+      <tr><td>3</td><td>INMP441</td><td>1</td><td>mic I2S (input)</td></tr>
+      <tr><td>4</td><td><b>ADXL345 (GY-291)</b></td><td>1</td><td>accel · CS→VCC (I2C), SDO→GND (0x53), INT→wake</td></tr>
+      <tr><td>5</td><td>DS1307</td><td>1</td><td>RTC 5V (murah + kecil)</td></tr>
+      <tr><td>6</td><td>Level shifter I2C</td><td>1</td><td>untuk DS1307 di 5V</td></tr>
+      <tr><td>7</td><td>Servo SG90 180°</td><td>2</td><td><b>independen</b> (gerak sendiri-sendiri)</td></tr>
+      <tr><td>8</td><td>Speaker 8Ω</td><td>1</td><td>0.5–2W</td></tr>
+      <tr><td>9</td><td><b>PAM8403</b></td><td>1</td><td>amp analog · dari DAC GPIO25</td></tr>
+      <tr><td>10</td><td>Modul charger + boost 5V</td><td>1</td><td>2A untuk testing → <b>3A</b> final · gauge LED + pin K</td></tr>
+      <tr><td>11</td><td>Push button momentary</td><td>1</td><td>ke pin K (power on/off + cek baterai)</td></tr>
+      <tr><td>12</td><td>MOSFET N-channel</td><td>2</td><td>(a) putus backlight, (b) enable PAM8403</td></tr>
+      <tr><td>13</td><td>Resistor 10kΩ / 15kΩ</td><td>2 / 2</td><td>divider feedback servo</td></tr>
+      <tr><td>14</td><td>Kapasitor kopling 1–10µF</td><td>1</td><td>+ R kecil, filter DAC → PAM8403</td></tr>
+      <tr><td>15</td><td>Kapasitor bulk 470–1000µF</td><td>1</td><td>rel 5V, redam lonjakan servo</td></tr>
+      <tr><td>16</td><td>Baterai LiPo 3.7V</td><td>1</td><td>1000–2000mAh · arus tinggi, non-abal</td></tr>
+      <tr><td>17</td><td>3D print</td><td>1 set</td><td>cangkang + telinga</td></tr>
+    </table>
+    </div>
+    <p class="note ac"><b>Dihapus dari versi lama:</b> MPU6050 → ADXL345 · MAX98357A → PAM8403 · ESP32-C3 → ESP32 klasik · step-up terpisah (jadi combo charger+boost) · tidak perlu PCA9685/PCF8574.</p>
+    <p class="note wn"><b>Charging:</b> board Wemos Lite punya charger + slot JST bawaan. JANGAN sambungkan baterai ke JST board DAN ke modul charger eksternal bersamaan — pilih satu. Rekomendasi: pakai modul eksternal (ada gauge + tombol K), biarkan JST board kosong, beri 5V ke board lewat VIN.</p>
+  </section>
+
+  <section>
+    <h2>Fitur</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">
+      <span class="pill">😊 Ekspresi</span><span class="pill">🕐 Jam</span><span class="pill">⏰ Alarm</span>
+      <span class="pill pu">🦻 Telinga gerak independen = tombol</span><span class="pill">💬 AI chat</span>
+      <span class="pill">📻 Walkie-talkie</span><span class="pill pk">💞 Couple</span><span class="pill">📍 Peta device sekitar</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>AI chat &amp; walkie-talkie</h2>
+    <p class="muted">ESP <b>tanpa internet</b>. HP jadi jembatan (BLE). AI chat lawannya bot Xiaoji AI; walkie-talkie lawannya HP friend/couple. Keduanya berbagi pipa BLE + codec audio terkompresi.</p>
+    <div class="card">
+      <div class="flow">
+        <div class="fbox"><h3 style="font-size:14px">🎤 Device</h3><p class="tiny" style="margin:2px 0 0">rekam (INMP441 I2S)</p></div><span class="arr">→</span>
+        <div class="fbox"><h3 style="font-size:14px">📱 HP</h3><p class="tiny" style="margin:2px 0 0">jembatan BLE</p></div><span class="arr">→</span>
+        <div class="fbox"><h3 style="font-size:14px">🤖 / 👤</h3><p class="tiny" style="margin:2px 0 0">Xiaoji AI / HP lawan</p></div><span class="arr">→</span>
+        <div class="fbox"><h3 style="font-size:14px">🔊 Device</h3><p class="tiny" style="margin:2px 0 0">play (DAC → PAM8403)</p></div>
+      </div>
+      <div class="note pu">📶 BLE sempit → codec ringan: G.711/ADPCM untuk upload (encode di device), Opus untuk download bila perlu. Naikkan MTU BLE (~247B). Dual-core ESP32 klasik bantu encode.</div>
+      <div class="note ac">📥 Walkie-talkie <b>tidak auto-play</b>: device kasih ekspresi "ada pesan" + notif HP → gerakkan telinga / tap untuk memutar. Bisa ke couple <b>maupun</b> friend.</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Aplikasi (Flutter · Android + iOS)</h2>
+    <div class="phones">
+      <div class="phone"><div class="plabel">Home</div><div class="pscreen">
+        <div class="row tiny"><span>🔋 gauge</span><span>09:41</span></div>
+        <div style="text-align:center;margin:12px 0"><div class="face-sm">^‿^</div><h3 style="font-size:14px;margin:8px 0 0">Miko</h3><p class="tiny" style="margin:2px 0 0">Senang · terhubung</p></div>
+        <div class="tile"><div class="row" style="font-size:12px;margin-bottom:6px"><span class="muted">Bond level</span><span style="color:var(--accent);font-weight:600">Lv 4</span></div><div class="bar"><i style="width:65%"></i></div></div>
+        <div style="display:flex;gap:8px;margin-top:10px"><span class="chip">💬 Chat</span><span class="chip">👆 Elus</span></div>
+      </div><div class="nav"><span class="on">🏠</span><span>👥</span><span>📍</span><span>🔔</span></div></div>
+      <div class="phone"><div class="plabel">AI Chat</div><div class="pscreen" style="display:flex;flex-direction:column">
+        <div style="flex:1"><div class="bubble a">Hai! Aku Miko 🐾</div><div class="bubble u">Aku capek habis kerja</div><div class="bubble a">Yah, istirahat dulu ya 💤</div></div>
+        <div class="row tile"><span class="tiny">🎤 Tekan telinga untuk bicara</span><span style="color:var(--accent)">▶</span></div>
+      </div><div class="nav"><span>🏠</span><span>👥</span><span>📍</span><span>🔔</span></div></div>
+      <div class="phone"><div class="plabel">Friend / Couple</div><div class="pscreen">
+        <div style="display:flex;gap:6px;margin-bottom:12px"><span style="flex:1;text-align:center;font-size:12px;font-weight:600;background:var(--card);border:1px solid var(--line);padding:7px 0;border-radius:10px">Friend</span><span style="flex:1;text-align:center;font-size:12px;font-weight:600;background:var(--pink-line);color:var(--pink);padding:7px 0;border-radius:10px">Couple</span></div>
+        <div style="text-align:center;margin:12px 0"><div style="display:flex;justify-content:center;align-items:center;gap:8px"><div class="face-xs" style="color:#5DCAA5">^‿^</div>💗<div class="face-xs" style="color:#ED93B1">◕ᴥ◕</div></div><p class="tiny" style="margin:8px 0 0">Miko &amp; Nana · bonded</p></div>
+        <div class="tile" style="background:var(--pink-bg)"><p class="tiny" style="color:var(--pink);margin:0 0 6px">Ekspresi couple terbuka</p><div style="font-size:15px">^‿^ ≧◡≦ ♡ᴗ♡ 🔒</div></div>
+      </div><div class="nav"><span>🏠</span><span class="on">👥</span><span>📍</span><span>🔔</span></div></div>
+      <div class="phone"><div class="plabel">Peta</div><div class="pscreen" style="padding:0;overflow:hidden;position:relative;background:var(--teal-bg)">
+        <div style="position:absolute;inset:0;background-image:linear-gradient(var(--teal) 1px,transparent 1px),linear-gradient(90deg,var(--teal) 1px,transparent 1px);background-size:26px 26px;opacity:.18"></div>
+        <div style="position:absolute;top:46%;left:50%;transform:translate(-50%,-50%);width:24px;height:24px;border-radius:50%;background:var(--accent);border:3px solid #fff"></div>
+        <div style="position:absolute;top:46%;left:50%;transform:translate(-50%,-50%);width:90px;height:90px;border-radius:50%;border:1.5px solid var(--accent);opacity:.4"></div>
+        <div class="face-xs" style="position:absolute;top:22%;left:26%;width:32px;height:32px;color:#5DCAA5;border:2px solid #fff">^‿^</div>
+        <div class="face-xs" style="position:absolute;top:66%;left:68%;width:32px;height:32px;color:#ED93B1;border:2px solid #fff">◕ᴥ◕</div>
+        <div style="position:absolute;bottom:10px;left:10px;right:10px;background:var(--card);border-radius:12px;padding:9px 11px"><p style="font-size:12px;font-weight:600;margin:0">📍 3 device di sekitarmu</p><p class="tiny" style="margin:2px 0 0">Terdekat 40 m</p></div>
+      </div><div class="nav"><span>🏠</span><span>👥</span><span class="on">📍</span><span>🔔</span></div></div>
+    </div>
+    <p class="note ac">Tanpa device terhubung: fitur yang butuh device (chat, kontrol ekspresi, <b>atur alarm</b>) di-disable. Fitur data cloud (progress, peta, riwayat) tetap jalan.</p>
+  </section>
+
+  <section>
+    <h2>Bond level &amp; reward</h2>
+    <div class="grid g4" style="margin-bottom:14px">
+      <div class="card" style="padding:13px"><p class="muted" style="margin:0;font-size:13px">💬 Chat</p><p style="font-size:19px;font-weight:700;margin:3px 0 0">+30 XP</p></div>
+      <div class="card" style="padding:13px"><p class="muted" style="margin:0;font-size:13px">👆 Elus/telinga</p><p style="font-size:19px;font-weight:700;margin:3px 0 0">+15 XP</p></div>
+      <div class="card" style="padding:13px"><p class="muted" style="margin:0;font-size:13px">💗 Sapa</p><p style="font-size:19px;font-weight:700;margin:3px 0 0">+5 XP</p></div>
+      <div class="card" style="padding:13px"><p class="muted" style="margin:0;font-size:13px">🛡 Cap harian</p><p style="font-size:19px;font-weight:700;margin:3px 0 0">100 XP</p></div>
+    </div>
+    <div class="lvl"><div class="f" style="color:#5DCAA5">·ᴗ·</div><div style="flex:1"><h3 style="font-size:14px">Lv 1 · Kenalan</h3><p class="tiny" style="margin:0">Ekspresi dasar</p></div><span class="xp">0 XP</span></div>
+    <div class="lvl"><div class="f" style="color:#5DCAA5">^‿^</div><div style="flex:1"><h3 style="font-size:14px">Lv 2 · Akrab</h3><p class="tiny" style="margin:0">+ kaget, telinga lucu</p></div><span class="xp">250 XP</span></div>
+    <div class="lvl"><div class="f" style="color:#5DCAA5">≧◡≦</div><div style="flex:1"><h3 style="font-size:14px">Lv 3 · Dekat</h3><p class="tiny" style="margin:0">+ manja, reaksi gesture</p></div><span class="xp">600 XP</span></div>
+    <div class="lvl cp"><div class="f" style="color:#ED93B1">♡ᴗ♡</div><div style="flex:1"><h3 style="font-size:14px;color:var(--pink)">Lv 4 · Bonded (couple)</h3><p class="tiny" style="margin:0">Ekspresi berdua tersinkron</p></div><span class="xp">1200 XP</span></div>
+    <div class="lvl mx"><div class="f" style="color:#AFA9EC">✦ᴗ✦</div><div style="flex:1"><h3 style="font-size:14px;color:var(--purple)">⭐ Lv Maks · Soulmate</h3><p class="tiny" style="margin:0">Reward ekspresi couple eksklusif</p></div><span class="xp">2500 XP</span></div>
+    <p class="tiny" style="text-align:center;margin-top:10px">Cap harian → bond naik dari rutinitas. Angka contoh, mudah di-tuning.</p>
+  </section>
+
+  <section>
+    <h2>Pairing</h2>
+    <div class="grid g2">
+      <div class="card"><h3>👥 Friend</h3><p class="muted" style="font-size:13px">Cepat, kenalan antar device.</p>
+        <div class="step"><b>1</b> · Dekatkan device (BLE advertising saling deteksi)</div>
+        <div class="step"><b>2</b> · Gerakkan telinga 1× → "halo"</div>
+        <div class="step"><b>3</b> · Auto-connect → masuk daftar friend</div></div>
+      <div class="card" style="background:var(--pink-bg);border-color:var(--pink-line)"><h3 style="color:var(--pink)">💞 Couple</h3><p class="muted" style="font-size:13px">Sengaja, eksklusif 1-lawan-1.</p>
+        <div class="step pk"><b>1</b> · Aktifkan mode couple di app (keduanya)</div>
+        <div class="step pk"><b>2</b> · Goyang serempak (ADXL345) — divalidasi via server</div>
+        <div class="step pk"><b>3</b> · Konfirmasi di app → bond mulai Lv 1</div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Peta pin (ESP32 klasik)</h2>
+    <div class="card" style="padding:8px 12px">
+    <table>
+      <tr><th>GPIO</th><th>Fungsi</th><th>Ke</th></tr>
+      <tr><td>18 / 23 / 16</td><td>SPI SCLK / MOSI / DC</td><td>GC9A01 (CS→GND, RST→3V3)</td></tr>
+      <tr><td>21 / 22</td><td>I2C SDA / SCL</td><td>ADXL345 + level shifter → DS1307</td></tr>
+      <tr><td>26 / 27 / 14</td><td>I2S SD / WS / SCK</td><td>INMP441 (mic input)</td></tr>
+      <tr><td><b>25</b></td><td>DAC → audio out</td><td>PAM8403 (via kapasitor kopling)</td></tr>
+      <tr><td>33</td><td>Amp enable</td><td>MOSFET → power PAM8403</td></tr>
+      <tr><td>17 / 19</td><td>Servo PWM kiri / kanan</td><td>servo independen</td></tr>
+      <tr><td><b>34 / 35</b></td><td>ADC1 feedback kiri / kanan</td><td>wiper servo (via divider) · input-only</td></tr>
+      <tr><td>32</td><td>ADXL345 INT</td><td>wake-on-motion</td></tr>
+      <tr><td>4</td><td>Backlight</td><td>gate MOSFET (bisa PWM dim)</td></tr>
+    </table>
+    </div>
+    <p class="note ac"><b>Pin sisa:</b> GPIO5, GPIO13 (ekspansi). <b>Dihindari:</b> GPIO6–11 (flash), GPIO0/2/12/15 (strapping saat boot). Feedback pakai ADC1 (34/35) karena ADC2 mati saat BLE aktif.</p>
+  </section>
+
+  <section>
+    <h2>Skema daya</h2>
+    <div class="grid g3" style="margin-bottom:16px">
+      <div class="bus"><b>Rel 5V</b><span class="tiny">dari boost (min 3A final) → servo ×2, PAM8403, VIN board, DS1307</span></div>
+      <div class="bus"><b>Rel 3.3V</b><span class="tiny">LDO board → display, INMP441, ADXL345, shifter LV</span></div>
+      <div class="bus"><b>GND</b><span class="tiny">common untuk semua (wajib)</span></div>
+    </div>
+    <svg viewBox="0 0 680 250" role="img" aria-label="Skema daya">
+      <rect x="40" y="40" width="150" height="50" rx="8" fill="var(--card2)" stroke="#6f9636"/>
+      <text class="svgt" x="115" y="60" text-anchor="middle">Baterai LiPo</text><text class="svgs" x="115" y="78" text-anchor="middle">3.7V, arus tinggi</text>
+      <line x1="192" y1="65" x2="248" y2="65" class="lead" style="stroke-dasharray:none;stroke:var(--ink3);stroke-width:1"/>
+      <rect x="250" y="40" width="170" height="50" rx="8" fill="var(--amber-bg)" stroke="#BA7517"/>
+      <text class="svgt" x="335" y="60" text-anchor="middle">Charger + boost</text><text class="svgs" x="335" y="78" text-anchor="middle">5V, min 3A · gauge + K</text>
+      <line x1="422" y1="65" x2="478" y2="65" class="lead" style="stroke-dasharray:none;stroke:var(--ink3);stroke-width:1"/>
+      <rect x="480" y="40" width="150" height="50" rx="8" fill="var(--card2)" stroke="#5F5E5A"/>
+      <text class="svgt" x="555" y="60" text-anchor="middle">Cap bulk</text><text class="svgs" x="555" y="78" text-anchor="middle">470–1000µF</text>
+      <line x1="335" y1="90" x2="335" y2="118" class="lead" style="stroke-dasharray:none;stroke:var(--ink3);stroke-width:1"/>
+      <rect x="210" y="120" width="250" height="46" rx="10" fill="none" stroke="#BA7517" stroke-width="0.5" stroke-dasharray="5 4"/>
+      <text class="svgt" x="335" y="137" text-anchor="middle">Rel 5V</text><text class="svgs" x="335" y="155" text-anchor="middle">servo ×2 · PAM8403 · VIN</text>
+      <line x1="335" y1="166" x2="335" y2="184" class="lead" style="stroke-dasharray:none;stroke:var(--ink3);stroke-width:1"/>
+      <rect x="230" y="186" width="210" height="46" rx="10" fill="none" stroke="#1D9E75" stroke-width="0.5" stroke-dasharray="5 4"/>
+      <text class="svgt" x="335" y="203" text-anchor="middle">Rel 3.3V (LDO board)</text><text class="svgs" x="335" y="221" text-anchor="middle">display · mic · ADXL345 · shifter</text>
+    </svg>
+    <p class="note wn"><b>Step-up:</b> mulai 2A (yang ada) untuk testing; final <b>3A</b> karena lonjakan servo (~1.3A) + audio + BLE bisa ~2.3A puncak. Kalau reset saat servo gerak → daya sag, perkuat cap/baterai/boost.</p>
+    <p class="note ac"><b>Eksperimen 3.3V langsung:</b> realistis hanya untuk logika + display. Servo &amp; audio hampir pasti tetap butuh 5V (di 3.3V servo lemah, audio pelan, LDO board bisa tak sanggup arus servo).</p>
+  </section>
+
+  <section>
+    <h2>State machine daya</h2>
+    <div class="sm">
+      <div class="s a"><h3 style="font-size:15px">Active</h3><p class="tiny" style="margin:4px 0 0">Layar nyala, BLE aktif, semua fitur</p></div>
+      <div class="s b"><h3 style="font-size:15px">Light-sleep</h3><p class="tiny" style="margin:4px 0 0">Idle ~5 mnt · backlight redup/mati</p></div>
+      <div class="s c"><h3 style="font-size:15px">Deep-off</h3><p class="tiny" style="margin:4px 0 0">Idle 8–12 jam · &lt;50mA · mati total</p></div>
+    </div>
+    <div class="grid g2" style="margin-top:12px">
+      <div class="note ac"><b>Bangun dari light-sleep:</b> colek device (ADXL345 INT → GPIO32) atau HP terhubung → langsung Active. Wake-on-motion kini tersedia karena pin INT dapat GPIO.</div>
+      <div class="note pu"><b>Bangun dari deep-off:</b> tekan tombol K (fungsi modul charger). ESP boot ulang → baca jam dari DS1307 → BLE advertising.</div>
+    </div>
+    <p class="note wn"><b>Masuk deep-off (&lt;50mA):</b> matikan backlight (GPIO4) → detach PWM servo → matikan PAM8403 (GPIO33) → stop BLE. Ukur dengan multimeter — kalau masih &gt;50mA, modul tak auto-off. Jam tetap jalan (DS1307 punya baterai kancing).</p>
+  </section>
+
+  <section>
+    <h2>Arsitektur &amp; penyimpanan data</h2>
+    <p class="muted">ESP tanpa internet → HP jadi gateway untuk semua (XP/bond, couple, chat AI). Backend gratis pakai Firebase (Firestore/Realtime DB, tier gratis).</p>
+    <div class="flow" style="margin:14px 0">
+      <div class="fbox"><h3 style="font-size:14px">Device</h3><p class="tiny" style="margin:2px 0 0">render + event/audio</p></div><span class="arr">↔BLE↔</span>
+      <div class="fbox"><h3 style="font-size:14px">HP (gateway)</h3><p class="tiny" style="margin:2px 0 0">BLE ↔ internet</p></div><span class="arr">↔</span>
+      <div class="fbox"><h3 style="font-size:14px">Firebase</h3><p class="tiny" style="margin:2px 0 0">XP, bond, couple</p></div><span class="arr">+</span>
+      <div class="fbox"><h3 style="font-size:14px">Xiaoji AI</h3><p class="tiny" style="margin:2px 0 0">chatbot suara</p></div>
+    </div>
+    <div class="card" style="padding:8px 12px">
+    <table>
+      <tr><th>Data</th><th>Device</th><th>HP</th><th>Cloud</th></tr>
+      <tr><td>Jam (RTC DS1307)</td><td>✅ utama</td><td>—</td><td>sync</td></tr>
+      <tr><td>Alarm</td><td>✅ eksekusi</td><td>cache</td><td>✅ master</td></tr>
+      <tr><td>Nama device</td><td>✅</td><td>✅</td><td>✅</td></tr>
+      <tr><td>XP / level / bond</td><td>—</td><td>cache</td><td>✅ sumber kebenaran</td></tr>
+      <tr><td>Reminder</td><td>—</td><td>✅</td><td>✅</td></tr>
+      <tr><td>Aset ekspresi</td><td>✅ (flash)</td><td>—</td><td>paket OTA</td></tr>
+    </table>
+    </div>
+    <div class="grid g2" style="margin-top:12px">
+      <div class="note ok"><b>Ekspresi:</b> animasi prosedural / sprite via LVGL, bukan GIF. Ekspresi baru sering cukup update firmware, "dibuka" flag dari server.</div>
+      <div class="note pu"><b>OTA via BLE</b> (bukan HTTP): HP unduh firmware/aset dari cloud lalu transfer ke device via BLE. Device tetap tanpa internet.</div>
+    </div>
+    <div class="note ac" style="margin-top:10px"><b>Mode offline:</b> device jalan sendiri (ekspresi dari ADXL345, jam, alarm, atur via telinga). Saat konek HP → sinkron dua arah (last-write-wins pakai timestamp; jam device disinkronkan dari HP).</div>
+    <p class="tiny" style="margin-top:14px">Firmware: <b>ESP-IDF</b> (NimBLE, NVS, OTA, dual-core task, I2S mic + DAC out, ADC1). App: <b>Flutter</b> (flutter_blue_plus, FlutterFire, google_maps_flutter).</p>
+  </section>
+
+  <footer>Digital companion · "your moody little pookie" · design sheet v2 · board: WEMOS ESP32 Lite · nama produk belum final</footer>
+
+</div>
+</body>
+</html>

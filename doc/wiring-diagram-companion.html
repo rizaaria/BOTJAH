@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Wiring Diagram — Digital Companion (ESP32 Lolin32 Lite)</title>
+<style>
+  body { font-family: -apple-system, Segoe UI, Roboto, Arial, sans-serif; max-width: 980px; margin: 30px auto; padding: 0 20px; color:#1a1a1a; line-height:1.55; }
+  h1 { font-size: 1.6em; margin-bottom:4px; }
+  h2 { font-size: 1.15em; margin-top:2.2em; border-bottom: 2px solid #222; padding-bottom:4px; }
+  .subtitle { color:#666; margin-top:0; }
+  .note { background:#fff8e1; border-left:4px solid #f5a623; padding:10px 14px; margin:14px 0; border-radius:4px; }
+  .fix { background:#e8f5e9; border-left:4px solid #2e7d32; padding:10px 14px; margin:14px 0; border-radius:4px; }
+  table { border-collapse: collapse; width:100%; margin: 12px 0 24px; font-size:0.92em; }
+  th, td { border:1px solid #ccc; padding:6px 10px; text-align:left; vertical-align:top; }
+  th { background:#222; color:#fff; }
+  tr:nth-child(even) { background:#f7f7f7; }
+  code { background:#eee; padding:1px 5px; border-radius:3px; font-size:0.95em; }
+  .diagram-wrap { background:#fafafa; border:1px solid #ddd; border-radius:8px; padding:10px; }
+  .legend { font-size:0.85em; color:#555; margin-top:6px; }
+</style>
+</head>
+<body>
+
+<h1>Wiring Diagram — Digital Companion</h1>
+<p class="subtitle">Board: ESP32 Lite V1.0.0 (WEMOS Lolin32 Lite) &nbsp;|&nbsp; Display: GC9A01 7-pin round LCD 240×240</p>
+
+<div class="fix">
+<b>Perbaikan dari peta pin sebelumnya:</b> board Lolin32 Lite cuma expose 23 GPIO — <code>GPIO21</code> (yang sebelumnya dipakai untuk I2C SDA) <b>tidak ada</b> di board ini. Sudah dipindah ke <code>GPIO13</code>. Semua pin lain di bawah sudah dicek ada secara fisik di board ini.
+</div>
+
+<h2>1. Diagram Koneksi</h2>
+<div class="diagram-wrap">
+<svg viewBox="0 0 1000 780" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;">
+  <defs>
+    <marker id="dot" markerWidth="6" markerHeight="6" refX="3" refY="3"><circle cx="3" cy="3" r="2.5" fill="#333"/></marker>
+  </defs>
+
+  <!-- ESP32 center -->
+  <rect x="380" y="310" width="240" height="150" rx="10" fill="#263238" stroke="#000" stroke-width="1.5"/>
+  <text x="500" y="375" text-anchor="middle" fill="#fff" font-size="15" font-weight="bold">ESP32 Lite V1.0.0</text>
+  <text x="500" y="395" text-anchor="middle" fill="#cfd8dc" font-size="11">(Wemos Lolin32 Lite)</text>
+
+  <!-- Display -->
+  <rect x="60" y="30" width="230" height="120" rx="8" fill="#e3f2fd" stroke="#1565c0"/>
+  <text x="175" y="52" text-anchor="middle" font-size="13" font-weight="bold">GC9A01 7-pin Display</text>
+  <text x="175" y="70" text-anchor="middle" font-size="11">SCL→18  SDA→23</text>
+  <text x="175" y="86" text-anchor="middle" font-size="11">RST→4  DC→16</text>
+  <text x="175" y="102" text-anchor="middle" font-size="11">CS→GND (fixed low)</text>
+  <text x="175" y="118" text-anchor="middle" font-size="11">VCC→3V3  GND→via MOSFET(gate=5)</text>
+  <line x1="290" y1="120" x2="400" y2="310" stroke="#1565c0" stroke-width="2" marker-end="url(#dot)"/>
+
+  <!-- I2C sensors -->
+  <rect x="710" y="30" width="240" height="130" rx="8" fill="#f3e5f5" stroke="#6a1b9a"/>
+  <text x="830" y="52" text-anchor="middle" font-size="13" font-weight="bold">ADXL345 + DS1307</text>
+  <text x="830" y="66" text-anchor="middle" font-size="11">(via level shifter)</text>
+  <text x="830" y="84" text-anchor="middle" font-size="11">SDA→13  SCL→22</text>
+  <text x="830" y="100" text-anchor="middle" font-size="11">LV=3V3  HV=5V  GND</text>
+  <text x="830" y="116" text-anchor="middle" font-size="11">ADXL345 INT→32 (wake)</text>
+  <line x1="710" y1="130" x2="600" y2="310" stroke="#6a1b9a" stroke-width="2" marker-end="url(#dot)"/>
+
+  <!-- Mic -->
+  <rect x="30" y="270" width="200" height="110" rx="8" fill="#e8f5e9" stroke="#2e7d32"/>
+  <text x="130" y="292" text-anchor="middle" font-size="13" font-weight="bold">INMP441 Mic</text>
+  <text x="130" y="310" text-anchor="middle" font-size="11">WS→26  SCK→27</text>
+  <text x="130" y="326" text-anchor="middle" font-size="11">SD→14  L/R→GND</text>
+  <text x="130" y="342" text-anchor="middle" font-size="11">VDD→3V3  GND→GND</text>
+  <line x1="230" y1="325" x2="380" y2="360" stroke="#2e7d32" stroke-width="2" marker-end="url(#dot)"/>
+
+  <!-- Audio out -->
+  <rect x="770" y="270" width="210" height="120" rx="8" fill="#fff3e0" stroke="#e65100"/>
+  <text x="875" y="292" text-anchor="middle" font-size="13" font-weight="bold">PAM8403 + Speaker (mono)</text>
+  <text x="875" y="310" text-anchor="middle" font-size="11">IN L←DAC GPIO25 (via cap)</text>
+  <text x="875" y="326" text-anchor="middle" font-size="11">IN COM→GND  IN R→GND</text>
+  <text x="875" y="342" text-anchor="middle" font-size="11">5V/GND (GND via MOSFET, gate=33)</text>
+  <text x="875" y="358" text-anchor="middle" font-size="11">Speaker→OUT L+ / OUT L− saja</text>
+  <line x1="770" y1="330" x2="620" y2="360" stroke="#e65100" stroke-width="2" marker-end="url(#dot)"/>
+
+  <!-- Servo L -->
+  <rect x="30" y="480" width="200" height="110" rx="8" fill="#e1f5fe" stroke="#0277bd"/>
+  <text x="130" y="502" text-anchor="middle" font-size="13" font-weight="bold">Servo Ear (L)</text>
+  <text x="130" y="520" text-anchor="middle" font-size="11">PWM→17</text>
+  <text x="130" y="536" text-anchor="middle" font-size="11">Feedback→34 (ADC1)</text>
+  <text x="130" y="552" text-anchor="middle" font-size="11">VCC→5V  GND→GND</text>
+  <line x1="230" y1="500" x2="380" y2="420" stroke="#0277bd" stroke-width="2" marker-end="url(#dot)"/>
+
+  <!-- Servo R -->
+  <rect x="770" y="480" width="210" height="110" rx="8" fill="#e1f5fe" stroke="#0277bd"/>
+  <text x="875" y="502" text-anchor="middle" font-size="13" font-weight="bold">Servo Ear (R)</text>
+  <text x="875" y="520" text-anchor="middle" font-size="11">PWM→19</text>
+  <text x="875" y="536" text-anchor="middle" font-size="11">Feedback→35 (ADC1)</text>
+  <text x="875" y="552" text-anchor="middle" font-size="11">VCC→5V  GND→GND</text>
+  <line x1="770" y1="500" x2="620" y2="420" stroke="#0277bd" stroke-width="2" marker-end="url(#dot)"/>
+
+  <!-- Power -->
+  <rect x="270" y="630" width="210" height="120" rx="8" fill="#fce4ec" stroke="#ad1457"/>
+  <text x="375" y="652" text-anchor="middle" font-size="13" font-weight="bold">LiPo + Charger/Boost</text>
+  <text x="375" y="670" text-anchor="middle" font-size="11">BAT 3.7V → charger/boost</text>
+  <text x="375" y="686" text-anchor="middle" font-size="11">→ 5V rail (servo, amp, LED)</text>
+  <text x="375" y="702" text-anchor="middle" font-size="11">→ ESP32 5V pin</text>
+  <text x="375" y="718" text-anchor="middle" font-size="11">3V3 diambil dari regulator ESP32</text>
+  <line x1="375" y1="630" x2="440" y2="460" stroke="#ad1457" stroke-width="2" marker-end="url(#dot)"/>
+
+</svg>
+<p class="legend">Diagram blok — panah menunjukkan arah sinyal balik ke ESP32. Nilai GPIO sudah dicek tersedia fisik di board Lolin32 Lite.</p>
+</div>
+
+<h2>2. Tabel Pin Lengkap (final, per subsistem)</h2>
+<table>
+<tr><th>Subsistem</th><th>Sinyal</th><th>GPIO / Pin ESP32</th><th>Catatan</th></tr>
+<tr><td rowspan="6">Display GC9A01 (7-pin: VCC,GND,SCL,SDA,RST,DC,CS)</td><td>SCL</td><td>GPIO18</td><td>VSPI SCK</td></tr>
+<tr><td>SDA</td><td>GPIO23</td><td>VSPI MOSI</td></tr>
+<tr><td>RST</td><td>GPIO4</td><td>reset aktif-low</td></tr>
+<tr><td>DC</td><td>GPIO16</td><td>data/command</td></tr>
+<tr><td>CS</td><td>GND (langsung)</td><td>modul ini expose CS bukan BLK — karena cuma satu device di bus SPI, CS aman digroundkan permanen (selalu selected). Kalau nanti nambah device SPI lain, pindahkan ke GPIO bebas</td></tr>
+<tr><td>VCC / GND</td><td>3V3 / GND via MOSFET (gate=GPIO5)</td><td>modul ini nggak punya pin BLK terpisah — backlight nempel ke jalur GND/VCC yang sama dengan logic. Matiin GND-nya lewat MOSFET low-side = matiin logic + backlight sekaligus, ini yang dipakai buat capai target deep-off &lt;50mA</td></tr>
+
+<tr><td rowspan="4">I2C — ADXL345 + DS1307</td><td>SDA</td><td>GPIO13</td><td><b>diganti dari GPIO21</b> (tidak ada di board ini)</td></tr>
+<tr><td>SCL</td><td>GPIO22</td><td>tetap</td></tr>
+<tr><td>Level shifter LV/HV</td><td>3V3 / 5V</td><td>DS1307 butuh 5V, ADXL345 breakout biasa 3.3–5V toleran — cek modul fisik</td></tr>
+<tr><td>ADXL345 INT</td><td>GPIO32</td><td>RTC GPIO, dipakai wake dari deep sleep</td></tr>
+
+<tr><td rowspan="3">I2S Mic INMP441</td><td>WS / SCK / SD</td><td>GPIO26 / 27 / 14</td><td>L/R pin mic ke GND (channel kiri)</td></tr>
+<tr><td>VDD</td><td>3V3</td><td></td></tr>
+<tr><td>GND</td><td>GND</td><td></td></tr>
+
+<tr><td rowspan="5">Audio out PAM8403 (pin: IN L, IN COM, IN R, 5V, GND, OUT L±, OUT R±) — 1 speaker (mono)</td><td>IN L</td><td>GPIO25 (DAC1)</td><td>lewat kapasitor kopling 1–10µF, + elco menghadap sisi DAC (bias DC lebih tinggi)</td></tr>
+<tr><td>IN COM</td><td>GND</td><td>ground referensi input audio — satukan ke GND sistem</td></tr>
+<tr><td>IN R</td><td>GND</td><td>channel kanan tidak dipakai — groundkan supaya nggak nangkap noise, bukan dibiarkan floating</td></tr>
+<tr><td>GND (modul)</td><td>via MOSFET → GND sistem</td><td>modul ini tidak punya pin EN/SD terpisah — cara matiin amp cukup putus jalur GND-nya lewat MOSFET low-side, gate = GPIO33 lewat R1 10k (+ R2 10k pull-down ke GND)</td></tr>
+<tr><td>OUT L+ / OUT L−</td><td>ke speaker 8Ω</td><td><b>hanya pasang speaker di sini.</b> OUT R+/R− dibiarkan tidak tersambung (unused, karena mono). Output BTL — jangan sambung salah satu kaki OUT ke GND atau ke kaki OUT lain</td></tr>
+
+<tr><td rowspan="2">Servo Ear Kiri</td><td>PWM</td><td>GPIO17</td><td>LEDC channel</td></tr>
+<tr><td>Feedback</td><td>GPIO34 (ADC1, input-only)</td><td>lewat divider 10k/15k</td></tr>
+
+<tr><td rowspan="2">Servo Ear Kanan</td><td>PWM</td><td>GPIO19</td><td>LEDC channel</td></tr>
+<tr><td>Feedback</td><td>GPIO35 (ADC1, input-only)</td><td>lewat divider 10k/15k</td></tr>
+
+<tr><td rowspan="3">Power</td><td>Battery → boost/charger</td><td>5V pin ESP32</td><td>rel 5V juga catu servo, amp, backlight</td></tr>
+<tr><td>3V3 rail</td><td>dari regulator onboard ESP32</td><td>catu display, mic, level shifter LV, sensor</td></tr>
+<tr><td>GND</td><td>common</td><td>satukan semua ground (digital & power) di satu titik bila memungkinkan</td></tr>
+</table>
+
+<div class="note">
+GPIO yang dihindari karena strapping/reserved di board ini: <code>GPIO0, GPIO2, GPIO5, GPIO12, GPIO15</code> (boot mode), <code>GPIO1/GPIO3</code> (UART USB). Semua pin di tabel atas sudah menghindari itu, kecuali GPIO4 (RES display) — aman dipakai sebagai output biasa asal tidak ditarik high/low saat power-on oleh rangkaian lain.
+</div>
+
+<h2>3. BOM Komponen Kecil (final)</h2>
+<table>
+<tr><th>Komponen</th><th>Qty</th><th>Fungsi</th></tr>
+<tr><td>Resistor 10kΩ</td><td>6</td><td>2× divider feedback servo + 2× R1 gate-series (GPIO5, GPIO33) + 2× R2 gate pull-down (ke GND) — tiap MOSFET low-side butuh pasangan R1/R2</td></tr>
+<tr><td>Resistor 15kΩ</td><td>2</td><td>divider feedback servo</td></tr>
+<tr><td>MOSFET N-ch logic-level (AO3400)</td><td>2</td><td>low-side switch: cutoff GND display (gate=GPIO5) + cutoff GND PAM8403 (gate=GPIO33) — keduanya untuk capai target deep-off &lt;50mA</td></tr>
+<tr><td>Kapasitor 100nF</td><td>~4</td><td>decoupling IC (level shifter, RTC, ADXL345, dekat display)</td></tr>
+<tr><td>Kapasitor 1–10µF (polarized)</td><td>1</td><td>kopling DAC→PAM8403, cek polaritas ke sisi DC bias</td></tr>
+<tr><td>Kapasitor 470–1000µF, low-ESR, ≥10V</td><td>1</td><td>bulk rel 5V, redam lonjakan arus servo</td></tr>
+<tr><td>Kabel tunggal / serabut</td><td>secukupnya</td><td>jalur tetap / servo-speaker-baterai</td></tr>
+<tr><td>Header/JST</td><td>secukupnya</td><td>konektor lepas-pasang</td></tr>
+</table>
+
+</body>
+</html>

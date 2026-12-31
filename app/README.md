@@ -1,0 +1,40 @@
+# Aplikasi BOTJAH
+
+- Pasang di HP Android (64-bit): `build/app/outputs/flutter-apk/app-release.apk`.
+- Tes: `flutter test`. Lewat server sungguhan: `flutter test test/teman_langsung.dart`. Foto semua layar: `flutter test --update-goldens test/alat/foto_layar.dart`. Bangun ulang: `flutter build apk --release --target-platform android-arm64`.
+
+## Misi (`lib/services/progress.dart`)
+
+- 5 misi harian, satu dari tiap kelompok, dari 33 misi. Tidak mengulang misi kemarin, dan menyesuaikan (punya teman, punya pasangan, BOTJAH virtual).
+- 3 misi mingguan dari 11, mulai Senin. Satu misi harian bisa ditukar per hari. Bonus 25 XP bila kelimanya selesai.
+- XP menaikkan level (10) dan membuka latar. Ada runtutan hari dan 15 lencana. Menambah misi: tambah baris di `questPool`.
+
+## Teman dan pasangan (`lib/services/social.dart`)
+
+- Tambah teman: kode 8 huruf, berlaku 24 jam, permintaan harus diterima. Tanpa email atau nomor HP.
+- Isi kiriman dienkripsi dari HP ke HP (X25519, AES-GCM). Yang belum sampai dikirim ulang sampai 7 hari.
+- Server penghubung: `Social.brokerUrl`, sekarang broker MQTT umum untuk uji coba. **Ganti dengan server sendiri sebelum dijual.**
+- Identitas ada di HP. Menghapus aplikasi menghapus akun dan daftar teman.
+
+## Notifikasi (Android)
+
+`lib/services/notif.dart`, `Otak.kt`, `JagaService.kt`. Tanpa server: layanan latar depan menjaga aplikasi tetap hidup, jadi sambungan ke teman dan BOTJAH tidak putus saat aplikasi ditutup. Sambungan dicek tiap +-9 menit saat HP tidur, dan menyala lagi sesudah HP dihidupkan ulang. "Paksa berhenti" mematikannya sampai aplikasi dibuka lagi.
+
+## Bentuk alat
+
+Warna, telinga, dan ekor bawaan ada di `code/include/config.h` (`DEFAULT_COLOR`, `DEFAULT_EARS`, `DEFAULT_TAIL`). Aplikasi membacanya saat tersambung (`...400b`, 4 byte: versi 1, warna, telinga, ekor). Mencoba bentuk lain di Dandani hanya mengubah aplikasi, kecuali ditekan "Simpan ke BOTJAH".
+
+## AI
+
+Pengaturan > AI. Pilihan: jawaban bawaan, Groq (GPT-OSS, gratis dengan kunci sendiri), atau laptop (Ollama/llama.cpp).
+Kunci tidak pernah ditulis di kode. Di Android disimpan terenkripsi, di browser hanya di memori.
+Menguji model laptop: `flutter test test/ai_langsung.dart --dart-define=MODEL=gemma4:e2b`.
+
+## Kiriman dari alat (Bluetooth)
+
+| Karakteristik | Isi |
+|---|---|
+| quick action `...4008` | `00` peluk, `01` cubit, `02` mood ring, `10` mulai rekam, `11` + 3 byte jumlah data = selesai |
+| audio `...4006` | PCM 8-bit, 8 kHz, mono, 160 byte per paket |
+
+Diterima hanya saat aplikasi terbuka dan terhubung. Suara disimpan di memori saja dan hilang saat aplikasi ditutup.

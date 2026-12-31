@@ -1,0 +1,60 @@
+import 'package:botjah_app/models/botjah_device.dart';
+import 'package:botjah_app/services/notif.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('bentuk alat: bawaan, sinkron, percobaan, kembali, dilepas', () async {
+    SharedPreferences.setMockInitialValues({'body_color': 'krem', 'ears': 'kelinci'});
+    final d = BotjahDevice();
+    await d.load();
+    expect((d.real, d.experimenting), (null, false));
+    // Bawaan firmware: hitam, telinga dan ekor kucing
+    await d.adopt(Look.parse([1, 3, 0, 0])!);
+    expect((d.bodyColor, d.ears, d.tail, d.experimenting), ('hitam', 'klasik', 'kucing', false));
+    await d.setLook(ears: 'beruang');
+    await d.adopt(Look.parse([1, 3, 0, 0])!); // tersambung lagi: percobaan tidak hilang
+    expect((d.ears, d.experimenting), ('beruang', true));
+    final again = BotjahDevice();
+    await again.load();
+    expect((again.ears, again.real), ('beruang', const Look('hitam', 'klasik', 'kucing')));
+    await d.backToReal();
+    expect(d.experimenting, isFalse);
+    await d.adopt(const Look('abu', 'beruang', 'beruang')); // alatnya sendiri berubah
+    expect(d.bodyColor, 'abu');
+    await d.setDeviceMac('');
+    expect(d.real, isNull);
+    for (final bad in [<int>[], [1, 3, 0], [2, 0, 0, 0], [1, 9, 0, 0], [1, 0, 5, 0], [1, 0, 0, 4]]) {
+      expect(Look.parse(bad), isNull);
+    }
+    expect(Look.parse(const Look('putih', 'kelinci', '').bytes), const Look('putih', 'kelinci', ''));
+  });
+
+  test('notifikasi: dinyalakan tanpa layar, diketuk, denyut', () async {
+    SharedPreferences.setMockInitialValues({'notif_on': true});
+    final calls = <String>[];
+    final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    m.setMockMethodCallHandler(Notif.channel, (c) async {
+      calls.add('${c.method} ${c.arguments}');
+      return c.method == 'siap' ? {'tanpaLayar': true, 'buka': 'teman1'} : null;
+    });
+    final n = Notif(supported: true);
+    await n.load();
+    expect((n.on, n.headless, calls.join()), (true, true, 'siap null'));
+    final open = <String>[];
+    n.onOpen = open.add;
+    var beats = 0;
+    n.onBeat = () => beats++;
+    for (final c in const [MethodCall('buka', 'botjah'), MethodCall('denyut')]) {
+      await m.handlePlatformMessage('botjah/notif', const StandardMethodCodec().encodeMethodCall(c), (_) {});
+    }
+    expect((open.join(), beats), ('teman1botjah', 1));
+    n.show('teman1', 'Ana', 'halo');
+    await n.enable(false);
+    expect(calls, contains('jaga false'));
+    m.setMockMethodCallHandler(Notif.channel, null);
+  });
+}

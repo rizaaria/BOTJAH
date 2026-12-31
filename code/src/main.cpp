@@ -1,0 +1,382 @@
+// BOTJAH V4 - ESP32-C3 Super Mini
+#include <Arduino.h>
+#include <Preferences.h>
+#include "botjah.h"
+
+DisplayManager      display;
+FaceEngine          face(display);
+EarInput            ears;
+ShakeSensor         shake;
+BatteryMonitor      battery;
+ClockManager        rtc;
+AudioManager        audio;
+AlarmManager        alarms;
+MicManager          mic;
+BLEManager          ble;
+MoodEngine          mood;
+MenuSystem          menu;
+NotificationManager notif;
+
+AppState state = STATE_FACE;
+static uint32_t lastActivity = 0, ringStart = 0, recordStart = 0, settingsChanged = 0;
+static int8_t ringSlot = 0;
+static uint8_t brightness = 100;
+static bool screenOff = false;
+uint8_t look[3] = {DEFAULT_COLOR, DEFAULT_EARS, DEFAULT_TAIL};
+
+// ── Pengaturan tersimpan ─────────────────────────────────────
+static bool lookValid(const uint8_t* l) { return l[0] < LOOK_COLORS && l[1] < LOOK_EARS && l[2] < LOOK_TAILS; }
+
+static void loadSettings() {
+    Preferences p;
+    p.begin("botjah", false);
+    brightness = p.getUChar("cerah", 100);
+    audio.setVolume(p.getUChar("volume", 60));
+    audio.setMuted(p.getBool("senyap", false));
+    ble.setOn(p.getBool("ble", true));
+    uint8_t l[3];
+    if (p.getBytesLength("bentuk") == 3 && p.getBytes("bentuk", l, 3) == 3 && lookValid(l)) memcpy(look, l, 3);
+    p.end();
+}
+
+static void saveSettings() {
+    Preferences p;
+    p.begin("botjah", false);
+    p.putUChar("cerah", brightness);        // NVS hanya menulis bila nilainya berubah
+    p.putUChar("volume", audio.volume());
+    p.putBool("senyap", audio.muted());
+    p.putBool("ble", ble.isOn());
+    p.end();
+}
+
+static void settingsDirty() { settingsChanged = millis() | 1; ble.setLevels(brightness, audio.volume()); }
+
+static void touchActivity() {
+    lastActivity = millis();
+    screenOff = false;
+}
+
+// ── Telinga ──────────────────────────────────────────────────
+static void stopRecording() {
+    if (!recordStart) return;
+    recordStart = 0;
+    mic.stop();         // sisa suara ikut terkirim di sini
+    ble.sendVoiceEnd();
+    mood.force(EXPR_HAPPY, 2000);
+}
+
+static void runMenu() {
+    switch (menu.selected()) {
+        case MENU_BRIGHTNESS: brightness = brightness >= 100 ? 25 : min(brightness / 25 * 25 + 25, 100); break;
+        case MENU_VOLUME:     audio.setVolume(audio.volume() >= 100 ? 20 : min(audio.volume() / 20 * 20 + 20, 100)); break;
+        case MENU_BLE:        ble.setOn(!ble.isOn()); break;
+        case MENU_MUTE:       audio.setMuted(!audio.muted()); break;
+        case MENU_ABOUT:      state = STATE_STATUS; return;
+        default: return;
+    }
+    settingsDirty();
+}
+
+void onEar(EarAction a) {
+    if (a >= EAR_RELEASE_RIGHT) {
+        if (a == EAR_RELEASE_RIGHT) stopRecording();
+        return;
+    }
+    const bool asleep = screenOff || mood.mood() == EXPR_SLEEPING;
+    touchActivity();
+
+    // Sentuhan pertama hanya membangunkan / mematikan alarm
+    if (state == STATE_ALARM_ACTIVE) {
+        audio.stop();
+        state = STATE_FACE;
+        mood.force(EXPR_HAPPY, 2000);
+        return;
+    }
+    if (asleep) {
+        state = STATE_FACE;
+        mood.force(EXPR_SURPRISED, 1500);
+        audio.play(SOUND_MEOW);
+        return;
+    }
+    if (notif.active()) {       // ketuk = tutup pesan, tahan = tutup lalu langsung balas
+        notif.dismiss();
+        if (a == EAR_CLICK_LEFT || a == EAR_CLICK_RIGHT || a == EAR_CLICK_BOTH) return;
+    }
+
+    switch (a) {
+        case EAR_HOLD_RIGHT:        // bicara ke aplikasi selama ditahan
+            state = STATE_FACE;
+            if (ble.connected()) {
+                audio.stop();
+                ble.sendVoiceStart();
+                mic.start();
+                recordStart = millis() | 1;
+                mood.force(EXPR_LISTENING, RECORD_MAX_MS);
+            } else mood.force(EXPR_CONFUSED, 2000);
+            return;
+        case EAR_HOLD_LEFT:         // kirim pelukan
+            state = STATE_FACE;
+            ble.sendCoupleAction(0);
+            mood.force(EXPR_LOVE, 3000);
+            audio.play(SOUND_LOVE);
+            return;
+        case EAR_HOLD_BOTH:
+            state = STATE_FACE;
+            return;
+        case EAR_CLICK_BOTH:
+            audio.play(SOUND_TICK);
+            if (state == STATE_MENU) runMenu();
+            else { state = STATE_MENU; menu.reset(); }
+            return;
+        default: break;
+    }
+    audio.play(SOUND_TICK);
+    if (state == STATE_MENU) { if (a == EAR_CLICK_RIGHT) menu.next(); else menu.prev(); }
+    else if (a == EAR_CLICK_RIGHT && state < SCROLL_SCREEN_LAST) state = (AppState)(state + 1);
+    else if (a == EAR_CLICK_LEFT && state > STATE_FACE) state = (AppState)(state - 1);
+}
+
+void onShake() {
+    touchActivity();
+    if (state == STATE_ALARM_ACTIVE) return;
+    state = STATE_FACE;
+    mood.force(EXPR_DIZZY, 3000);
+    audio.play(SOUND_DIZZY);
+}
+
+// ── Perintah dari aplikasi ───────────────────────────────────
+void onBle(const BleEvent& e) {
+    const bool ringing = state == STATE_ALARM_ACTIVE;
+    switch (e.type) {
+        case BLE_EV_CONNECTED:
+            touchActivity();
+            mood.force(EXPR_WINK, 2000);
+            break;
+        case BLE_EV_DISCONNECTED:
+            stopRecording();
+            break;
+        case BLE_EV_STATUS_WANTED:
+            ble.sendStatus(battery.percent(), mood.mood());
+            break;
+        case BLE_EV_TIME:
+            if (rtc.setFromApp(e.data, e.len)) Serial.println("[Jam] Disetel dari aplikasi");
+            break;
+        case BLE_EV_NOTIF:
+            if (!notif.pushFromApp(e.data, e.len)) break;
+            touchActivity();
+            mood.force(EXPR_VERY_HAPPY, notif.duration());
+            if (!ringing) { state = STATE_FACE; audio.play(SOUND_NOTIF); }
+            break;
+        case BLE_EV_COUPLE: {
+            static const char* names[] = {"Pelukan", "Cubitan", "Mood Ring"};
+            if (!e.len) break;
+            touchActivity();
+            if (e.data[0] < 3) notif.push("Dari Pasangan", names[e.data[0]]);
+            mood.force(EXPR_LOVE, NOTIF_DISPLAY_MS);
+            if (!ringing) { state = STATE_FACE; audio.play(SOUND_LOVE); }
+            break;
+        }
+        case BLE_EV_WALKIE:     // 0 = ada pesan suara, 1 = berhenti
+            if (!e.len) break;
+            touchActivity();
+            if (e.data[0] == 0) {
+                mood.force(EXPR_WALKIE_RECV, 5000);
+                if (!ringing) { state = STATE_FACE; audio.play(SOUND_NOTIF); }
+            } else if (e.data[0] == 1 && audio.isVoice()) audio.stop();
+            break;
+        case BLE_EV_ALARM:
+            alarms.syncFromData(e.data, e.len);
+            break;
+        case BLE_EV_SETTINGS:   // [kecerahan, volume], 255 = tidak diubah
+            if (e.len < 2) break;
+            if (e.data[0] != 255) brightness = constrain((int)e.data[0], 5, 100);
+            if (e.data[1] != 255) audio.setVolume(e.data[1]);
+            touchActivity();
+            settingsDirty();
+            break;
+        case BLE_EV_LOOK: {     // [versi 1, warna, telinga, ekor]: telinga/ekor alat baru diganti
+            const bool ok = e.len == 4 && e.data[0] == 1 && lookValid(e.data + 1);
+            if (ok && memcmp(look, e.data + 1, 3)) {
+                memcpy(look, e.data + 1, 3);
+                Preferences p;
+                p.begin("botjah", false);
+                p.putBytes("bentuk", look, 3);
+                p.end();
+                mood.force(EXPR_VERY_HAPPY, 2000);
+            }
+            touchActivity();
+            ble.setLook(look);  // kiriman yang salah dikembalikan ke nilai sebenarnya
+            break;
+        }
+    }
+}
+
+// ── Alarm & daya ─────────────────────────────────────────────
+static void checkAlarm(uint32_t now) {
+    if (state == STATE_ALARM_ACTIVE) {
+        if (now - ringStart >= ALARM_MAX_RING_MS) { audio.stop(); state = STATE_FACE; }
+        return;
+    }
+    if (!rtc.valid()) return;
+    const int8_t slot = alarms.check(rtc.now());
+    if (slot < 0) return;
+    stopRecording();
+    ringSlot = slot;
+    ringStart = now;
+    state = STATE_ALARM_ACTIVE;
+    touchActivity();
+    audio.play((Sound)(SOUND_ALARM_1 + alarms.get(slot).tone), true);
+}
+
+static int32_t secondsToAlarm() { return rtc.valid() ? alarms.secondsToNext(rtc.now()) : -1; }
+
+static void goToSleep(bool withAlarm) {
+    saveSettings();
+    audio.stop();
+    display.sleep();
+    Power::deepSleep(withAlarm ? secondsToAlarm() : -1);
+}
+
+static void managePower(uint32_t idle) {
+    if (battery.critical()) goToSleep(false);
+    if (state == STATE_ALARM_ACTIVE) return;
+    if (idle >= SLEEPY_AFTER_MS) state = STATE_FACE;
+    screenOff = idle >= SCREEN_OFF_AFTER_MS;
+    if (idle >= DEEP_SLEEP_AFTER_MS && !ble.connected()) {
+        // Alarm kurang dari 1 menit lagi: tunggu saja
+        const int32_t s = secondsToAlarm();
+        if (s < 0 || s > 60) goToSleep(true);
+    }
+}
+
+// ── Gambar ───────────────────────────────────────────────────
+void drawFrame(uint32_t now) {
+    LGFX_Sprite& c = display.canvas();
+    c.fillScreen(COLOR_BG);
+    switch (state) {
+        case STATE_FACE:       face.draw(); break;
+        case STATE_CLOCK:      Screens::clock(c, rtc.now(), rtc.valid()); break;
+        case STATE_ALARM_LIST: Screens::alarms(c, alarms); break;
+        case STATE_STATUS:
+            Screens::status(c, battery.percent(), battery.present(), battery.voltage(), ble.isOn(), ble.connected(), audio.muted(), audio.volume());
+            break;
+        case STATE_MENU: {
+            char v[8];
+            switch (menu.selected()) {
+                case MENU_BRIGHTNESS: snprintf(v, sizeof(v), "%d%%", brightness); break;
+                case MENU_VOLUME:     snprintf(v, sizeof(v), "%d%%", audio.volume()); break;
+                case MENU_BLE:        strcpy(v, ble.isOn() ? "Nyala" : "Mati"); break;
+                case MENU_MUTE:       strcpy(v, audio.muted() ? "Ya" : "Tidak"); break;
+                default:              strcpy(v, "Buka"); break;
+            }
+            Screens::menu(c, menu.selected(), v);
+            break;
+        }
+        case STATE_ALARM_ACTIVE: Screens::ringing(c, alarms.get(ringSlot), (now / 400) % 2); break;
+    }
+    if (notif.active() && state != STATE_ALARM_ACTIVE && state != STATE_MENU) Screens::popup(c, notif, now);
+    display.push();
+}
+
+/// Gambar ulang hanya bila isi layar berubah: hemat baterai dan mic tidak terputus.
+static void render(uint32_t now, uint32_t idle) {
+    static uint32_t lastKey = 0, lastFrame = 0;
+    static uint8_t lastLevel = 255;
+    static bool first = true;
+    const uint8_t level = screenOff ? 0 : idle >= DIM_AFTER_MS && state != STATE_ALARM_ACTIVE ? max(brightness / 4, 5) : brightness;
+    if (level != lastLevel) { display.setBrightness(level); lastLevel = level; first = true; }
+    if (now - lastFrame < 40 && !first) return;
+    if (screenOff && !first) return;
+
+    face.setExpression(mood.mood());
+    uint32_t key = face.update(now);
+    switch (state) {
+        case STATE_FACE: break;
+        case STATE_CLOCK: key = rtc.now().tm_sec | rtc.valid() << 8; break;
+        case STATE_ALARM_ACTIVE: key = (now / 400) % 2; break;
+        default: key = now / 500; break;        // daftar, status, menu: cukup 2x per detik
+    }
+    key = key * 31 + state;
+    key = key * 31 + (notif.active() ? notif.serial() + 1 + notif.page(now) * 256 : 0);
+    key = key * 31 + menu.selected() + brightness * 7 + audio.volume() * 11 + audio.muted() * 13 + ble.isOn() * 17;
+    if (key == lastKey && !first) return;
+    lastKey = key;
+    lastFrame = now;
+    first = false;
+    drawFrame(now);
+}
+
+// ── Mulai ────────────────────────────────────────────────────
+void setup() {
+    Serial.begin(115200);
+    rtc.update();
+    alarms.begin();
+
+    // Bangun sebentar karena waktu alarm: bila masih lama, tidur lagi tanpa menyalakan layar
+    if (Power::wokeByTimer() && rtc.valid()) {
+        const int32_t s = secondsToAlarm();
+        if (s > 90) Power::deepSleep(s);
+    }
+
+    Serial.println("\n--- BOTJAH " FIRMWARE_VERSION " ---");
+    if (!display.begin()) Serial.println("[LCD] GAGAL");      // paling awal: butuh 115 KB RAM utuh
+    if (!audio.begin()) Serial.println("[Audio] GAGAL");
+    if (!mic.begin()) Serial.println("[Mic] GAGAL");
+    ears.begin();
+    shake.begin();
+#ifndef BOTJAH_UJI
+    battery.begin();
+#endif
+    ble.begin([](const uint8_t* d, size_t n) { audio.pushVoice(d, n); });
+    ears.setCallback(onEar);
+    mic.setCallback([](const uint8_t* d, size_t n) { ble.sendVoice(d, n); });
+    loadSettings();
+    ble.setLevels(brightness, audio.volume());
+    ble.setLook(look);
+    touchActivity();
+
+    if (Power::wokeFromSleep()) mood.force(EXPR_SURPRISED, 1500);
+    else { mood.force(EXPR_HAPPY, 2500); audio.play(SOUND_BOOT); }
+    Serial.printf("[RAM] sisa %u, blok terbesar %u\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+}
+
+/// Semua logika per putaran, tanpa membaca pin (dipakai juga oleh pengujian).
+void tick() {
+    BleEvent e;
+    while (ble.poll(e)) onBle(e);
+    const uint32_t now = millis();      // sesudah semua perintah, supaya tidak lebih tua dari waktu mulai pesan/rekaman
+
+    static uint32_t lastClock = 0;
+    if (now - lastClock >= 200) { lastClock = now; rtc.update(); checkAlarm(now); }
+
+    if (recordStart && now - recordStart >= RECORD_MAX_MS) stopRecording();
+    audio.update();
+    if (audio.isVoice()) { mood.force(EXPR_TALKING, 400); touchActivity(); }
+    notif.update(now);
+
+    const uint32_t idle = millis() - lastActivity;
+    mood.update(now, idle, battery.percent(), rtc.valid() ? rtc.now().tm_hour : -1);
+    managePower(idle);
+
+    // Kabari aplikasi hanya bila ada yang berubah
+    static uint16_t lastStatus = 0xFFFF;
+    const uint16_t s = battery.percent() << 8 | mood.mood();
+    if (s != lastStatus) { lastStatus = s; ble.sendStatus(battery.percent(), mood.mood()); }
+
+    if (settingsChanged && now - settingsChanged >= 3000) { settingsChanged = 0; saveSettings(); }
+    render(now, idle);
+}
+
+#ifndef BOTJAH_UJI
+void loop() {
+    const uint32_t now = millis();
+    ears.update();
+    mic.update();
+    if (audio.isPlaying()) shake.ignore();          // getaran speaker jangan dianggap goyangan
+    else if (shake.shaken()) onShake();
+    static uint32_t lastBatt = 0;
+    if (now - lastBatt >= BATT_UPDATE_MS) { lastBatt = now; battery.update(); }
+    tick();
+    delay(screenOff ? 20 : 3);
+}
+#endif

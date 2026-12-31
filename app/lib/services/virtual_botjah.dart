@@ -1,0 +1,286 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import '../models/alarm_model.dart';
+import '../models/botjah_device.dart';
+import 'ble_types.dart';
+import 'voice_clip.dart';
+
+enum LcdScreen { face, clock, alarms, status, menu, ringing }
+
+enum Ear { left, right, both }
+
+class LcdPopup {
+  final String title;
+  final String message;
+  const LcdPopup(this.title, this.message);
+}
+
+/// BOTJAH tiruan: aturannya mengikuti firmware (onEarEvent dan callback BLE di
+/// main.cpp) supaya seluruh aplikasi bisa dicoba tanpa alat.
+class VirtualBotjah extends ChangeNotifier {
+  VirtualBotjah({DateTime Function()? clock}) : _clock = clock ?? DateTime.now {
+    now = _lastActivity = _clock();
+  }
+
+  static const menuItems = ['Kecerahan', 'Volume', 'Bluetooth', 'Senyap', 'Tentang'];
+  static const _scroll = [LcdScreen.face, LcdScreen.clock, LcdScreen.alarms, LcdScreen.status];
+
+  // Dipercepat dibanding alat asli (30 menit / 1 jam) agar mudah dilihat.
+  static const sleepyAfter = Duration(seconds: 60);
+  static const sleepAfter = Duration(seconds: 120);
+
+  final DateTime Function() _clock;
+  void Function(DeviceStatus)? onStatusUpdate;
+  void Function(List<int>)? onDeviceEvent;
+  void Function(List<int>)? onVoiceData;
+
+  Timer? _timer;
+  bool get running => _timer != null;
+
+  double _battery = 82;
+  int get battery => _battery.round();
+  bool charging = false;
+  int brightness = 100;
+  int volume = 60;
+  bool muted = false;
+  bool bluetooth = true;
+
+  LcdScreen screen = LcdScreen.face;
+  int menuIndex = 0;
+  LcdPopup? popup;
+  DateTime? _popupUntil;
+
+  MoodType _base = MoodType.idle;
+  MoodType? _forced;
+  DateTime? _forcedUntil;
+  MoodType get mood => _forced ?? _base;
+
+  List<AlarmModel> alarms = const [];
+  AlarmModel? ringing;
+  String? _lastRing;
+
+  late DateTime now;
+  late DateTime _lastActivity;
+
+  void start() {
+    if (running) return;
+    now = _lastActivity = _clock();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => tick());
+    _changed();
+  }
+
+  void stop() {
+    _timer?.cancel();
+    _timer = null;
+    ringing = null;
+    popup = null;
+    screen = LcdScreen.face;
+    _forced = null;
+    _base = MoodType.idle;
+  }
+
+  /// Satu detik waktu alat.
+  void tick() {
+    now = _clock();
+    _battery = (_battery + (charging ? .5 : -.01)).clamp(0, 100);
+    if (_popupUntil != null && !now.isBefore(_popupUntil!)) _closePopup();
+    if (_forcedUntil != null && !now.isBefore(_forcedUntil!)) _forced = _forcedUntil = null;
+
+    final idle = now.difference(_lastActivity);
+    if (idle >= sleepAfter) {
+      _base = MoodType.sleeping;
+      screen = LcdScreen.face;
+    } else if (idle >= sleepyAfter) {
+      _base = MoodType.sleepy;
+    } else if (battery < 15 && !charging) {
+      _base = MoodType.hungry;
+    } else {
+      _base = MoodType.idle;
+    }
+    _checkAlarms();
+    _changed();
+  }
+
+  void _checkAlarms() {
+    final key = '${now.year}-${now.month}-${now.day} ${now.hour}:${now.minute}';
+    if (ringing != null || _lastRing == key) return;
+    for (final a in alarms) {
+      if (a.enabled && a.hour == now.hour && a.minute == now.minute && a.daysMask & (1 << (now.weekday % 7)) != 0) {
+        _lastRing = key;
+        ringing = a;
+        screen = LcdScreen.ringing;
+        _lastActivity = now;
+        return;
+      }
+    }
+  }
+
+  // ── Sentuhan telinga ────────────────────────────────────────
+  void tapEar(Ear ear) {
+    if (_wakeOrDismiss()) return;
+    if (screen == LcdScreen.menu) {
+      switch (ear) {
+        case Ear.right:
+          menuIndex = (menuIndex + 1) % menuItems.length;
+        case Ear.left:
+          menuIndex = (menuIndex - 1 + menuItems.length) % menuItems.length;
+        case Ear.both:
+          _runMenu();
+      }
+    } else if (ear == Ear.both) {
+      screen = LcdScreen.menu;
+      menuIndex = 0;
+    } else {
+      final i = _scroll.indexOf(screen) + (ear == Ear.right ? 1 : -1);
+      screen = _scroll[i.clamp(0, _scroll.length - 1)];
+    }
+    _changed();
+  }
+
+  void holdEar(Ear ear) {
+    // Ada pesan di layar: tutup, lalu langsung balas
+    if (ringing == null && mood != MoodType.sleeping && popup != null) _closePopup();
+    if (_wakeOrDismiss()) return;
+    switch (ear) {
+      case Ear.right:
+        onDeviceEvent?.call(const [evVoiceStart]);
+        force(MoodType.listening, const Duration(seconds: 30));
+      case Ear.left:
+        onDeviceEvent?.call(const [0]);
+        force(MoodType.love, const Duration(seconds: 3));
+      case Ear.both:
+        screen = LcdScreen.face;
+    }
+    _changed();
+  }
+
+  void releaseEar(Ear ear) {
+    if (ear != Ear.right || _forced != MoodType.listening) return;
+    // Tidak ada mic di sini: kirim contoh suara dalam potongan 20 ms seperti alat asli
+    final pcm = VoiceClip.meow().pcm, n = pcm.length;
+    for (var i = 0; i < n; i += 160) {
+      onVoiceData?.call(pcm.sublist(i, i + 160 > n ? n : i + 160));
+    }
+    onDeviceEvent?.call([evVoiceEnd, n & 255, n >> 8 & 255, n >> 16]);
+    force(MoodType.happy, const Duration(seconds: 2));
+  }
+
+  bool _wakeOrDismiss() {
+    final asleep = mood == MoodType.sleeping;
+    _touch();
+    if (asleep) {
+      force(MoodType.surprised, const Duration(seconds: 2));
+      return true;
+    }
+    if (ringing != null) {
+      ringing = null;
+      screen = LcdScreen.face;
+      force(MoodType.happy, const Duration(seconds: 2));
+      return true;
+    }
+    if (popup != null) {
+      _closePopup();
+      _changed();
+      return true;
+    }
+    return false;
+  }
+
+  void _runMenu() {
+    switch (menuIndex) {
+      case 0:
+        brightness = brightness >= 100 ? 25 : 100;
+      case 1:
+        volume = volume >= 100 ? 20 : volume + 20;
+      case 2:
+        bluetooth = !bluetooth;
+      case 3:
+        muted = !muted;
+      case 4:
+        screen = LcdScreen.status;
+    }
+  }
+
+  // ── Gerakan & belaian ───────────────────────────────────────
+  void shake() {
+    _touch();
+    force(MoodType.dizzy, const Duration(seconds: 3));
+  }
+
+  void pet() {
+    _touch();
+    force(MoodType.shy, const Duration(seconds: 3));
+  }
+
+  void setCharging(bool v) {
+    charging = v;
+    _touch();
+    force(v ? MoodType.veryHappy : MoodType.idle, const Duration(seconds: 2));
+  }
+
+  void setBattery(double v) {
+    _battery = v.clamp(0, 100);
+    _changed();
+  }
+
+  // ── Perintah dari aplikasi (setara karakteristik BLE) ───────
+  void notifyMessage(String title, String message) {
+    _touch();
+    _show(title, message);
+    force(MoodType.veryHappy, const Duration(seconds: 5));
+  }
+
+  void coupleAction(int type) {
+    _touch();
+    const names = ['Pelukan', 'Cubitan', 'Mood Ring'];
+    if (type >= 0 && type < names.length) _show('Dari Pasangan', names[type]);
+    force(MoodType.love, const Duration(seconds: 5));
+  }
+
+  void walkieIncoming(String from) {
+    _touch();
+    _show('Walkie', 'Pesan suara dari $from');
+    force(MoodType.walkieRecv, const Duration(seconds: 5));
+  }
+
+  void setAlarms(List<AlarmModel> list) {
+    alarms = List.unmodifiable(list);
+    _changed();
+  }
+
+  void setLevels({int? brightness, int? volume}) {
+    this.brightness = brightness ?? this.brightness;
+    this.volume = volume ?? this.volume;
+    _changed();
+  }
+
+  void force(MoodType m, Duration d) {
+    _forced = m;
+    _forcedUntil = _clock().add(d);
+    screen = screen == LcdScreen.ringing ? screen : (m == MoodType.happy ? screen : LcdScreen.face);
+    _changed();
+  }
+
+  void _show(String title, String message) {
+    popup = LcdPopup(title, message);
+    _popupUntil = _clock().add(const Duration(seconds: 5));
+  }
+
+  void _closePopup() => popup = _popupUntil = null;
+
+  void _touch() {
+    _lastActivity = _clock();
+    _base = MoodType.idle;
+  }
+
+  void _changed() {
+    onStatusUpdate?.call(DeviceStatus(batteryPercent: battery, mood: mood.index));
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+}

@@ -1,0 +1,122 @@
+#include "Screens.h"
+
+static void text(LGFX_Sprite& c, const char* s, int y, const lgfx::IFont* f, uint16_t color) {
+    c.setFont(f);
+    c.setTextColor(color);
+    c.setTextDatum(textdatum_t::middle_center);
+    c.drawString(s, 120, y);
+}
+
+/// Potong teks sampai muat, akhiri dengan "..."
+static String fit(LGFX_Sprite& c, String s, int width, const lgfx::IFont* f) {
+    c.setFont(f);
+    if (c.textWidth(s.c_str()) <= width) return s;
+    while (s.length() && c.textWidth((s + "...").c_str()) > width) s.remove(s.length() - 1);
+    s.trim();
+    return s + "...";
+}
+
+void Screens::clock(LGFX_Sprite& c, const tm& t, bool valid) {
+    static const char* days[] = {"Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"};
+    char b[24] = "--:--";
+    if (valid) snprintf(b, sizeof(b), "%02d:%02d", t.tm_hour, t.tm_min);
+    text(c, valid ? days[t.tm_wday] : "Jam", 62, &fonts::FreeSansBold12pt7b, COLOR_PINK);
+    text(c, b, 118, &fonts::DejaVu56, COLOR_TEXT);
+    if (valid) snprintf(b, sizeof(b), "%d/%d/%d", t.tm_mday, t.tm_mon + 1, t.tm_year + 1900);
+    else strcpy(b, "Hubungkan ke aplikasi");
+    text(c, b, 174, &fonts::FreeSans9pt7b, COLOR_MUTED);
+    if (valid) {    // detik berjalan di tepi layar
+        const float a = t.tm_sec * 6.0f;
+        if (a > 0) c.fillArc(120, 120, 114, 118, 270, 270 + a, COLOR_PINK);
+    }
+}
+
+void Screens::alarms(LGFX_Sprite& c, const AlarmManager& m) {
+    int n = 0;
+    for (int i = 0; i < MAX_ALARMS; i++) if (m.get(i).enabled) n++;
+    text(c, "Alarm", 40, &fonts::FreeSansBold12pt7b, COLOR_YELLOW);
+    if (!n) { text(c, "Belum ada", 120, &fonts::FreeSans12pt7b, COLOR_MUTED); return; }
+    const int step = n > 4 ? 30 : 34;
+    int y = 128 - (n - 1) * step / 2;
+    for (int i = 0; i < MAX_ALARMS; i++) {
+        const AlarmEntry& a = m.get(i);
+        if (!a.enabled) continue;
+        char b[8];
+        snprintf(b, sizeof(b), "%02d:%02d", a.hour, a.minute);
+        c.setFont(&fonts::FreeSansBold18pt7b);
+        c.setTextColor(COLOR_TEXT);
+        c.setTextDatum(textdatum_t::middle_center);
+        c.drawString(b, 88, y);
+        for (int d = 0; d < 7; d++) {                       // titik hari, mulai Senin
+            const bool on = !a.dayMask || a.dayMask & (1 << ((d + 1) % 7));
+            c.fillSmoothCircle(145 + d * 9, y, on ? 3 : 2, on ? COLOR_PINK : COLOR_OFF);
+        }
+        y += step;
+    }
+}
+
+void Screens::status(LGFX_Sprite& c, uint8_t p, bool present, float volt, bool ble, bool connected, bool muted, uint8_t volume) {
+    char b[32];
+    const uint16_t col = p < 15 ? COLOR_RED : COLOR_GREEN;
+    if (present) c.fillArc(120, 120, 110, 117, 270, 270 + p * 3.6f, col);
+    snprintf(b, sizeof(b), "%d%%", p);
+    text(c, present ? b : "USB", 82, &fonts::FreeSansBold24pt7b, col);
+    if (present) snprintf(b, sizeof(b), "Baterai %.2f V", volt); else strcpy(b, "Baterai tidak terbaca");
+    text(c, b, 116, &fonts::FreeSans9pt7b, COLOR_MUTED);
+    text(c, connected ? "HP terhubung" : ble ? "Menunggu HP" : "Bluetooth mati", 144, &fonts::FreeSans9pt7b, COLOR_TEXT);
+    snprintf(b, sizeof(b), "Volume %d%%", volume);
+    text(c, muted ? "Senyap" : b, 166, &fonts::FreeSans9pt7b, COLOR_TEXT);
+    text(c, "BOTJAH " FIRMWARE_VERSION, 194, &fonts::FreeSans9pt7b, COLOR_OFF);
+}
+
+void Screens::menu(LGFX_Sprite& c, MenuItem i, const char* value) {
+    text(c, MenuSystem::label(i - 1), 52, &fonts::FreeSans9pt7b, COLOR_MUTED);
+    c.fillSmoothRoundRect(32, 80, 176, 80, 22, COLOR_YELLOW);
+    text(c, MenuSystem::label(i), 108, &fonts::FreeSansBold12pt7b, 0x18A0);
+    text(c, value, 138, &fonts::FreeSans9pt7b, 0x49E0);
+    text(c, MenuSystem::label(i + 1), 188, &fonts::FreeSans9pt7b, COLOR_MUTED);
+}
+
+void Screens::ringing(LGFX_Sprite& c, const AlarmEntry& a, bool blink) {
+    char b[8];
+    snprintf(b, sizeof(b), "%02d:%02d", a.hour, a.minute);
+    c.fillArc(120, 120, 110, 119, 0, 360, blink ? COLOR_RED : COLOR_PINK_DARK);
+    // lonceng
+    const int x = 120 + (blink ? 3 : -3);
+    c.fillSmoothCircle(x, 50, 14, COLOR_YELLOW);
+    c.fillRect(x - 14, 50, 29, 16, COLOR_YELLOW);
+    c.fillSmoothRoundRect(x - 19, 64, 39, 6, 3, COLOR_YELLOW);
+    c.fillSmoothCircle(x, 75, 4, COLOR_YELLOW);
+    text(c, b, 122, &fonts::DejaVu56, COLOR_TEXT);
+    text(c, "Sentuh telinga", 172, &fonts::FreeSans9pt7b, COLOR_MUTED);
+}
+
+void Screens::popup(LGFX_Sprite& c, const NotificationManager& n, uint32_t now) {
+    const lgfx::IFont *ft = &fonts::FreeSans9pt7b, *fm = &fonts::FreeSansBold9pt7b;
+    const int width = 156;
+    // Pecah pesan menjadi baris-baris selebar kotak
+    c.setFont(fm);
+    String line[16], rest = n.message();
+    int lines = 0;
+    while (rest.length() && lines < 16) {
+        int cut = rest.length();
+        if (c.textWidth(rest.c_str()) > width) {
+            cut = 1;
+            while (cut < (int)rest.length() && c.textWidth(rest.substring(0, cut + 1).c_str()) <= width) cut++;
+            const int space = rest.lastIndexOf(' ', cut);
+            if (space > 0) cut = space;             // kata yang sangat panjang dipotong paksa
+        }
+        line[lines++] = rest.substring(0, cut);
+        rest = rest.substring(cut);
+        rest.trim();
+    }
+    const int pages = max(1, (lines + 1) / 2), p = n.page(now) % pages;
+    const String a = line[p * 2], b = p * 2 + 1 < lines ? line[p * 2 + 1] : String();
+    const int h = lines > 1 ? 74 : 54, y = 212 - h;
+    c.fillSmoothRoundRect(29, y - 3, 182, h + 6, 25, COLOR_BG);
+    c.fillSmoothRoundRect(32, y, 176, h, 22, COLOR_PINK);
+    text(c, fit(c, n.title(), 144, ft).c_str(), y + 15, ft, COLOR_PINK_DARK);
+    text(c, a.c_str(), y + 36, fm, COLOR_BG);
+    text(c, b.c_str(), y + 55, fm, COLOR_BG);
+    for (int i = 0; pages > 1 && i < pages; i++) c.fillSmoothCircle(120 + (i * 2 - pages + 1) * 5, 220, 2, i == p ? COLOR_PINK : COLOR_OFF);
+}

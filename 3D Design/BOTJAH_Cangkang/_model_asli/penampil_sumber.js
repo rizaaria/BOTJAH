@@ -1,0 +1,38 @@
+import * as T from 'three'; import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'; import {toCreasedNormals} from 'three/examples/jsm/utils/BufferGeometryUtils.js'; import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
+const D=window.DATA,h=new URLSearchParams(location.hash.slice(1)),dec=(s,C)=>new C(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer);
+const r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setPixelRatio(Math.min(2,devicePixelRatio));r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.05;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;document.body.prepend(r.domElement);
+const s=new T.Scene();s.background=h.get('bg')=='0'?null:new T.Color('#f6ebdd');s.environment=new T.PMREMGenerator(r).fromScene(new RoomEnvironment(),.04).texture;s.environmentIntensity=.55;
+const cam=new T.PerspectiveCamera(28,1,1,2000),o=new OrbitControls(cam,r.domElement);o.enableDamping=true;o.target.set(0,4,0);
+const az=(+h.get('az')||25)*Math.PI/180,el=(+h.get('el')||12)*Math.PI/180,ds=+h.get('d')||190;cam.position.set(Math.sin(az)*Math.cos(el)*ds,4+Math.sin(el)*ds,Math.cos(az)*Math.cos(el)*ds);
+const k=new T.DirectionalLight('#fff4e4',2.1);k.position.set(60,110,90);k.castShadow=true;k.shadow.mapSize.set(2048,2048);Object.assign(k.shadow.camera,{left:-90,right:90,top:90,bottom:-90,far:400});k.shadow.radius=6;k.shadow.bias=-.0008;k.shadow.normalBias=.3;s.add(k);
+const f=new T.Mesh(new T.PlaneGeometry(900,900),new T.ShadowMaterial({opacity:.16}));f.rotation.x=-Math.PI/2;f.position.y=D.alas;f.receiveShadow=true;f.visible=h.get('bg')!='0';s.add(f);
+// koordinat model: x, y(belakang), z(atas) -> three: x, z, -y
+const G=new T.Group();G.rotation.x=-Math.PI/2;s.add(G);const P={};
+for(const p of D.bagian){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(dec(p.v,Float32Array),3));g.setIndex(new T.BufferAttribute(dec(p.i,Uint32Array),1));
+ const m=new T.Mesh(toCreasedNormals(g,.55),new T.MeshPhysicalMaterial({color:new T.Color().setRGB(...p.c,T.SRGBColorSpace),roughness:p.r??.55,metalness:p.m??0,side:T.DoubleSide}));m.castShadow=m.receiveShadow=true;m.userData=p;P[p.n]=m;G.add(m)}
+const cv=document.createElement('canvas');cv.width=cv.height=960;const tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=8;
+const lay0=1,lay=new T.Mesh(new T.CircleGeometry(16.2,96),new T.MeshBasicMaterial({map:tx,toneMapped:false}));lay.rotation.x=Math.PI/2;lay.userData={e:D.eLcd};lay.position.set(0,D.yKaca-.03,D.lz);lay.userData.y0=lay.position.y;G.add(lay);
+function eks(n){const im=new Image();im.onload=()=>{cv.getContext('2d').drawImage(im,0,0,960,960);tx.needsUpdate=true};im.src='data:image/svg+xml;utf8,'+encodeURIComponent(D.eks[n].s)}
+function warna(n){const w=D.warna[n];for(const m of Object.values(P))if(m.userData.t)m.material.color.setRGB(...w[m.userData.t],T.SRGBColorSpace)}
+function buka(t){for(const m of [...Object.values(P),lay]){const v=m.userData.ev||[0,m.userData.e||0,0];m.position.set(v[0]*t,(m.userData.y0||0)+v[1]*t,(m===lay?D.lz:0)+v[2]*t)}kabel(t)}
+function badan(){const c=$('badan').value,v=c!='hilang',tb=c=='tembus';for(const m of Object.values(P))if(m.userData.t){const k=m.material;if(k.transparent!=tb){k.transparent=tb;k.depthWrite=!tb;k.opacity=tb?.16:1;k.side=tb?T.FrontSide:T.DoubleSide;k.needsUpdate=true}m.castShadow=!tb;m.renderOrder=tb?5:0}
+for(const m of Object.values(P))if(m.userData.t||m.userData.cu)m.visible=(m.userData.cu?!!$('kabel').value&&['semua','telinga'].includes($('kabel').value):v)&&(!m.userData.j||m.userData.j.includes($('tel').value))&&(!m.userData.b||m.userData.b==$('bdn').value);G.rotation.x=-Math.PI/2-D.badan[$('bdn').value].m*Math.PI/180}
+const $=i=>document.getElementById(i);D.eks.forEach((e,i)=>$('eks').add(new Option(e.n,i)));Object.keys(D.warna).forEach(n=>$('warna').add(new Option(n,n)));
+Object.entries(D.badan).forEach(([k,b])=>$('bdn').add(new Option(b.n,k)));if(h.get('bd'))$('bdn').value=h.get('bd');$('bdn').onchange=badan;
+Object.entries(D.tel).forEach(([k,n])=>$('tel').add(new Option(n,k)));if(h.get('t'))$('tel').value=h.get('t');$('tel').onchange=badan;
+// ── kabel: tiap titik ikut bergeser bersama komponen asal dan tujuannya
+const KB=D.kabel.map((q,i)=>{const m=new T.Mesh(new T.BufferGeometry(),new T.MeshStandardMaterial({color:new T.Color().setRGB(...q.w,T.SRGBColorSpace),roughness:.45}));m.userData={kb:i};m.castShadow=true;G.add(m);
+ if(q.k){const n=new T.Mesh(new T.CapsuleGeometry(1.05,2.6,6,16),new T.MeshStandardMaterial({color:'#d8c39a',roughness:.5}));n.userData={kb:i};G.add(n);q.n=n}return m});
+let pilih=-1;const ke=(p,o,t)=>new T.Vector3(p[0]+o[0]*t,p[1]+o[1]*t,p[2]+o[2]*t);
+function kabel(t){D.kabel.forEach((q,i)=>{const N=q.p.length-1,c=new T.CatmullRomCurve3(q.p.map((p,k)=>{let s=k/N;s=s*s*(3-2*s);return ke(p,[0,1,2].map(j=>q.ga[j]*(1-s)+q.gb[j]*s),t)}));
+ KB[i].geometry.dispose();KB[i].geometry=new T.TubeGeometry(c,N*3,.4,8);if(q.n){q.n.position.copy(c.getPointAt(.5));q.n.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),c.getTangentAt(.5))}});lihat()}
+function lihat(){const j=$('kabel').value;D.kabel.forEach((q,i)=>{const v=j=='semua'||j==q.j,x=pilih>=0&&pilih!=i;for(const m of [KB[i],q.n])if(m){m.visible=v;m.material.transparent=x;m.material.opacity=x?.1:1;m.material.depthWrite=!x;m.material.needsUpdate=true}});
+ $('daftar').style.display=j?'':'none';us();$('isi').innerHTML='';D.kabel.forEach((q,i)=>{if(j!='semua'&&j!=q.j)return;const b=document.createElement('button');b.className=pilih==i?'on':'';b.innerHTML='<i style="background:rgb('+q.w.map(v=>v*255|0)+')"></i><span>'+q.a+' → '+q.b+(q.k?'<small>'+q.k+'</small>':'')+'</span><em>'+Math.ceil((q.mm+15)/5)*5+' mm</em>';b.onclick=()=>{pilih=pilih==i?-1:i;lihat()};$('isi').append(b)});
+ if(j=='semua'||j=='telinga'){const b=document.createElement('p');b.innerHTML='<i style="background:#c8641e"></i><span>Lakban tembaga: balik pink, turun di klip, tepi lubang badan</span>';$('isi').prepend(b)}}
+$('kabel').onchange=()=>{pilih=-1;if($('kabel').value&&$('badan').value=='utuh')$('badan').value='tembus';badan();lihat()};
+let x0=0,y0=0;const rc=new T.Raycaster();r.domElement.addEventListener('pointerdown',e=>{x0=e.clientX;y0=e.clientY});r.domElement.addEventListener('pointerup',e=>{if(!$('kabel').value||Math.hypot(e.clientX-x0,e.clientY-y0)>5)return;rc.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),cam);const k=rc.intersectObjects(KB.filter(m=>m.visible))[0];pilih=k?k.object.userData.kb:-1;lihat();document.querySelector('#isi .on')?.scrollIntoView({block:'nearest'})});
+if(h.get('kb')){$('kabel').value=h.get('kb');$('badan').value='tembus'}if(h.get('c'))$('badan').value=h.get('c');if(h.get('p'))pilih=+h.get('p');badan();
+$('eks').onchange=e=>eks(e.target.value);$('warna').onchange=e=>warna(e.target.value);$('buka').oninput=e=>buka(e.target.value/100);$('badan').onchange=badan;
+$('warna').value=h.get('w')||'Hitam';if(h.get('x'))$('eks').value=h.get('x');warna($('warna').value);eks($('eks').value);$('buka').value=h.get('b')||0;buka((+h.get('b')||0)/100);if(h.get('isi')){$('badan').value='hilang';badan()}if(h.get('ui')=='0')$('ui').style.display=$('daftar').style.display='none';
+function us(){r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<.8?40:28;if($('kabel').value&&innerWidth>900)cam.setViewOffset(innerWidth,innerHeight,170,0,innerWidth,innerHeight);else cam.clearViewOffset();cam.updateProjectionMatrix()}addEventListener('resize',us);us();
+r.setAnimationLoop(()=>{o.update();r.render(s,cam)});

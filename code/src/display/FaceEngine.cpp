@@ -1,0 +1,91 @@
+#include "FaceEngine.h"
+#include "faces_data.h"
+
+void FaceEngine::setExpression(FaceExpressionType e) {
+    if (e == _expr || e >= EXPR_COUNT) return;
+    _expr = e;
+    _start = _now;
+    _blinkEnd = _lookEnd = 0;
+    _nextBlink = _now + 1500;
+}
+
+uint32_t FaceEngine::update(uint32_t now) {
+    _now = now;
+    const uint32_t t = now - _start;
+    _base = _expr;
+    _overlay = 0;
+    _dy = 0;
+    _ring = -1;
+
+    // Kedip, kadang dua kali berturut-turut
+    if ((int32_t)(now - _nextBlink) >= 0) {
+        _blinkEnd = now + 130;
+        _nextBlink = now + (random(5) == 0 ? 320 : random(2500, 6000));
+    }
+    if (_blinkEnd && (int32_t)(_blinkEnd - now) > 0) _overlay = FACE_BLINK_FIRST + _expr;
+
+    switch (_expr) {
+        case EXPR_IDLE:     // sesekali melirik
+            if ((int32_t)(now - _nextLook) >= 0) {
+                _look = random(2);
+                _lookEnd = now + random(700, 1600);
+                _nextLook = now + random(5000, 11000);
+            }
+            if (!_overlay && _lookEnd && (int32_t)(_lookEnd - now) > 0) _overlay = _look ? FACE_LOOK_RIGHT : FACE_LOOK_LEFT;
+            break;
+        case EXPR_TALKING:  // mulut buka-tutup
+            if ((t / 140) % 2) _base = EXPR_IDLE;
+            break;
+        case EXPR_SLEEPING: { // napas pelan
+            static const int8_t breath[8] = {0, 1, 2, 3, 3, 2, 1, 0};
+            _dy = breath[(t / 350) % 8];
+            break;
+        }
+        case EXPR_HAPPY: case EXPR_VERY_HAPPY: case EXPR_LOVE: {   // melompat kecil saat muncul
+            static const int8_t hop[8] = {0, -3, -6, -7, -6, -3, 0, 0};
+            if (t < 1300) _dy = hop[(t / 55) % 8];
+            break;
+        }
+        case EXPR_DIZZY: { static const int8_t sway[4] = {0, 3, 0, -3}; _dy = sway[(t / 90) % 4]; break; }
+        case EXPR_SURPRISED: if (t < 200) _dy = -8; break;
+        case EXPR_LISTENING: _ring = (t / 120) % 6; break;
+        default: break;
+    }
+    if (_overlay && !FACE_IMAGES[_overlay].w) _overlay = 0;
+    return _base | _overlay << 6 | (uint32_t)(uint8_t)(_dy + 16) << 12 | (uint32_t)(_ring + 1) << 20;
+}
+
+void FaceEngine::draw() {
+    blit(_base, _dy);
+    if (_overlay) blit(_overlay, _dy);
+    if (_ring >= 0) {
+        LGFX_Sprite& c = _display.canvas();
+        const int w = 2 + (_ring < 3 ? _ring : 5 - _ring) * 2;
+        c.fillArc(120, 120, 119 - w, 119, 0, 360, COLOR_RED);
+    }
+}
+
+void FaceEngine::blit(uint8_t image, int dy) {
+    const FaceImage& f = FACE_IMAGES[image];
+    if (!f.w) return;
+    uint16_t* fb = (uint16_t*)_display.canvas().getBuffer();
+    const uint8_t* p = FACE_DATA + f.offset;
+    const uint8_t* end = p + f.length;
+    int x = 0, y = 0;
+    while (p < end && y < f.h) {
+        uint8_t b = *p++;
+        int n = 1;
+        if (b & 0x80) { n = (b & 0x7F) + 2; b = *p++; }
+        const uint16_t c = __builtin_bswap16(FACE_PALETTE[b]);   // kanvas menyimpan big-endian
+        while (n > 0 && y < f.h) {
+            const int m = min(n, (int)f.w - x), yy = f.y + y + dy;
+            if (yy >= 0 && yy < LCD_SIZE) {
+                uint16_t* d = fb + yy * LCD_SIZE + f.x + x;
+                for (int i = 0; i < m; i++) d[i] = c;
+            }
+            n -= m;
+            x += m;
+            if (x >= f.w) { x = 0; y++; }
+        }
+    }
+}
