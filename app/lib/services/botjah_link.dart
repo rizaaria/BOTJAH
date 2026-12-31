@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import '../models/botjah_device.dart';
 import 'ble_service.dart';
 import 'inbox.dart';
+import 'updates.dart';
 import 'virtual_botjah.dart';
 import 'voice_clip.dart';
 
@@ -114,8 +115,13 @@ class BotjahLink extends ChangeNotifier {
     return true;
   }
 
-  void pet() => demo ? virtual.pet() : ble.sendCoupleAction(0);
-  void coupleAction(int type) => demo ? virtual.coupleAction(type) : ble.sendCoupleAction(type);
+  void pet() => demo ? virtual.pet() : ble.sendCoupleAction(4);
+
+  /// 0 peluk, 1 cubit, 2 kangen.
+  void coupleAction(int type, String from) => demo ? virtual.coupleAction(type, from) : ble.sendCoupleAction(type, from);
+
+  /// Firmware sebelum 4.4 menulis semua pelukan sebagai "Dari Pasangan".
+  bool get namesSender => demo || (device.info != null && !Updates.newer('4.4', device.info!.firmware));
   void notifyMessage(String title, String message) =>
       demo ? virtual.notifyMessage(title, message) : ble.sendNotification(title, message);
 

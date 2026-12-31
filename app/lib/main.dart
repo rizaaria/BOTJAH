@@ -9,6 +9,7 @@ import 'services/botjah_link.dart';
 import 'services/ai_service.dart';
 import 'services/inbox.dart';
 import 'services/notif.dart';
+import 'services/performa.dart';
 import 'services/progress.dart' hide Badge;
 import 'services/social.dart';
 import 'services/updates.dart';
@@ -27,8 +28,8 @@ void main() async {
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(['Nunito'], await rootBundle.loadString('assets/fonts/OFL.txt'));
   });
-  final botjah = BotjahDevice(), ai = AiService(), progress = Progress(), notif = Notif(), updates = Updates(), water = Water();
-  await Future.wait([botjah.load(), ai.load(), progress.load(), notif.load(), updates.load(), water.load()]);
+  final botjah = BotjahDevice(), ai = AiService(), progress = Progress(), notif = Notif(), updates = Updates(), water = Water(), performa = Performa();
+  await Future.wait([botjah.load(), ai.load(), progress.load(), notif.load(), updates.load(), water.load(), performa.load()]);
   final social = Social(device: botjah, progress: progress);
   if (notif.headless) social.setForeground(false);
   notif.onBeat = () {
@@ -36,12 +37,12 @@ void main() async {
     updates.check(); // paling sering tiap 12 jam
   };
   await social.load();
-  runApp(botjahProviders(botjah, ai: ai, progress: progress, social: social, notif: notif, updates: updates, water: water, child: const BotjahApp()));
+  runApp(botjahProviders(botjah, ai: ai, progress: progress, social: social, notif: notif, updates: updates, water: water, performa: performa, child: const BotjahApp()));
 }
 
 /// Service dibuat di sini, bukan di dalam `create`, karena BotjahLink langsung
 /// mengirim status dan itu tidak boleh terjadi saat widget sedang dibangun.
-Widget botjahProviders(BotjahDevice device, {required Widget child, AiService? ai, Inbox? inbox, Progress? progress, Social? social, Notif? notif, Updates? updates, Water? water}) {
+Widget botjahProviders(BotjahDevice device, {required Widget child, AiService? ai, Inbox? inbox, Progress? progress, Social? social, Notif? notif, Updates? updates, Water? water, Performa? performa}) {
   final ble = BleService();
   final link = BotjahLink(ble: ble, device: device, inbox: inbox);
   final p = progress ?? Progress();
@@ -57,6 +58,7 @@ Widget botjahProviders(BotjahDevice device, {required Widget child, AiService? a
       ChangeNotifierProvider(create: (_) => notif ?? Notif(supported: false), lazy: false),
       ChangeNotifierProvider(create: (_) => updates ?? Updates(enabled: false), lazy: false),
       ChangeNotifierProvider(create: (_) => water ?? Water(), lazy: false),
+      ChangeNotifierProvider(create: (_) => performa ?? Performa(), lazy: false),
       ChangeNotifierProvider(create: (_) => s, lazy: false),
     ],
     child: child,
@@ -99,7 +101,9 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
   late bool _visible = !_notif.headless;
   Timer? _minute;
 
-  void go(int tab) => setState(() => _tab = tab);
+  final _opened = {0}; // tab dibangun saat pertama dibuka, supaya mulai lebih cepat
+
+  void go(int tab) => setState(() => _opened.add(_tab = tab));
 
   @override
   void initState() {
@@ -226,8 +230,10 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
     final f = e.friend;
     if (_link.isConnected) {
       switch (e.kind) {
-        case 'hug' || 'pinch' || 'miss' when f.couple == CoupleState.active:
-          _link.coupleAction(const {'hug': 0, 'pinch': 1, 'miss': 2}[e.kind]!);
+        case 'hug' || 'pinch' || 'miss' when _link.namesSender || f.couple == CoupleState.active:
+          _link.coupleAction(const {'hug': 0, 'pinch': 1, 'miss': 2}[e.kind]!, f.name);
+        case 'sip':
+          _link.notifyMessage(f.name, 'Minum dulu, yuk!');
         case 'voice':
           _link.voiceArrived(f.name);
         case 'text':
@@ -238,9 +244,9 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
           _link.notifyMessage('Teman', e.text);
       }
     }
-    if (_visible && _social.openChat == f.id && const {'text', 'voice', 'hug', 'pinch', 'miss'}.contains(e.kind)) return;
+    if (_visible && _social.openChat == f.id && const {'text', 'voice', 'hug', 'pinch', 'miss', 'sip'}.contains(e.kind)) return;
     final more = f.unread > 1 ? ' (${f.unread})' : '';
-    _say(e.kind == 'text' && _visible ? '${f.name}: ${e.text}' : e.text, target: f.id, title: '${f.name}$more', switch (e.kind) { 'text' => Icons.chat_bubble_rounded, 'voice' => Icons.graphic_eq_rounded, 'req' || 'acc' => Icons.person_add_rounded, 'bye' || 'cx' => Icons.person_off_rounded, _ => Icons.favorite_rounded });
+    _say(e.kind == 'text' && _visible ? '${f.name}: ${e.text}' : e.text, target: f.id, title: '${f.name}$more', switch (e.kind) { 'text' => Icons.chat_bubble_rounded, 'voice' => Icons.graphic_eq_rounded, 'sip' => Icons.water_drop_rounded, 'req' || 'acc' => Icons.person_add_rounded, 'bye' || 'cx' => Icons.person_off_rounded, _ => Icons.favorite_rounded });
   }
 
   static const _screens = [HomeScreen(), MissionsScreen(), FriendsScreen(), SettingsScreen()];
@@ -254,7 +260,7 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
     Widget icon(IconData i, int n) => Badge.count(count: n, isLabelVisible: n > 0, backgroundColor: AppColors.pink, child: Icon(i));
     return Scaffold(
       body: IndexedStack(index: _tab, children: [
-        for (var i = 0; i < _screens.length; i++) TickerMode(enabled: i == _tab, child: _screens[i]),
+        for (var i = 0; i < _screens.length; i++) TickerMode(enabled: i == _tab, child: _opened.contains(i) ? _screens[i] : const SizedBox.shrink()),
       ]),
       bottomNavigationBar: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.1, child: NavigationBar(
         selectedIndex: _tab,

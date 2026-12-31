@@ -44,7 +44,7 @@ class BleService extends ChangeNotifier {
   Future<List<NearbyBot>> scanNearby() async => const [];
   Future<void> connectToDevice(ScanResult result) async {}
   void disconnect() {}
-  void sendCoupleAction(int type) {}
+  void sendCoupleAction(int type, [String from = '']) {}
   void sendDrink(int glasses) {}
   Future<void> sendWater(List<int> payload) async {}
   void sendWalkieCommand(int cmd) {}

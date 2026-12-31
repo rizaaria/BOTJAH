@@ -201,8 +201,7 @@ void onBle(const BleEvent& e) {
             if (!ringing) { state = STATE_FACE; audio.play(SOUND_NOTIF); }
             break;
         case BLE_EV_COUPLE: {
-            static const char* names[] = {"Pelukan", "Cubitan", "Mood Ring"};
-            if (!e.len) break;
+            if (!e.len || e.data[0] > 4) break;
             touchActivity();
             if (e.data[0] == 3) {       // [3, gelas hari ini]: pemiliknya minum, BOTJAH ikut minum
                 if (e.len > 1) water.setGlasses(e.data[1], rtc.now());
@@ -211,9 +210,18 @@ void onBle(const BleEvent& e) {
                 if (!ringing) { state = STATE_FACE; audio.play(SOUND_DRINK); }
                 break;
             }
-            if (e.data[0] < 3) notif.push("Dari Pasangan", names[e.data[0]]);
-            mood.force(EXPR_LOVE, NOTIF_DISPLAY_MS);
-            if (!ringing) { state = STATE_FACE; audio.play(SOUND_LOVE); }
+            if (e.data[0] < 3) {        // [0 peluk | 1 cubit | 2 kangen, nama pengirim...]
+                static const char* did[] = {"memelukmu", "mencubitmu", "kangen kamu"};
+                const String from = NotificationManager::clean(e.data + 1, e.len - 1);
+                notif.push(from.length() ? from : String("Pasanganmu"), did[e.data[0]]);
+            }
+            switch (e.data[0]) {
+                case 0:  mood.force(EXPR_LOVE, NOTIF_DISPLAY_MS); break;
+                case 1:  mood.force(EXPR_SURPRISED, 800, EXPR_SHY, NOTIF_DISPLAY_MS - 800); break;
+                case 2:  mood.force(EXPR_SHY, 1800, EXPR_LOVE, NOTIF_DISPLAY_MS - 1800); break;
+                default: mood.force(EXPR_SHY, 3000); break;     // 4 = dielus pemiliknya dari aplikasi
+            }
+            if (!ringing) { state = STATE_FACE; audio.play(e.data[0] == 1 ? SOUND_MEOW : SOUND_LOVE); }
             break;
         }
         case BLE_EV_WALKIE:     // 0 = ada pesan suara, 1 = berhenti
@@ -363,7 +371,11 @@ static void render(uint32_t now, uint32_t idle) {
     lastKey = key;
     lastFrame = now;
     first = false;
+    static uint32_t slowest = 0;
+    const uint32_t t0 = micros();
     drawFrame(now);
+    const uint32_t us = micros() - t0;
+    if (us > slowest + 1000) { slowest = us; Serial.printf("[Layar] gambar terlama %u ms (batas 40)\n", us / 1000); }
 }
 
 // ── Mulai ────────────────────────────────────────────────────

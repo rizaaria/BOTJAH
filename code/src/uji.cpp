@@ -226,13 +226,14 @@ void loop() {
     onBle(pesan("Ibu", "Halo"));
     onEar(EAR_CLICK_LEFT); cek(!notif.active() && state == STATE_FACE, "ketuk menutup pesan");
     onBle(ev(BLE_EV_NOTIF, {50, 'a', 'b'})); cek(!notif.active(), "pesan rusak ditolak");
+    { const uint32_t t = millis(); notif.push("Ibu", "Halo"); notif.update(t - 1); cek(notif.active() && notif.page(t - 1) == 0, "pesan baru tidak langsung tertutup"); notif.dismiss(); }
     // Pengingat minum (jam alat sekarang Senin 4 Januari 2027)
     onBle(ev(BLE_EV_TIME, {2027 >> 8, 2027 & 255, 1, 4, 9, 59, 58, 1}));
     onBle(ev(BLE_EV_ALARM, {16, 1, 3, 2, 10, 0, 15, 30})); cek(water.secondsToNext(rtc.now()) == 2 && water.glasses(rtc.now()) == 3, "jadwal minum dari aplikasi");
     { const tm t = rtc.now(); const uint8_t salah[] = {16, 1, 0, 1, 24, 0};
       cek(!water.sync(salah, 6, t) && !water.sync(salah, 5, t) && water.secondsToNext(t) == 2, "jadwal minum rusak ditolak");
       WaterReminder w; w.begin(); cek(w.secondsToNext(t) == 2, "jadwal minum tersimpan di alat"); }
-    onEar(EAR_CLICK_BOTH); run(2600);
+    onBle(ev(BLE_EV_TIME, {2027 >> 8, 2027 & 255, 1, 4, 9, 59, 58, 1})); onEar(EAR_CLICK_BOTH); run(2600);
     cek(state == STATE_FACE && notif.active() && notif.message() == "Kamu sudah 3 dari 8 gelas", "diingatkan minum tepat waktu"); foto("ingat_minum");
     notif.dismiss(); run(400); cek(!notif.active(), "pengingat tidak berulang");
     cek(water.secondsToNext(rtc.now()) > 5 * 3600, "pengingat berikutnya 15:30");
@@ -242,7 +243,17 @@ void loop() {
     onBle(ev(BLE_EV_ALARM, {16, 1, 8, 2, 10, 0, 15, 30})); run(1500); cek(!notif.active() && water.secondsToNext(rtc.now()) > 18 * 3600, "target tercapai = tidak diingatkan lagi");
     onBle(ev(BLE_EV_TIME, {2027 >> 8, 2027 & 255, 1, 5, 9, 59, 59, 2})); cek(water.glasses(rtc.now()) == 0, "hari baru mulai dari nol");
     onBle(ev(BLE_EV_ALARM, {16, 0, 0, 2, 10, 0, 15, 30})); run(1500); cek(!notif.active() && water.secondsToNext(rtc.now()) == -1, "pengingat dimatikan = diam");
-    onBle(ev(BLE_EV_COUPLE, {0})); run(100); cek(mood.mood() == EXPR_LOVE, "pelukan dari pasangan"); foto("pelukan"); notif.dismiss();
+    onBle(ev(BLE_EV_COUPLE, {0})); run(100); cek(mood.mood() == EXPR_LOVE && notif.title() == "Pasanganmu", "pelukan dari aplikasi lama tanpa nama"); notif.dismiss();
+    onBle(ev(BLE_EV_COUPLE, {0, 'A', 'n', 'a'})); run(1500); cek(mood.mood() == EXPR_LOVE && notif.title() == "Ana" && notif.message() == "memelukmu", "pelukan menyebut pengirimnya"); foto("pelukan"); run(700); notif.dismiss(); foto("pelukan_hati");
+    onBle(ev(BLE_EV_COUPLE, {1, 'A', 'n', 'a'})); run(300); cek(mood.mood() == EXPR_SURPRISED && notif.message() == "mencubitmu", "cubitan: kaget dulu"); foto("cubitan"); run(900); cek(mood.mood() == EXPR_SHY, "cubitan: lalu malu"); notif.dismiss();
+    onBle(ev(BLE_EV_COUPLE, {2, 'A', 'n', 'a'})); run(300); cek(mood.mood() == EXPR_SHY && notif.message() == "kangen kamu", "kangen: malu dulu"); run(1900); cek(mood.mood() == EXPR_LOVE, "kangen: lalu jatuh cinta"); foto("kangen"); notif.dismiss();
+    onBle(ev(BLE_EV_COUPLE, {4})); run(100); cek(mood.mood() == EXPR_SHY && !notif.active(), "dielus dari aplikasi: malu, tanpa pesan");
+    onBle(ev(BLE_EV_COUPLE, {9})); run(100); cek(mood.mood() == EXPR_SHY && !notif.active(), "perintah tak dikenal diabaikan");
+    {   // beban gambar; angkanya berarti bila emulator dijalankan dengan -icount
+        const FaceExpressionType x[] = {EXPR_IDLE, EXPR_DRINKING, EXPR_LOVE}; const char* nm[] = {"santai", "minum", "hati"};
+        for (int i = 0; i < 4; i++) { if (i < 3) face.setExpression(x[i]); else notif.push("Ana", "Jangan lupa makan siang ya, nanti sore ibu jemput"); face.update(millis() + 500);
+            const uint32_t a = micros(); for (int k = 0; k < 10; k++) drawFrame(millis()); Serial.printf("(gambar %s %u us)\n", i < 3 ? nm[i] : "hati+pesan", (micros() - a) / 10); }
+        notif.dismiss(); }
     onEar(EAR_HOLD_RIGHT); cek(mood.mood() == EXPR_CONFUSED, "bicara tanpa HP = bingung");
     ble.ujiSambung(true);
     ble.ujiEvent[0] = 99; ble.post(BLE_EV_NOTIF, (const uint8_t*)"\x03" "IbuHalo", 8); tick();

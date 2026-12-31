@@ -9,6 +9,7 @@ import '../services/social.dart';
 import '../theme.dart';
 import '../widgets/botjah_3d.dart';
 import '../widgets/ui.dart';
+import 'couple_screen.dart';
 import 'friend_chat_screen.dart';
 
 String seenLabel(Friend f) {
@@ -312,7 +313,7 @@ class CoupleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<Social>(), d = context.watch<BotjahDevice>();
     final (lv, v) = f.loveLevel;
-    final days = f.coupleSince == null ? 1 : DateTime.now().difference(f.coupleSince!).inDays + 1;
+    final days = f.coupleSince == null ? 1 : Social.daysSince(f.coupleSince!);
     final (mine, theirs) = f.answers[s.questionDay] ?? (null, null);
     void act(String k, String t) {
       s.sendAction(f, k);
@@ -335,7 +336,15 @@ class CoupleCard extends StatelessWidget {
           }),
         ),
         Text('${s.nickname} & ${f.name}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, height: 1.2, fontWeight: FontWeight.w900)),
-        Text('Hari ke-$days · ${seenLabel(f)}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+        Center(
+          child: TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: AppColors.ink),
+            onPressed: () => editSince(context, f),
+            icon: const Icon(Icons.edit_calendar_rounded, size: 18),
+            label: Text('Hari ke-$days bersama', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+          ),
+        ),
+        Text(seenLabel(f), textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
         const SizedBox(height: 12),
         Row(children: [
           for (final (i, (k, icon, t, say)) in [
@@ -371,22 +380,16 @@ class CoupleCard extends StatelessWidget {
             const SizedBox(height: 2),
             Text(s.question, style: const TextStyle(fontSize: 16, height: 1.3, fontWeight: FontWeight.w900)),
             const SizedBox(height: 8),
-            if (mine == null) ...[
-              Text(theirs == null ? 'Jawaban terbuka setelah kalian berdua menjawab.' : '${f.name} sudah menjawab. Jawab dulu untuk melihatnya.', style: const TextStyle(fontSize: 14, color: AppColors.ink2)),
-              const SizedBox(height: 10),
-              FilledButton(
-                onPressed: () async {
-                  final t = await askText(context, title: s.question, ok: 'Kirim', max: 200);
-                  if (t != null && t.isNotEmpty) s.answer(f, t);
-                },
-                child: const Text('Jawab'),
-              ),
-            ] else ...[
-              Text('Kamu: $mine'),
-              Text(theirs == null ? 'Menunggu jawaban ${f.name}' : '${f.name}: $theirs', style: TextStyle(color: theirs == null ? AppColors.ink2 : AppColors.ink)),
-            ],
+            AnswerPair(f, mine, theirs),
+            const SizedBox(height: 10),
+            Wrap(spacing: 8, runSpacing: 4, children: [
+              if (mine == null) FilledButton(onPressed: () => answerQuestion(context, f, s.questionDay), child: const Text('Jawab')),
+              if (f.answers.keys.any((d) => d != s.questionDay)) TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => AnswersScreen(id: f.id))), child: Text('Lihat jawaban kita (${f.answers.length})')),
+            ]),
           ]),
         ),
+        const SizedBox(height: 8),
+        PartnerWater(f),
         const SizedBox(height: 8),
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(backgroundColor: AppColors.card, side: BorderSide.none),

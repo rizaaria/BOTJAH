@@ -9,6 +9,7 @@ __pycache__/
 node_modules/
 build/
 .dart_tool/
+.kotlin/
 .pio/
 .idea/
 *.iml

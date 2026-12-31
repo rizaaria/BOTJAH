@@ -181,11 +181,11 @@ class _Bubble extends StatelessWidget {
             constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width.clamp(0, 480) * .74),
             padding: EdgeInsets.symmetric(horizontal: 14, vertical: m.kind == 'voice' ? 4 : 10),
             decoration: BoxDecoration(
-              color: action != null ? AppColors.pinkBg : m.me ? AppColors.accent : AppColors.card,
+              color: action != null ? (m.kind == 'sip' ? AppColors.tealBg : AppColors.pinkBg) : m.me ? AppColors.accent : AppColors.card,
               borderRadius: BorderRadius.circular(20).copyWith(bottomRight: Radius.circular(m.me ? 6 : 20), bottomLeft: Radius.circular(m.me ? 20 : 6)),
             ),
             child: action != null
-                ? Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.favorite_rounded, color: AppColors.pink, size: 18), const SizedBox(width: 8), Text(action, style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.pink))])
+                ? Row(mainAxisSize: MainAxisSize.min, children: [Icon(m.kind == 'sip' ? Icons.water_drop_rounded : Icons.favorite_rounded, color: m.kind == 'sip' ? AppColors.teal : AppColors.pink, size: 18), const SizedBox(width: 8), Text(action, style: TextStyle(fontWeight: FontWeight.w900, color: m.kind == 'sip' ? AppColors.teal : AppColors.pink))])
                 : m.kind == 'voice'
                     ? Row(mainAxisSize: MainAxisSize.min, children: [
                         IconButton(

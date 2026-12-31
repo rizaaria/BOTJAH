@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'voice_clip.dart';
 
 class InboxItem {
-  final int action; // 0 peluk, 1 cubit, 2 mood ring, -1 suara
+  final int action; // 0 peluk, 1 cubit, 2 kangen, -1 suara
   final VoiceClip? voice;
   final bool sample; // contoh dari BOTJAH virtual
   final DateTime time;
@@ -16,7 +16,7 @@ class InboxItem {
 
   String get title => voice != null
       ? 'Pesan suara · ${(voice!.duration.inMilliseconds / 1000).toStringAsFixed(1)} dtk'
-      : const ['Pelukan', 'Cubitan', 'Mood Ring'][action];
+      : const ['Pelukan', 'Cubitan', 'Kangen'][action];
 }
 
 /// Yang datang dari alat. Hanya di memori: hilang saat aplikasi ditutup dan tidak dikirim ke mana pun.

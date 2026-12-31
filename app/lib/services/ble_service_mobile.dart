@@ -373,7 +373,7 @@ class BleService extends ChangeNotifier {
   }
 
   // ── Public API ───────────────────────────────────────────────
-  void sendCoupleAction(int type) => _write(_coupleChar, [type]);
+  void sendCoupleAction(int type, [String from = '']) => _write(_coupleChar, [type, ...utf8.encode(from).take(60)]);
   void sendDrink(int glasses) => _write(_coupleChar, [3, glasses.clamp(0, 255)]);
   Future<void> sendWater(List<int> payload) => _write(_alarmChar, payload);
   void sendWalkieCommand(int cmd)  => _write(_walkieChar, [cmd]);

@@ -6,7 +6,7 @@
 // BOTJAH V4 - ESP32-C3 Super Mini, LCD bulat GC9A01 1,28" 240x240
 // Diagram kabel lengkap: WIRING.md
 // ============================================================
-#define FIRMWARE_VERSION    "4.3"
+#define FIRMWARE_VERSION    "4.4"
 
 // ===================== BENTUK ALAT INI =====================
 // Dibaca aplikasi saat pairing, supaya tampilannya langsung sama dengan alatnya.

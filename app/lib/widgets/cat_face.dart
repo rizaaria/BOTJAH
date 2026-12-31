@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../models/botjah_device.dart';
+import '../services/performa.dart';
 
 /// Wajah kucing 240x240 seperti di LCD bulat. Gambar dan koordinatnya sama
 /// dengan Ekspresi/lcd_kucing/gen_ekspresi.py, ditambah animasi.
@@ -13,31 +16,88 @@ class CatFace extends StatefulWidget {
   State<CatFace> createState() => _CatFaceState();
 }
 
-class _CatFaceState extends State<CatFace> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(seconds: 60))..repeat();
+class _CatFaceState extends State<CatFace> with WidgetsBindingObserver {
+  /// Detik, 0 sampai 60 lalu berulang. Memakai timer, bukan ticker: ticker membuat HP
+  /// menggambar ulang seluruh layar 60-120 kali per detik walau wajahnya hampir diam.
+  final _clock = ValueNotifier(0.0);
+  ValueListenable<TickerModeData>? _mode;
+  Timer? _timer;
+  bool _shown = true, _still = false;
 
   double _start = 0; // detik saat ekspresi ini mulai
+
+  static const _calm = {MoodType.idle, MoodType.happy, MoodType.sleepy, MoodType.sleeping, MoodType.annoyed, MoodType.confused, MoodType.shy, MoodType.hungry, MoodType.sad, MoodType.surprised};
+
+  /// Jeda gambar berikutnya: pelan saat tenang, rapat saat berkedip atau bergerak lincah.
+  Duration get _step {
+    final t = _clock.value % 4, blink = t > 3.3 && t < 3.95, calm = _calm.contains(widget.mood) && !blink;
+    return Duration(milliseconds: Performa.light ? (calm ? 125 : 50) : (calm ? 66 : 33));
+  }
+
+  void _run() {
+    final on = _shown && !_still && (_mode?.value.enabled ?? true);
+    if (!on) {
+      _timer?.cancel();
+      _timer = null;
+    } else if (_timer == null) {
+      final d = _step;
+      _timer = Timer(d, () {
+        _timer = null;
+        _clock.value = (_clock.value + d.inMilliseconds / 1000) % 60;
+        _run();
+      });
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    final s = WidgetsBinding.instance.lifecycleState;
+    _shown = s == null || s == AppLifecycleState.resumed || s == AppLifecycleState.inactive;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = MediaQuery.disableAnimationsOf(context);
+    _mode?.removeListener(_run);
+    _mode = TickerMode.getValuesNotifier(context)..addListener(_run);
+    _run();
+  }
+
+  /// Timer tidak ikut berhenti saat aplikasi ditutup, jadi dihentikan di sini.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _shown = state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
+    _run();
+  }
 
   @override
   void didUpdateWidget(CatFace old) {
     super.didUpdateWidget(old);
-    if (old.mood != widget.mood) _start = _c.value * 60;
+    if (old.mood == widget.mood) return;
+    _start = _clock.value;
+    _timer?.cancel();
+    _timer = null;
+    _run();
   }
 
   @override
   void dispose() {
-    _c.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _mode?.removeListener(_run);
+    _timer?.cancel();
+    _clock.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final still = MediaQuery.of(context).disableAnimations;
     return Semantics(
       label: 'Wajah BOTJAH: ${widget.mood.name}',
       child: RepaintBoundary(
-        child: CustomPaint(size: Size.square(widget.size), painter: CatFacePainter(widget.mood, still ? null : _c, _start)),
+        child: CustomPaint(size: Size.square(widget.size), painter: CatFacePainter(widget.mood, _still ? null : _clock, _start)),
       ),
     );
   }
@@ -55,14 +115,23 @@ const _blue = Color(0xFF6CC8FF);
 
 final _tok = RegExp(r'[MLHVQCTZhlz]|-?\d*\.?\d+');
 
-/// Pembaca path SVG kecil: hanya perintah yang dipakai gambar di file ini.
+final _paths = <String, Path>{};
+
+/// Path yang sudah pernah dibaca dipakai lagi; jangan diubah oleh pemakainya.
 Path svgPath(String d) {
+  if (_paths.length > 400) _paths.clear(); // bentuk yang ikut bergerak membuat isi baru terus
+  return _paths[d] ??= _parse(d);
+}
+
+/// Pembaca path SVG kecil: hanya perintah yang dipakai gambar di file ini.
+Path _parse(String d) {
   final t = _tok.allMatches(d).map((m) => m[0]!).toList();
   final p = Path();
   var i = 0, x = 0.0, y = 0.0, qx = 0.0, qy = 0.0, sx = 0.0, sy = 0.0, cmd = 'M';
   double n() => double.parse(t[i++]);
   while (i < t.length) {
-    if (RegExp('[A-Za-z]').hasMatch(t[i])) cmd = t[i++];
+    final c = t[i].codeUnitAt(0);
+    if (c >= 65 && c <= 122) cmd = t[i++];
     switch (cmd) {
       case 'M':
         p.moveTo(x = sx = n(), y = sy = n());
@@ -100,7 +169,7 @@ Path svgPath(String d) {
 
 class CatFacePainter extends CustomPainter {
   final MoodType mood;
-  final Animation<double>? anim;
+  final ValueListenable<double>? anim; // detik, null = diam
   final double start;
   CatFacePainter(this.mood, [this.anim, this.start = 0]) : super(repaint: anim);
 
@@ -146,7 +215,7 @@ class CatFacePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     _k = canvas;
-    _t = (anim?.value ?? 0) * 60;
+    _t = anim?.value ?? 0;
     // kedip tiap 4 detik, tiap kedip ketiga dobel
     final b = _t % 4, dbl = (_t ~/ 4) % 3 == 2;
     double blink(double at) => (1 - ((b - at).abs() / .09)).clamp(0.0, 1.0);
@@ -254,15 +323,19 @@ class CatFacePainter extends CustomPainter {
     }
   }
 
-  void _heart(double x, double y, double r, Color c, {Color? stroke, double w = 0}) => _f(
-      'M$x ${y + r * .95}C${x - r * 1.7} ${y - r * .1} ${x - r * .9} ${y - r * 1.25} $x ${y - r * .42}'
-      'C${x + r * .9} ${y - r * 1.25} ${x + r * 1.7} ${y - r * .1} $x ${y + r * .95}Z',
-      c, stroke: stroke, w: w);
-
-  void _star(double x, double y, double r) {
-    final k = r * .2;
-    _f('M$x ${y - r}Q${x + k} ${y - k} ${x + r} ${y}Q${x + k} ${y + k} $x ${y + r}Q${x - k} ${y + k} ${x - r} ${y}Q${x - k} ${y - k} $x ${y - r}Z', _yellow);
+  /// Bentuk satu ukuran yang digeser dan dibesarkan, supaya path-nya cukup dibaca sekali.
+  void _stamp(String d, double x, double y, double r, Color c, {Color? stroke, double w = 0}) {
+    _k.save();
+    _k.translate(x, y);
+    _k.scale(r / 100);
+    _f(d, c, stroke: stroke, w: w * 100 / r);
+    _k.restore();
   }
+
+  void _heart(double x, double y, double r, Color c, {Color? stroke, double w = 0}) =>
+      _stamp('M0 95C-170 -10 -90 -125 0 -42C90 -125 170 -10 0 95Z', x, y, r, c, stroke: stroke, w: w);
+
+  void _star(double x, double y, double r) => _stamp('M0 -100Q20 -20 100 0Q20 20 0 100Q-20 20 -100 0Q-20 -20 0 -100Z', x, y, r, _yellow);
 
   void _zzz(double x, double y, double k, double w) => _s('M$x ${y}h${k}l${-k} ${k}h$k', w: w);
 
@@ -375,6 +448,13 @@ class CatFacePainter extends CustomPainter {
         _blush(o: 1, y: 152);
         _nose();
         _omega(w: 16);
+        if (anim != null) {
+          // hati melayang di kiri dan kanan, sama dengan FaceEngine.cpp
+          for (final (x, phase, r) in const [(26.0, 0, 9.0), (46.0, 92, 7.0), (36.0, 176, 11.0), (214.0, 48, 11.0), (196.0, 136, 7.0), (206.0, 220, 9.0)]) {
+            final s = (((_t - start) % 60) * 80 + phase) % 256;
+            _heart(x + 3 * math.sin(s / 128 * 2 * math.pi), 246 - s, r, r > 8 ? _pinkSoft : _pink);
+          }
+        }
       case MoodType.walkieRecv:
         _whiskers(-4);
         _eyes(dx: 6, dy: -7, cross: true);

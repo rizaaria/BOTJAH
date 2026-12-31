@@ -1,7 +1,7 @@
 {
   "aplikasi": {
-    "versi": "1.1.0",
-    "catatan": "Latar baru, pengingat minum, dan update firmware lewat Bluetooth."
+    "versi": "1.2.0",
+    "catatan": "Lebih ringan, bisa di lebih banyak HP. Pertanyaan pasangan jadi 120, riwayat jawaban, tanggal jadian, dan minum bareng."
   },
   "latar": [
     {
@@ -44,8 +44,8 @@
     }
   ],
   "firmware": {
-    "versi": "4.3",
-    "berkas": "firmware-4.3.bin",
-    "catatan": "Bisa diperbarui lewat Bluetooth, dan mengingatkan minum."
+    "versi": "4.4",
+    "berkas": "firmware-4.4.bin",
+    "catatan": "Pelukan, cubitan, dan kangen punya reaksi sendiri dan menyebut pengirimnya. Pengingat minum tidak lagi kadang terlewat."
   }
 }

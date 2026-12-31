@@ -5,6 +5,7 @@ import '../models/botjah_device.dart';
 import '../services/botjah_link.dart';
 import '../services/notif.dart';
 import '../models/alarm_model.dart';
+import '../services/performa.dart';
 import '../services/progress.dart';
 import '../services/social.dart';
 import '../services/updates.dart';
@@ -98,6 +99,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const Heading('Notifikasi'),
             const _NotifPanel(),
           ],
+          const Heading('Tampilan'),
+          Panel(
+            child: Row(children: [
+              const Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Animasi hemat', style: TextStyle(fontWeight: FontWeight.w900)),
+                  Text('Lebih ringan dan irit baterai, gerakan BOTJAH sedikit kurang halus', style: TextStyle(fontSize: 13, color: AppColors.ink2)),
+                ]),
+              ),
+              const SizedBox(width: 12),
+              Switch(key: const ValueKey('hemat'), value: context.watch<Performa>().on, onChanged: context.read<Performa>().set),
+            ]),
+          ),
           const Heading('AI'),
           const AiSettings(),
           if (context.watch<Social>().enabled) ...[

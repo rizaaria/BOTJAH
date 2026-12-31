@@ -31,6 +31,9 @@ android {
         versionName = flutter.versionName
     }
 
+    // Pustaka dimampatkan: unduhan jauh lebih kecil, walau memuat HP 32-bit dan 64-bit sekaligus
+    packaging { jniLibs { useLegacyPackaging = true; excludes += "lib/x86*/**" } }
+
     signingConfigs {
         if (keyFile.exists()) create("rilis") {
             storeFile = rootProject.file(keyProps.getProperty("storeFile"))

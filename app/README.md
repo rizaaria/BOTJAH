@@ -1,7 +1,13 @@
 # Aplikasi BOTJAH
 
-- Pasang di HP Android (64-bit): `build/app/outputs/flutter-apk/app-release.apk`.
-- Tes: `flutter test`. Lewat server sungguhan: `flutter test test/teman_langsung.dart`. Foto semua layar: `flutter test --update-goldens test/alat/foto_layar.dart`. Bangun ulang: `flutter build apk --release --target-platform android-arm64`.
+- Pasang di HP Android 7.0 ke atas (32-bit atau 64-bit): `build/app/outputs/flutter-apk/app-release.apk`.
+- Tes: `flutter test`. Lewat server sungguhan: `flutter test test/teman_langsung.dart`. Foto semua layar: `flutter test --update-goldens test/alat/foto_layar.dart`. Bangun ulang: `flutter build apk --release --target-platform android-arm,android-arm64 --split-debug-info=build/simbol`.
+
+## Supaya tetap ringan
+
+- Wajah (`cat_face.dart`) memakai timer 8-30 gambar per detik, bukan ticker 60-120. Jangan kembalikan ke `AnimationController..repeat()`: satu ticker saja membuat seluruh layar digambar terus.
+- Badan 3D dan motif latar disimpan sebagai gambar jadi selama diam (`still_paint.dart`). Titik 3D yang sama digabung saat dimuat.
+- `Performa.light` (Animasi hemat) menyala sendiri di HP ber-RAM 3 GB ke bawah. Dijaga oleh `test/ringan_test.dart`.
 
 ## Misi (`lib/services/progress.dart`)
 
@@ -14,6 +20,7 @@
 - Tambah teman: kode 8 huruf, berlaku 24 jam, permintaan harus diterima. Tanpa email atau nomor HP.
 - Isi kiriman dienkripsi dari HP ke HP (X25519, AES-GCM). Yang belum sampai dikirim ulang sampai 7 hari.
 - Server penghubung: `Social.brokerUrl`, sekarang broker MQTT umum untuk uji coba. **Ganti dengan server sendiri sebelum dijual.**
+- Pasangan: pertanyaan berganti tiap pukul 00.00 WIB dan sama untuk berdua, 120 pertanyaan (`questions.dart`, tambah hanya di akhir). Jawaban bisa disusulkan sampai 7 hari, 60 jawaban terakhir disimpan. Tanggal jadian dan jumlah minum hanya dibagikan ke pasangan.
 - Identitas ada di HP. Menghapus aplikasi menghapus akun dan daftar teman.
 
 ## Minum (`lib/services/water.dart`)

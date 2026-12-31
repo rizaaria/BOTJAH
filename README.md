@@ -22,7 +22,7 @@ Robot kecil berbentuk kucing untuk meja, bisa juga jadi gantungan kunci. Wajahny
 
 ## Coba langsung
 
-- **Aplikasi Android:** [unduh BOTJAH.apk](https://github.com/rizaaria/BOTJAH/releases/latest/download/BOTJAH.apk), buka di HP, lalu izinkan pemasangan dari browser.
+- **Aplikasi Android:** [unduh BOTJAH.apk](https://github.com/rizaaria/BOTJAH/releases/latest/download/BOTJAH.apk), buka di HP, lalu izinkan pemasangan dari browser. Lihat [spesifikasi HP](#spesifikasi-hp).
 - **Tampilan 3D:** [buka di browser](https://rizaaria.github.io/BOTJAH/3D%20Design/BOTJAH_Cangkang/lihat_kucing_3d.html) untuk memutar model, membuka isinya, dan melihat jalur kabel.
 - **Rakitan CAD:** [`BOTJAH_rakitan.step`](3D%20Design/BOTJAH_Cangkang/BOTJAH_rakitan.step) untuk SolidWorks/Fusion, [`BOTJAH_rakitan.glb`](3D%20Design/BOTJAH_Cangkang/BOTJAH_rakitan.glb) untuk 3D Viewer/Blender.
 
@@ -35,8 +35,21 @@ ESP32-C3 Super Mini, LCD bulat GC9A01 1,28", mic INMP441, PAM8403 + speaker 20 m
 ```
 # aplikasi
 cd app && flutter pub get && flutter test
-flutter build apk --release --target-platform android-arm64
+flutter build apk --release --target-platform android-arm,android-arm64 --split-debug-info=build/simbol
 
 # firmware
 cd code && pio run -t upload
 ```
+
+## Spesifikasi HP
+
+| | Minimal | Disarankan |
+|---|---|---|
+| Android | 7.0 | 10 ke atas |
+| RAM | 2 GB | 3 GB ke atas |
+| Prosesor | ARM 32-bit atau 64-bit | ARM 64-bit |
+| Ruang kosong | 100 MB | 200 MB |
+| Bluetooth | 4.0 (BLE), hanya untuk menyambung ke alat | 5.0 |
+| Internet | Untuk teman, AI, dan pembaruan | |
+
+Tanpa alat pun aplikasi bisa dipakai lewat BOTJAH virtual. Di HP dengan RAM 3 GB ke bawah, **Animasi hemat** menyala sendiri dan bisa diubah di Pengaturan > Tampilan. Android 11 ke bawah perlu izin lokasi untuk mencari alat lewat Bluetooth. Angka RAM dan ruang adalah perkiraan, belum diuji di banyak HP.

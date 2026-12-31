@@ -88,4 +88,17 @@ void main() {
     }
     expect(v.battery, 20);
   });
+
+  test('pelukan, cubitan, kangen: nama pengirim dan reaksi berbeda', () {
+    var now = DateTime(2027, 1, 4, 9);
+    final v = VirtualBotjah(clock: () => now);
+    for (final (type, text, first, then) in const [(0, 'memelukmu', MoodType.love, MoodType.love), (1, 'mencubitmu', MoodType.surprised, MoodType.shy), (2, 'kangen kamu', MoodType.shy, MoodType.love)]) {
+      v.coupleAction(type, 'Ana');
+      expect((v.popup!.title, v.popup!.message, v.mood), ('Ana', text, first));
+      now = now.add(const Duration(seconds: 2));
+      v.tick();
+      expect(v.mood, then);
+    }
+    v.dispose();
+  });
 }

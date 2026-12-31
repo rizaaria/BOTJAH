@@ -5,47 +5,102 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import '../models/botjah_device.dart';
+import '../services/performa.dart';
 import '../services/virtual_botjah.dart';
 import 'botjah_lcd.dart';
 import 'cat_face.dart';
+import 'still_paint.dart';
 
 /// Potongan 3D dari bentuk cetak asli (3D Design/BOTJAH_Cangkang/buat_mesh_app.py).
 class Mesh {
-  final Float32List pos, nor; // 9 angka per segitiga
-  final Uint8List kind; // 0 badan, 1 pink, 2 bingkai layar
-  Mesh(this.pos, this.nor, this.kind);
-  int get length => kind.length;
+  final Float32List pos, nor; // 3 angka per titik
+  final Uint8List kind; // per titik: 0 badan, 1 pink, 2 bingkai layar
+  final Uint16List tri; // 3 nomor titik per segitiga
+  Mesh(this.pos, this.nor, this.kind, this.tri);
+  int get points => kind.length;
+  int get length => tri.length ~/ 3;
 
+  /// Berkasnya menyimpan 3 titik per segitiga. Titik yang sama digabung: hitungannya jauh lebih sedikit, gambarnya sama.
   factory Mesh.parse(ByteData d) {
-    final n = d.getUint32(4, Endian.little);
-    final p = Float32List(n * 9), q = Float32List(n * 9);
-    for (var i = 0; i < n * 9; i++) {
-      p[i] = d.getInt16(8 + i * 2, Endian.little) / 100;
-      q[i] = d.getInt8(8 + n * 18 + i) / 127;
+    final n = d.getUint32(4, Endian.little), corners = n * 3, tri = Uint16List(corners);
+    final at = Int32List(corners); // sudut asal tiap titik
+    var size = 1024;
+    while (size < corners * 2) {
+      size *= 2;
     }
-    return Mesh(p, q, Uint8List.fromList([for (var i = 0; i < n; i++) d.getUint8(8 + n * 27 + i)]));
+    final table = Int32List(size); // nomor titik + 1
+    bool same(int a, int b) {
+      for (var k = 0; k < 3; k++) {
+        if (d.getInt16(8 + (a * 3 + k) * 2, Endian.little) != d.getInt16(8 + (b * 3 + k) * 2, Endian.little)) return false;
+        if (d.getInt8(8 + n * 18 + a * 3 + k) != d.getInt8(8 + n * 18 + b * 3 + k)) return false;
+      }
+      return d.getUint8(8 + n * 27 + a ~/ 3) == d.getUint8(8 + n * 27 + b ~/ 3);
+    }
+
+    var m = 0;
+    for (var c = 0; c < corners; c++) {
+      var h = d.getUint8(8 + n * 27 + c ~/ 3);
+      for (var k = 0; k < 3; k++) {
+        h = (h * 31 + d.getInt16(8 + (c * 3 + k) * 2, Endian.little)) & 0x3FFFFFF;
+        h = (h * 31 + d.getInt8(8 + n * 18 + c * 3 + k)) & 0x3FFFFFF;
+      }
+      h = (h ^ h >> 11) & (size - 1);
+      while (table[h] != 0 && !same(at[table[h] - 1], c)) {
+        h = (h + 1) & (size - 1);
+      }
+      if (table[h] == 0) {
+        at[m++] = c;
+        table[h] = m;
+      }
+      tri[c] = table[h] - 1;
+    }
+    final p = Float32List(m * 3), q = Float32List(m * 3), w = Uint8List(m);
+    for (var i = 0; i < m; i++) {
+      for (var k = 0; k < 3; k++) {
+        p[i * 3 + k] = d.getInt16(8 + (at[i] * 3 + k) * 2, Endian.little) / 100;
+        q[i * 3 + k] = d.getInt8(8 + n * 18 + at[i] * 3 + k) / 127;
+      }
+      w[i] = d.getUint8(8 + n * 27 + at[i] ~/ 3);
+    }
+    return Mesh(p, q, w, tri);
   }
 
   /// Kiri = cermin kanan. Urutan sudut ditukar supaya sisi luar tetap di luar.
   Mesh mirrored() {
-    final p = Float32List(pos.length), q = Float32List(nor.length);
-    for (var t = 0; t < length; t++) {
-      for (var c = 0; c < 3; c++) {
-        final from = t * 9 + (2 - c) * 3, to = t * 9 + c * 3;
-        for (var k = 0; k < 3; k++) {
-          p[to + k] = pos[from + k] * (k == 0 ? -1 : 1);
-          q[to + k] = nor[from + k] * (k == 0 ? -1 : 1);
-        }
-      }
+    final p = Float32List.fromList(pos), q = Float32List.fromList(nor), t = Uint16List(tri.length);
+    for (var i = 0; i < p.length; i += 3) {
+      p[i] = -p[i];
+      q[i] = -q[i];
     }
-    return Mesh(p, q, kind);
+    for (var i = 0; i < t.length; i += 3) {
+      t[i] = tri[i + 2];
+      t[i + 1] = tri[i + 1];
+      t[i + 2] = tri[i];
+    }
+    return Mesh(p, q, kind, t);
   }
 
-  static Mesh join(List<Mesh> m) => Mesh(
-        Float32List.fromList([for (final x in m) ...x.pos]),
-        Float32List.fromList([for (final x in m) ...x.nor]),
-        Uint8List.fromList([for (final x in m) ...x.kind]),
-      );
+  static Mesh join(List<Mesh> m) {
+    var v = 0, t = 0;
+    for (final x in m) {
+      v += x.points;
+      t += x.tri.length;
+    }
+    assert(v < 65536);
+    final p = Float32List(v * 3), q = Float32List(v * 3), w = Uint8List(v), tri = Uint16List(t);
+    v = t = 0;
+    for (final x in m) {
+      p.setAll(v * 3, x.pos);
+      q.setAll(v * 3, x.nor);
+      w.setAll(v, x.kind);
+      for (var i = 0; i < x.tri.length; i++) {
+        tri[t + i] = x.tri[i] + v;
+      }
+      v += x.points;
+      t += x.tri.length;
+    }
+    return Mesh(p, q, w, tri);
+  }
 
   static final _parts = <String, Future<Mesh>>{};
   static final _whole = <String, Mesh>{};
@@ -131,19 +186,22 @@ class _BodyPainter extends CustomPainter {
   _BodyPainter(this.mesh, this.cam, this.yaw, this.pitch, this.skin, this.floor);
 
   static Float32List _xy = Float32List(0), _depth = Float32List(0);
-  static Int32List _color = Int32List(0), _order = Int32List(0), _vis = Int32List(0), _col = Int32List(0);
-  static Float32List _out = Float32List(0);
+  static Int32List _color = Int32List(0), _vis = Int32List(0);
+  static Uint16List _front = Uint16List(0), _out = Uint16List(0);
   static final _bucket = Int32List(2049);
 
   @override
   void paint(Canvas canvas, Size s) {
-    final n = mesh.length, p = mesh.pos, q = mesh.nor;
-    if (_depth.length < n) {
-      _xy = Float32List(n * 6);
-      _depth = Float32List(n);
-      _color = Int32List(n * 3);
-      _order = Int32List(n);
+    final n = mesh.length, np = mesh.points, p = mesh.pos, q = mesh.nor, tri = mesh.tri;
+    if (_depth.length < np) {
+      _xy = Float32List(np * 2);
+      _depth = Float32List(np);
+      _color = Int32List(np);
+    }
+    if (_vis.length < n) {
       _vis = Int32List(n);
+      _front = Uint16List(n * 3);
+      _out = Uint16List(n * 3);
     }
     // Bayangan di lantai
     final g = cam.project(0, 0, -32.6);
@@ -154,60 +212,46 @@ class _BodyPainter extends CustomPainter {
     final (lx, ly, lz) = cam.untilt(-.42, -.62, .66); // lampu utama kiri atas depan
     final (vx, vy, vz) = cam.untilt(-.2, -.88, .42); // arah kilap
     final cr = [for (final c in skin) c.r * 255, 26.0], cg = [for (final c in skin) c.g * 255, 24.0], cb = [for (final c in skin) c.b * 255, 32.0];
-    var m = 0;
     final cy = cam.cy, sy = cam.sy, cp = cam.cp, sp = cam.sp;
-    for (var t = 0; t < n; t++) {
-      var d = 0.0;
-      final at = m * 6;
-      for (var c = 0; c < 3; c++) {
-        final i = t * 9 + c * 3, x = p[i], y = p[i + 1], z = p[i + 2] - Cam.zc;
-        final y1 = x * sy + y * cy, b = y1 * cp - z * sp, k = f / (Cam.dist + b);
-        _xy[at + c * 2] = h + (x * cy - y * sy) * k;
-        _xy[at + c * 2 + 1] = h - (y1 * sp + z * cp) * k;
-        d += b;
-      }
-      // Sisi belakang tidak digambar (sumbu y layar ke bawah)
-      final area = (_xy[at + 2] - _xy[at]) * (_xy[at + 5] - _xy[at + 1]) - (_xy[at + 4] - _xy[at]) * (_xy[at + 3] - _xy[at + 1]);
-      if (area >= 0) continue;
-      final w = mesh.kind[t], r = cr[w], gg = cg[w], bb = cb[w];
-      for (var c = 0; c < 3; c++) {
-        final i = t * 9 + c * 3, nx = q[i], ny = q[i + 1], nz = q[i + 2];
-        final dot = nx * lx + ny * ly + nz * lz;
-        final l = .5 + .5 * dot, li = (.5 + .55 * l * l + .06 * nz).clamp(0.0, 1.06);
-        final sh = nx * vx + ny * vy + nz * vz, spec = sh > .9 ? (sh - .9) * (sh - .9) * 1900.0 : 0.0;
-        // Bagian teduh sedikit keunguan, bukan abu-abu
-        final cool = (1 - li) * 26;
-        int ch(double v) => v < 0 ? 0 : v > 255 ? 255 : v.toInt();
-        _color[m * 3 + c] = 0xFF000000 | ch(r * li + spec) << 16 | ch(gg * li + spec - cool * .2) << 8 | ch(bb * li + spec + cool);
-      }
-      _depth[m++] = d;
+    int ch(double v) => v < 0 ? 0 : v > 255 ? 255 : v.toInt();
+    for (var o = 0; o < np; o++) {
+      final i = o * 3, x = p[i], y = p[i + 1], z = p[i + 2] - Cam.zc;
+      final y1 = x * sy + y * cy, b = y1 * cp - z * sp, k = f / (Cam.dist + b);
+      _xy[o * 2] = h + (x * cy - y * sy) * k;
+      _xy[o * 2 + 1] = h - (y1 * sp + z * cp) * k;
+      _depth[o] = b;
+      final nx = q[i], ny = q[i + 1], nz = q[i + 2], w = mesh.kind[o];
+      final dot = nx * lx + ny * ly + nz * lz;
+      final l = .5 + .5 * dot, li = (.5 + .55 * l * l + .06 * nz).clamp(0.0, 1.06);
+      final sh = nx * vx + ny * vy + nz * vz, spec = sh > .9 ? (sh - .9) * (sh - .9) * 1900.0 : 0.0;
+      // Bagian teduh sedikit keunguan, bukan abu-abu
+      final cool = (1 - li) * 26;
+      _color[o] = 0xFF000000 | ch(cr[w] * li + spec) << 16 | ch(cg[w] * li + spec - cool * .2) << 8 | ch(cb[w] * li + spec + cool);
     }
-    // Urutkan dari jauh ke dekat (counting sort)
+    // Sisi depan saja, diurutkan dari jauh ke dekat (counting sort)
     _bucket.fillRange(0, 2049, 0);
-    int key(double d) => (2047 - ((d + 150) * (2047 / 300)).toInt()).clamp(0, 2047);
-    for (var i = 0; i < m; i++) {
-      _bucket[(_vis[i] = key(_depth[i])) + 1]++;
+    var m = 0;
+    for (var t = 0; t < n * 3; t += 3) {
+      final a = tri[t], b = tri[t + 1], c = tri[t + 2], ax = _xy[a * 2], ay = _xy[a * 2 + 1];
+      // Sumbu y layar ke bawah
+      if ((_xy[b * 2] - ax) * (_xy[c * 2 + 1] - ay) - (_xy[c * 2] - ax) * (_xy[b * 2 + 1] - ay) >= 0) continue;
+      _front[m * 3] = a;
+      _front[m * 3 + 1] = b;
+      _front[m * 3 + 2] = c;
+      final key = (2047 - ((_depth[a] + _depth[b] + _depth[c] + 150) * (2047 / 300)).toInt()).clamp(0, 2047);
+      _vis[m++] = key;
+      _bucket[key + 1]++;
     }
     for (var i = 0; i < 2048; i++) {
       _bucket[i + 1] += _bucket[i];
     }
     for (var i = 0; i < m; i++) {
-      _order[_bucket[_vis[i]]++] = i;
+      final to = _bucket[_vis[i]]++ * 3;
+      _out[to] = _front[i * 3];
+      _out[to + 1] = _front[i * 3 + 1];
+      _out[to + 2] = _front[i * 3 + 2];
     }
-    if (_out.length != m * 6) {
-      _out = Float32List(m * 6);
-      _col = Int32List(m * 3);
-    }
-    for (var i = 0; i < m; i++) {
-      final o = _order[i];
-      for (var k = 0; k < 6; k++) {
-        _out[i * 6 + k] = _xy[o * 6 + k];
-      }
-      for (var k = 0; k < 3; k++) {
-        _col[i * 3 + k] = _color[o * 3 + k];
-      }
-    }
-    final v = ui.Vertices.raw(ui.VertexMode.triangles, _out, colors: _col);
+    final v = ui.Vertices.raw(ui.VertexMode.triangles, Float32List.sublistView(_xy, 0, np * 2), colors: Int32List.sublistView(_color, 0, np), indices: Uint16List.sublistView(_out, 0, m * 3));
     canvas.drawVertices(v, BlendMode.dst, Paint());
     v.dispose();
   }
@@ -257,7 +301,6 @@ class Botjah3DState extends State<Botjah3D> with SingleTickerProviderStateMixin 
   void initState() {
     super.initState();
     _tick.addListener(_step);
-    _tick.repeat();
     _load();
   }
 
@@ -281,8 +324,19 @@ class Botjah3DState extends State<Botjah3D> with SingleTickerProviderStateMixin 
     super.dispose();
   }
 
+  /// Berhenti total saat diam: tidak ada gambar ulang sama sekali.
+  void _wake() {
+    if (_tick.isAnimating) return;
+    _last = Duration.zero;
+    _tick.repeat();
+    setState(() {});
+  }
+
+  bool get _resting => !_held && _speed == 0 && _hop == 0 && pitch == restPitch && yaw == _from && _idle > 0;
+
   void _step() {
     final now = _tick.lastElapsedDuration ?? Duration.zero;
+    if (Performa.light && now - _last < const Duration(milliseconds: 30) && now > _last) return; // 30 gambar per detik sudah cukup
     final dt = ((now - _last).inMicroseconds / 1e6).clamp(0.0, .05);
     _last = now;
     if (dt == 0 || _held) return;
@@ -300,18 +354,27 @@ class Botjah3DState extends State<Botjah3D> with SingleTickerProviderStateMixin 
       if ((pitch - restPitch).abs() < .001) pitch = restPitch;
     }
     _hop = math.max(0, _hop - dt * 2.5);
-    if (yaw != y0 || pitch != p0 || _hop != h0) setState(() {});
+    if (_resting) {
+      _tick.stop();
+      setState(() {}); // sekarang boleh disimpan sebagai gambar jadi
+    } else if (yaw != y0 || pitch != p0 || _hop != h0) {
+      setState(() {});
+    }
   }
 
-  void _turn(double dx, double dy) => setState(() {
-        yaw += dx * 3.2 / widget.size;
-        if (widget.freeTurn) pitch = (pitch + dy * 2.4 / widget.size).clamp(-.35, 1.1);
-        _idle = 0;
-      });
+  void _turn(double dx, double dy) {
+    setState(() {
+      yaw += dx * 3.2 / widget.size;
+      if (widget.freeTurn) pitch = (pitch + dy * 2.4 / widget.size).clamp(-.35, 1.1);
+      _idle = 0;
+    });
+    _wake();
+  }
 
   void _grab() {
     _held = true;
     _speed = 0;
+    _wake();
   }
 
   void _release(double v) {
@@ -320,11 +383,14 @@ class Botjah3DState extends State<Botjah3D> with SingleTickerProviderStateMixin 
     _speed = (v * 3.2 / widget.size).clamp(-9.0, 9.0);
   }
 
-  void look(double y, double p) => setState(() {
-        yaw = y;
-        pitch = p;
-        _idle = 0;
-      });
+  void look(double y, double p) {
+    setState(() {
+      yaw = y;
+      pitch = p;
+      _idle = 0;
+    });
+    _wake();
+  }
 
   Cam get cam => Cam(yaw, pitch, widget.size);
 
@@ -347,6 +413,7 @@ class Botjah3DState extends State<Botjah3D> with SingleTickerProviderStateMixin 
       widget.onEar?.call(e);
     } else {
       setState(() => _hop = 1);
+      _wake();
       widget.virtual?.pet();
       widget.onPet?.call();
     }
@@ -395,7 +462,7 @@ class Botjah3DState extends State<Botjah3D> with SingleTickerProviderStateMixin 
               : Transform.translate(
                   offset: Offset(0, -hop),
                   child: Stack(clipBehavior: Clip.none, children: [
-                    Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _BodyPainter(m, c, yaw, pitch, _skins[widget.color] ?? _skins['krem']!, widget.floor)))),
+                    Positioned.fill(child: RepaintBoundary(child: StillPaint(still: !_tick.isAnimating || _hop > 0 && _speed == 0 && yaw == _from, painter: _BodyPainter(m, c, yaw, pitch, _skins[widget.color] ?? _skins['krem']!, widget.floor)))),
                     if (c.lcdVisible)
                       Positioned.fill(
                         child: ClipPath(

@@ -105,6 +105,8 @@ class VirtualBotjah extends ChangeNotifier {
     }
     _checkAlarms();
     _checkWater();
+    final now_ = (screen, mood, popup, ringing, battery, charging, now.hour * 60 + now.minute);
+    if (now_ == _shown) return;
     _changed();
   }
 
@@ -257,11 +259,14 @@ class VirtualBotjah extends ChangeNotifier {
     _next = (MoodType.happy, const Duration(seconds: 2));
   }
 
-  void coupleAction(int type) {
+  void coupleAction(int type, String from) {
     _touch();
-    const names = ['Pelukan', 'Cubitan', 'Mood Ring'];
-    if (type >= 0 && type < names.length) _show('Dari Pasangan', names[type]);
-    force(MoodType.love, const Duration(seconds: 5));
+    const did = ['memelukmu', 'mencubitmu', 'kangen kamu'];
+    if (type < 0 || type >= did.length) return;
+    _show(from, did[type]);
+    final (first, ms, then) = const [(MoodType.love, 5000, null), (MoodType.surprised, 800, MoodType.shy), (MoodType.shy, 1800, MoodType.love)][type];
+    force(first, Duration(milliseconds: ms));
+    if (then != null) _next = (then, Duration(milliseconds: 5000 - ms));
   }
 
   void walkieIncoming(String from) {
@@ -301,7 +306,9 @@ class VirtualBotjah extends ChangeNotifier {
     _base = MoodType.idle;
   }
 
+  Object? _shown; // yang terakhir terlihat di layar
   void _changed() {
+    _shown = (screen, mood, popup, ringing, battery, charging, now.hour * 60 + now.minute);
     onStatusUpdate?.call(DeviceStatus(batteryPercent: battery, mood: mood.index));
     notifyListeners();
   }

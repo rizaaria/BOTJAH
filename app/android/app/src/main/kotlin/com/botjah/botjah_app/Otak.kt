@@ -37,6 +37,11 @@ object Otak {
                         r.success(mapOf("tanpaLayar" to tanpaLayar, "buka" to dibuka))
                         dibuka = null
                     }
+                    "hpLemah" -> {
+                        val a = app.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+                        val i = android.app.ActivityManager.MemoryInfo().also(a::getMemoryInfo)
+                        r.success(a.isLowRamDevice || i.totalMem < 3_300_000_000L)
+                    }
                     "jaga" -> r.success(jaga(app, m.arguments == true))
                     "tampil" -> {
                         tampil(app, m.argument("tag") ?: "", m.argument("judul") ?: "", m.argument("isi") ?: "")

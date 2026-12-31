@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:botjah_app/models/botjah_device.dart';
 import 'package:botjah_app/services/progress.dart';
+import 'package:botjah_app/services/questions.dart';
 import 'package:botjah_app/services/relay.dart';
 import 'package:botjah_app/services/social.dart';
 import 'package:botjah_app/services/voice_clip.dart';
@@ -190,6 +191,85 @@ void main() {
     b.s.endCouple(fa);
     await wait();
     expect((a.s.partner, b.s.partner, a.events.last), (null, null, 'cx'));
+  });
+
+  Future<(Friend, Friend)> pasangan() async {
+    final (fb, fa) = await berteman();
+    a.s.askCouple(fb);
+    await wait();
+    b.s.acceptCouple(fa);
+    await wait();
+    return (fb, fa);
+  }
+
+  test('pertanyaan: ganti tiap hari, sama untuk berdua, cocok dengan versi lama', () {
+    expect(coupleQuestions.length, 120);
+    expect(coupleQuestions.toSet().length, 120);
+    expect(a.s.question, b.s.question);
+    expect({for (var d = 0; d < 120; d++) Social.questionOn(d)}.length, 120);
+    // 1.1.0 punya 40 pertanyaan: sampai 4 Februari 2027 keduanya masih menampilkan yang sama
+    for (var d = 364; d < 400; d++) {
+      expect(Social.questionOn(d), coupleQuestions[d % 40]);
+    }
+    expect(Social.dateOf(399), DateTime(2027, 2, 4));
+  });
+
+  test('jawaban terlewat bisa disusulkan sampai 7 hari, riwayat tersimpan', () async {
+    final (fb, fa) = await pasangan();
+    final d = a.s.questionDay;
+    b.s.answer(fa, 'kemarin', day: d - 1);
+    b.s.answer(fa, 'terlalu lama', day: d - 7);
+    b.s.answer(fa, 'besok', day: d + 1);
+    await wait();
+    expect((fb.answers.keys.single, fb.answers[d - 1]), (d - 1, (null, 'kemarin')));
+    expect(a.s.canAnswer(fb, d - 1), isTrue);
+    a.s.answer(fb, 'susulan', day: d - 1);
+    a.s.answer(fb, 'diganti', day: d - 1);
+    await wait();
+    expect((fa.answers[d - 1], a.s.canAnswer(fb, d - 1)), (('kemarin', 'susulan'), false));
+    final f = Friend.fromJson(jsonDecode(jsonEncode(fb.toJson())) as Map);
+    expect((f.answers[d - 1], f.asked[d - 1]), (('susulan', 'kemarin'), Social.questionOn(d - 1)));
+    final lama = fb.toJson()..removeWhere((k, _) => const {'qt', 'g', 'gd'}.contains(k)); // data dari 1.1.0
+    expect(Friend.fromJson(jsonDecode(jsonEncode(lama)) as Map).asked, isEmpty);
+  });
+
+  test('tanggal jadian disetel di kedua HP, yang ngawur ditolak', () async {
+    final (fb, fa) = await pasangan();
+    a.s.setSince(fb, DateTime(2024, 2, 29));
+    await wait();
+    expect((fb.coupleSince, fa.coupleSince, b.events.last), (DateTime(2024, 2, 29), DateTime(2024, 2, 29), 'cd'));
+    final n = DateTime.now();
+    a.s.setSince(fb, DateTime(n.year + 1));
+    a.s.setSince(fb, DateTime(1900));
+    await wait();
+    expect(fa.coupleSince, DateTime(2024, 2, 29));
+    expect((Social.daysSince(n), Social.daysSince(DateTime(n.year, n.month, n.day - 1, 23, 59))), (1, 2));
+  });
+
+  test('minum hanya terlihat oleh pasangan, dan bisa mengajak minum', () async {
+    final (fb, fa) = await berteman();
+    a.s.progress.record(Act.water);
+    a.s.hello();
+    await wait();
+    expect(b.s.glassesOf(fa), isNull);
+    a.s.askCouple(fb);
+    await wait();
+    b.s.acceptCouple(fa);
+    await wait();
+    expect((b.s.glassesOf(fa), a.s.glassesOf(fb)), (1, 0));
+    a.s.progress.record(Act.water);
+    await wait();
+    expect(b.s.glassesOf(fa), 2);
+    fa.glassesDay = '2020-01-01';
+    expect(b.s.glassesOf(fa), isNull, reason: 'kabar kemarin tidak dipakai');
+    b.s.sendAction(fa, 'sip');
+    await wait();
+    expect((a.events.last, a.s.messages(fb).last.kind), ('sip', 'sip'));
+    b.s.endCouple(fa);
+    await wait();
+    a.s.progress.record(Act.water);
+    await wait();
+    expect((b.s.glassesOf(fa), fa.glasses), (null, 0));
   });
 
   test('saling meminta bersamaan tetap jadi pasangan', () async {

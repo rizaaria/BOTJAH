@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../theme.dart';
+import 'still_paint.dart';
 
 /// Kotak berlatar panggung BOTJAH, lengkap dengan motifnya.
 class BackdropBox extends StatelessWidget {
@@ -17,7 +18,11 @@ class BackdropBox extends StatelessWidget {
         clipBehavior: radius > 0 ? Clip.antiAlias : Clip.none,
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(radius), gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [b.top, b.bottom])),
         foregroundDecoration: border == null ? null : BoxDecoration(borderRadius: BorderRadius.circular(radius), border: border),
-        child: CustomPaint(painter: _MotifPainter(b, small), child: child),
+        child: b.motif == Motif.polos
+            ? child
+            : small
+                ? CustomPaint(painter: _MotifPainter(b, true), child: child)
+                : Stack(children: [Positioned.fill(child: RepaintBoundary(child: StillPaint(margin: 0, painter: _MotifPainter(b, false)))), if (child != null) child!]),
       );
 }
 

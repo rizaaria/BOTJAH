@@ -18,7 +18,7 @@ uint32_t FaceEngine::update(uint32_t now) {
     _overlay = 0;
     _dy = 0;
     _ring = -1;
-    _water = 0;
+    _water = _hearts = 0;
 
     // Kedip, kadang dua kali berturut-turut
     if ((int32_t)(now - _nextBlink) >= 0) {
@@ -47,6 +47,7 @@ uint32_t FaceEngine::update(uint32_t now) {
         case EXPR_HAPPY: case EXPR_VERY_HAPPY: case EXPR_LOVE: {   // melompat kecil saat muncul
             static const int8_t hop[8] = {0, -3, -6, -7, -6, -3, 0, 0};
             if (t < 1300) _dy = hop[(t / 55) % 8];
+            if (_expr == EXPR_LOVE) _hearts = 1 + (t / 50) % 64;
             break;
         }
         case EXPR_DIZZY: { static const int8_t sway[4] = {0, 3, 0, -3}; _dy = sway[(t / 90) % 4]; break; }
@@ -61,7 +62,14 @@ uint32_t FaceEngine::update(uint32_t now) {
         default: break;
     }
     if (_overlay && !FACE_IMAGES[_overlay].w) _overlay = 0;
-    return _base | _overlay << 6 | (uint32_t)(uint8_t)(_dy + 16) << 12 | (uint32_t)(_ring + 1) << 20 | (uint32_t)_water << 24;
+    return _base | _overlay << 6 | (uint32_t)(uint8_t)(_dy + 16) << 12 | (uint32_t)(_ring + 1) << 20 | (uint32_t)(_water | _hearts) << 24;   // keduanya tidak pernah bersamaan
+}
+
+static void heart(LGFX_Sprite& c, int x, int y, int r, uint16_t color) {
+    c.fillSmoothCircle(x - r, y, r, color);
+    c.fillSmoothCircle(x + r, y, r, color);
+    c.fillTriangle(x - r * 17 / 10, y + r * 7 / 10, x + r * 17 / 10, y + r * 7 / 10, x, y + r * 24 / 10, color);
+    for (int s = -1; s <= 1; s += 2) c.drawWideLine(x + s * r * 16 / 10, y + r * 7 / 10, x, y + r * 23 / 10, 1, color);    // tepi halus
 }
 
 void FaceEngine::draw() {
@@ -72,6 +80,14 @@ void FaceEngine::draw() {
         const uint16_t c = i == _water - 1 ? 0xCF7F : 0x6E5F;
         _display.canvas().drawFastHLine(120 - half, y + _dy, half - 3, c);
         _display.canvas().drawFastHLine(123, y + _dy, half - 3, c);
+    }
+    if (_hearts) {      // melayang naik di kiri dan kanan wajah; 64 langkah x 4 piksel = satu putaran penuh
+        static const struct { uint8_t x, phase, r; } H[] = {{26, 0, 5}, {46, 92, 4}, {36, 176, 6}, {214, 48, 6}, {196, 136, 4}, {206, 220, 5}};
+        static const int8_t sway[8] = {0, 2, 3, 2, 0, -2, -3, -2};
+        for (const auto& h : H) {
+            const int step = (_hearts - 1) * 4 + h.phase;
+            heart(_display.canvas(), h.x + sway[(step / 16) % 8], 246 - step % 256, h.r, h.r > 4 ? COLOR_PINK : COLOR_RED);
+        }
     }
     if (_ring >= 0) {
         LGFX_Sprite& c = _display.canvas();

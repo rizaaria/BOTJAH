@@ -169,7 +169,7 @@ void main() {
     await settle(t);
     await t.tap(find.byTooltip('Peluk Piko'));
     await t.pump(const Duration(seconds: 2));
-    expect(link.virtual.popup?.message, 'Piko memelukmu');
+    expect((link.virtual.popup?.title, link.virtual.popup?.message), ('Piko', 'memelukmu'));
     expect(find.text('1'), findsWidgets);
     await settle(t);
     await t.pump(const Duration(seconds: 4));
@@ -207,6 +207,38 @@ void main() {
     await t.pump(const Duration(seconds: 2));
     await settle(t);
     expect(find.text('Piko: Yang penting bareng kamu.'), findsOneWidget);
+
+    // Tanggal jadian
+    await reveal(t, find.text('Hari ke-1 bersama'));
+    await t.tap(find.text('Hari ke-1 bersama'));
+    await settle(t);
+    await t.tap(find.text('Simpan, hari ke-1'));
+    await settle(t);
+    expect(find.text('Hari ke-1 bersama'), findsOneWidget);
+    // Ajak minum
+    await reveal(t, find.text('Ajak minum'));
+    await t.tap(find.text('Ajak minum'));
+    await t.pump(const Duration(seconds: 2));
+    await settle(t);
+    expect(find.text('Piko sudah minum 1 dari 8 gelas'), findsOneWidget);
+    // Jawaban kemarin yang terlewat
+    final p = s.partner!, d = s.questionDay - 1;
+    p.answers[d] = (null, 'tebak');
+    s.setSince(p, DateTime.now());
+    await settle(t);
+    await reveal(t, find.text('Lihat jawaban kita (2)'));
+    await t.tap(find.text('Lihat jawaban kita (2)'));
+    await settle(t);
+    expect(find.textContaining('tebak'), findsNothing);
+    await t.tap(find.text('Susulkan jawaban'));
+    await settle(t);
+    await t.enterText(find.byType(TextField).last, 'nyusul');
+    await t.tap(find.text('Kirim'));
+    await settle(t);
+    expect((find.text('Kamu: nyusul').evaluate().length, find.text('Piko: tebak').evaluate().length), (1, 1));
+    await t.pump(const Duration(seconds: 2));
+    await t.pageBack();
+    await settle(t);
 
     // Pelukan dari telinga kiri diteruskan ke pasangan
     await t.tap(find.text('Beranda'));

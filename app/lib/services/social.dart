@@ -45,7 +45,7 @@ enum FriendState { incoming, active }
 enum CoupleState { none, asked, asking, active }
 
 class SocialMsg {
-  final String id, kind, text; // kind: text, voice, hug, pinch, miss, info
+  final String id, kind, text; // kind: text, voice, hug, pinch, miss, sip
   final bool me;
   final DateTime at;
   bool delivered;
@@ -71,6 +71,9 @@ class Friend {
   Map<String, int> bondDay; // batas XP harian per jenis
   String bondDate;
   Map<int, (String?, String?)> answers; // hari -> (saya, dia)
+  Map<int, String> asked; // hari -> pertanyaannya, supaya riwayat tetap benar bila daftarnya bertambah
+  int glasses; // minum pasangan, berlaku untuk tanggal glassesDay
+  String glassesDay;
   String? proof; // bukti kode undangan, dipakai saat menerima permintaan
 
   Friend({
@@ -93,9 +96,13 @@ class Friend {
     Map<String, int>? bondDay,
     this.bondDate = '',
     Map<int, (String?, String?)>? answers,
+    Map<int, String>? asked,
+    this.glasses = 0,
+    this.glassesDay = '',
     this.proof,
   })  : bondDay = bondDay ?? {},
-        answers = answers ?? {};
+        answers = answers ?? {},
+        asked = asked ?? {};
 
   static const bondLevels = [0, 100, 300, 700, 1500];
   static const bondNames = ['Kenalan', 'Teman', 'Dekat', 'Sahabat', 'Bestie'];
@@ -118,6 +125,7 @@ class Friend {
         'id': id, 'pub': base64Url.encode(pub), 'n': name, 'c': color, 'e': ears, 'w': tail, 'l': level, 'm': mood, 'b': bond, 'v': love,
         's': lastSeen?.millisecondsSinceEpoch, 'st': state.index, 'cp': couple.index, 'cs': coupleSince?.millisecondsSinceEpoch, 'bot': bot, 'u': unread,
         'bd': bondDay, 'bt': bondDate, 'p': proof, 'q': {for (final e in answers.entries) '${e.key}': [e.value.$1, e.value.$2]},
+        'qt': {for (final e in asked.entries) '${e.key}': e.value}, 'g': glasses, 'gd': glassesDay,
       };
   factory Friend.fromJson(Map j) {
     DateTime? t(Object? v) => v == null ? null : DateTime.fromMillisecondsSinceEpoch(v as int);
@@ -126,6 +134,7 @@ class Friend {
       level: j['l'] as int, mood: j['m'] as int, bond: j['b'] as int, love: j['v'] as int, lastSeen: t(j['s']), state: FriendState.values[j['st'] as int],
       couple: CoupleState.values[j['cp'] as int], coupleSince: t(j['cs']), bot: j['bot'] == true, unread: j['u'] as int, bondDay: Map<String, int>.from(j['bd'] as Map), bondDate: j['bt'] as String,
       proof: j['p'] as String?, answers: {for (final e in (j['q'] as Map).entries) int.parse(e.key as String): ((e.value as List)[0] as String?, (e.value as List)[1] as String?)},
+      asked: {for (final e in (j['qt'] as Map? ?? const {}).entries) int.parse(e.key as String): e.value as String}, glasses: j['g'] as int? ?? 0, glassesDay: j['gd'] as String? ?? '',
     );
   }
 }
@@ -160,6 +169,7 @@ class Social extends ChangeNotifier {
       : _seed = seed ?? DeviceSeedStore(),
         _makeRelay = relay ?? ((id) => MqttRelay(url: Uri.parse(brokerUrl), clientId: id)) {
     device.addListener(_deviceChanged);
+    progress.addListener(_progressChanged);
   }
 
   /// Broker umum untuk uji coba. Ganti dengan server sendiri sebelum produk dijual.
@@ -405,13 +415,13 @@ class Social extends ChangeNotifier {
   }
 
   // ── Kirim ke teman ──────────────────────────────────────────
-  static const actions = {'hug': 'Pelukan', 'pinch': 'Cubitan', 'miss': 'Kangen'};
+  static const actions = {'hug': 'Pelukan', 'pinch': 'Cubitan', 'miss': 'Kangen', 'sip': 'Ajakan minum'};
 
   void sendAction(Friend f, String kind) {
     _add(f, SocialMsg(id: _sendKept(f, {'t': kind}), kind: kind, me: true, at: DateTime.now()));
     if (kind == 'hug') progress.record(Act.hug);
     if (kind == 'pinch') progress.record(Act.pinch);
-    if (kind == 'miss') progress.record(Act.message);
+    if (kind == 'miss' || kind == 'sip') progress.record(Act.message);
     _reward(f, kind);
   }
 
@@ -463,22 +473,71 @@ class Social extends ChangeNotifier {
       ..couple = CoupleState.active
       ..coupleSince = since;
     _changed();
+    _progressChanged(); // pasangan baru: beri tahu minum hari ini
   }
 
   void _resetCouple(Friend f) => f
     ..couple = CoupleState.none
     ..coupleSince = null
     ..love = 0
-    ..answers = {};
+    ..answers = {}
+    ..asked = {}
+    ..glasses = 0
+    ..glassesDay = '';
 
   int get questionDay => DateTime.now().toUtc().add(const Duration(hours: 7)).difference(DateTime.utc(2026)).inDays;
-  String get question => coupleQuestions[questionDay % coupleQuestions.length];
+  static String questionOn(int day) => coupleQuestions[day % coupleQuestions.length];
+  String get question => questionOn(questionDay);
+  static DateTime dateOf(int day) => DateTime(2026, 1, 1 + day);
 
-  void answer(Friend f, String text) {
+  /// Jawaban yang terlewat masih bisa disusulkan selama ini.
+  static const lateDays = 7, keptAnswers = 60;
+  bool canAnswer(Friend f, int day) => f.couple == CoupleState.active && day <= questionDay && questionDay - day < lateDays && f.answers[day]?.$1 == null;
+
+  void _store(Friend f, int d, String? mine, String? theirs) {
+    f.answers[d] = (mine, theirs);
+    f.asked[d] ??= questionOn(d);
+    while (f.answers.length > keptAnswers) {
+      final old = f.answers.keys.reduce(min);
+      f.answers.remove(old);
+      f.asked.remove(old);
+    }
+  }
+
+  // ── Tanggal jadian ──────────────────────────────────────────
+  static final oldest = DateTime(1950);
+  static bool _dateOk(DateTime d) => !d.isBefore(oldest) && !d.isAfter(DateTime.now());
+
+  /// Hari ini dihitung hari ke-1, menurut tanggal, bukan jam.
+  static int daysSince(DateTime d) {
+    final n = DateTime.now();
+    return max(1, DateTime.utc(n.year, n.month, n.day).difference(DateTime.utc(d.year, d.month, d.day)).inDays + 1);
+  }
+
+  void setSince(Friend f, DateTime d) {
+    if (f.couple != CoupleState.active || !_dateOk(d)) return;
+    f.coupleSince = d;
+    _sendKept(f, {'t': 'cd', 'y': d.year, 'm': d.month, 'd': d.day});
+    _changed();
+  }
+
+  // ── Minum bareng ────────────────────────────────────────────
+  /// Gelas pasangan hari ini, null bila belum ada kabar.
+  int? glassesOf(Friend f) => f.glassesDay == progress.today ? f.glasses : null;
+  String _waterTold = '';
+  void _progressChanged() {
+    final p = partner, now = '${progress.today} ${progress.count(Act.water)} ${p?.id}';
+    if (now == _waterTold) return;
+    _waterTold = now;
+    if (p != null) _sendNow(p, {'t': 'hi', ..._card(p)});
+  }
+
+  void answer(Friend f, String text, {int? day}) {
     final t = clean(text, maxText);
     if (t.isEmpty || f.couple != CoupleState.active) return;
-    final d = questionDay, first = f.answers[d]?.$1 == null;
-    f.answers[d] = (t, f.answers[d]?.$2);
+    final d = day ?? questionDay, first = f.answers[d]?.$1 == null;
+    if (day != null && !canAnswer(f, d)) return;
+    _store(f, d, t, f.answers[d]?.$2);
     _sendKept(f, {'t': 'qa', 'd': d, 'x': t});
     if (first) {
       progress.record(Act.answer);
@@ -500,6 +559,7 @@ class Social extends ChangeNotifier {
       'hug' => {'t': 'hug'},
       'pinch' => {'t': 'text', 'x': 'Aduh, geli!'},
       'miss' => {'t': 'miss'},
+      'sip' => {'t': 'text', 'x': 'Siap, aku minum dulu!'},
       'voice' => {'t': 'voice', 'v': base64.encode(VoiceClip.meow().pcm)},
       'cq' => {'t': 'ca', 's': DateTime.now().millisecondsSinceEpoch},
       'qa' => {'t': 'qa', 'd': m['d'], 'x': 'Yang penting bareng kamu.'},
@@ -508,6 +568,10 @@ class Social extends ChangeNotifier {
     Timer(const Duration(milliseconds: 1500), () {
       if (_disposed || !_friends.contains(f)) return;
       _ack(f, m['i'] as String);
+      if (m['t'] == 'sip') {
+        f.glasses = (glassesOf(f) ?? 0) + 1;
+        f.glassesDay = progress.today;
+      }
       if (r != null) _handle(f, {'i': _id(), 'a': DateTime.now().millisecondsSinceEpoch, ...r});
     });
   }
@@ -525,7 +589,11 @@ class Social extends ChangeNotifier {
     return String.fromCharCodes(t.runes.take(max));
   }
 
-  Map<String, Object?> _card() => {'n': nickname, 'c': device.bodyColor, 'e': device.ears, 'w': device.tail, 'l': progress.level, 'm': device.mood.index};
+  /// Jumlah minum hanya ikut ke pasangan.
+  Map<String, Object?> _card([Friend? to]) => {
+        'n': nickname, 'c': device.bodyColor, 'e': device.ears, 'w': device.tail, 'l': progress.level, 'm': device.mood.index,
+        if (to?.couple == CoupleState.active) ...{'g': progress.count(Act.water), 'gd': progress.today},
+      };
 
   void _readCard(Friend f, Map m) {
     final n = clean(m['n'], 20);
@@ -535,6 +603,10 @@ class Social extends ChangeNotifier {
     if (BotjahDevice.tailNames.containsKey(m['w'])) f.tail = m['w'] as String;
     if (m['l'] is int) f.level = (m['l'] as int).clamp(1, Progress.levels.length);
     if (m['m'] is int) f.mood = (m['m'] as int).clamp(0, MoodType.values.length - 1);
+    if (m['g'] is int && f.couple == CoupleState.active) {
+      f.glasses = (m['g'] as int).clamp(0, 99);
+      f.glassesDay = clean(m['gd'], 10);
+    }
   }
 
   Future<SecretKey> _keyFor(String id, List<int> pub) async => _keys[id] ??= await Hkdf(hmac: Hmac.sha256(), outputLength: 32).deriveKey(
@@ -587,7 +659,7 @@ class Social extends ChangeNotifier {
   void hello({bool ask = false, bool away = false}) {
     if (!online) return;
     for (final f in friends) {
-      _sendNow(f, {'t': 'hi', if (ask) 'q': 1, if (away) 'z': 1, ..._card()});
+      _sendNow(f, {'t': 'hi', if (ask) 'q': 1, if (away) 'z': 1, ..._card(f)});
     }
   }
 
@@ -682,7 +754,7 @@ class Social extends ChangeNotifier {
     if (t == 'hi') {
       _readCard(f, m);
       if (m['z'] == 1) f.lastSeen = at.subtract(const Duration(minutes: 5));
-      if (m['q'] == 1 && now.difference(at).inMinutes < 2) _sendNow(f, {'t': 'hi', ..._card()});
+      if (m['q'] == 1 && now.difference(at).inMinutes < 2) _sendNow(f, {'t': 'hi', ..._card(f)});
       // Temannya baru muncul: kirim ulang yang belum sampai
       if (now.difference(at).inMinutes < 2 && m['z'] != 1) _flush(f.id);
       return _changed();
@@ -704,8 +776,15 @@ class Social extends ChangeNotifier {
     }
 
     switch (t) {
-      case 'hug' || 'pinch' || 'miss':
-        got(t, '', say: switch (t) { 'hug' => '${f.name} memelukmu', 'pinch' => '${f.name} mencubitmu', _ => '${f.name} kangen kamu' });
+      case 'hug' || 'pinch' || 'miss' || 'sip':
+        got(t, '', say: switch (t) { 'hug' => '${f.name} memelukmu', 'pinch' => '${f.name} mencubitmu', 'sip' => '${f.name} mengajakmu minum', _ => '${f.name} kangen kamu' });
+      case 'cd':
+        final y = m['y'], mo = m['m'], d = m['d'];
+        if (f.couple != CoupleState.active || y is! int || mo is! int || d is! int || y < 1950 || y > 9999 || mo < 1 || mo > 12 || d < 1 || d > 31) break;
+        final since = DateTime(y, mo, d);
+        if (since.month != mo || !_dateOk(since)) break;
+        f.coupleSince = since;
+        onEvent?.call(SocialEvent(f, 'cd', '${f.name} menyetel tanggal jadian kalian'));
       case 'text':
         final x = clean(m['x'], maxText);
         if (x.isNotEmpty) got('text', x, say: x);
@@ -736,11 +815,10 @@ class Social extends ChangeNotifier {
         final d = m['d'], x = clean(m['x'], maxText);
         if (f.couple != CoupleState.active || d is! int || (d - questionDay).abs() > 7 || x.isEmpty) break;
         final first = f.answers[d]?.$2 == null;
-        f.answers[d] = (f.answers[d]?.$1, x);
-        if (f.answers.length > 30) f.answers.remove(f.answers.keys.reduce(min));
+        _store(f, d, f.answers[d]?.$1, x);
         if (first) {
           _reward(f, 'in-qa');
-          onEvent?.call(SocialEvent(f, 'qa', '${f.name} sudah menjawab pertanyaan hari ini'));
+          onEvent?.call(SocialEvent(f, 'qa', d == questionDay ? '${f.name} sudah menjawab pertanyaan hari ini' : '${f.name} menyusulkan jawaban'));
         }
       case 'acc':
         _readCard(f, m);
@@ -810,6 +888,7 @@ class Social extends ChangeNotifier {
     _beat?.cancel();
     _relay?.close();
     device.removeListener(_deviceChanged);
+    progress.removeListener(_progressChanged);
     super.dispose();
   }
 }
