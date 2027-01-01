@@ -18,7 +18,7 @@ object Otak {
     const val BUKA = "buka"
     private const val KIRIMAN = "kiriman"
     const val JAGA = "jaga"
-    const val MINUM = "minum"
+    const val INGAT = "minum" // id saluran lama, dipakai juga untuk makan
     private var mesin: FlutterEngine? = null
     private var kanal: MethodChannel? = null
     private var dibuka: String? = null
@@ -42,8 +42,13 @@ object Otak {
                         tampil(app, m.argument("tag") ?: "", m.argument("judul") ?: "", m.argument("isi") ?: "")
                         r.success(null)
                     }
-                    "minum" -> {
-                        Minum.simpan(app, m.argument<List<Int>>("jam") ?: emptyList(), m.argument("gelas") ?: 0, m.argument("hari") ?: "")
+                    "ingatkan" -> {
+                        Pengingat.dari(m.argument("apa"))?.simpan(app, m.argument<List<Int>>("jam") ?: emptyList(), m.argument("jumlah") ?: 0, m.argument("hari") ?: "")
+                        r.success(null)
+                    }
+                    "bahasa" -> {
+                        simpanan(app).edit().putBoolean("inggris", m.arguments == "en").apply()
+                        buatSaluran(app)
                         r.success(null)
                     }
                     "tautan" -> r.success(
@@ -80,6 +85,7 @@ object Otak {
 
     // ── Layanan ──
     private fun simpanan(c: Context) = c.getSharedPreferences("botjah_native", Context.MODE_PRIVATE)
+    fun kata(c: Context, id: String, en: String) = if (simpanan(c).getBoolean("inggris", false)) en else id
     fun harusJaga(c: Context) = simpanan(c).getBoolean("jaga", false)
 
     fun jaga(c: Context, on: Boolean): Boolean {
@@ -105,9 +111,9 @@ object Otak {
         if (Build.VERSION.SDK_INT < 26) return
         manajer(c).createNotificationChannels(
             listOf(
-                NotificationChannel(KIRIMAN, "Pelukan, pesan, dan suara", NotificationManager.IMPORTANCE_HIGH),
-                NotificationChannel(MINUM, "Pengingat minum", NotificationManager.IMPORTANCE_HIGH),
-                NotificationChannel(JAGA, "Tetap terhubung", NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) },
+                NotificationChannel(KIRIMAN, kata(c, "Pelukan, pesan, dan suara", "Hugs, messages, and voice"), NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(INGAT, kata(c, "Pengingat makan dan minum", "Food and water reminders"), NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(JAGA, kata(c, "Tetap terhubung", "Stay connected"), NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) },
             )
         )
     }
@@ -128,7 +134,7 @@ object Otak {
             .setContentTitle(judul)
             .setContentText(isi)
             .setStyle(Notification.BigTextStyle().bigText(isi))
-            .setCategory(if (saluran == MINUM) Notification.CATEGORY_REMINDER else Notification.CATEGORY_MESSAGE)
+            .setCategory(if (saluran == INGAT) Notification.CATEGORY_REMINDER else Notification.CATEGORY_MESSAGE)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
         @Suppress("DEPRECATION")

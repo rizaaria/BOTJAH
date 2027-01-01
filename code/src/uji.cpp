@@ -244,20 +244,36 @@ void loop() {
     { const uint32_t t = millis(); notif.push("Ibu", "Halo"); notif.update(t - 1); cek(notif.active() && notif.page(t - 1) == 0, "pesan baru tidak langsung tertutup"); notif.dismiss(); }
     // Pengingat minum (jam alat sekarang Senin 4 Januari 2027)
     onBle(ev(BLE_EV_TIME, {2027 >> 8, 2027 & 255, 1, 4, 9, 59, 58, 1}));
-    onBle(ev(BLE_EV_ALARM, {16, 1, 3, 2, 10, 0, 15, 30})); cek(water.secondsToNext(rtc.now()) == 2 && water.glasses(rtc.now()) == 3, "jadwal minum dari aplikasi");
+    onBle(ev(BLE_EV_ALARM, {16, 1, 3, 2, 10, 0, 15, 30})); cek(water.secondsToNext(rtc.now()) == 2 && water.count(rtc.now()) == 3, "jadwal minum dari aplikasi");
     { const tm t = rtc.now(); const uint8_t salah[] = {16, 1, 0, 1, 24, 0};
       cek(!water.sync(salah, 6, t) && !water.sync(salah, 5, t) && water.secondsToNext(t) == 2, "jadwal minum rusak ditolak");
-      WaterReminder w; w.begin(); cek(w.secondsToNext(t) == 2, "jadwal minum tersimpan di alat"); }
+      DailyReminder w("minum", WATER_SYNC, WATER_GOAL); w.begin(); cek(w.secondsToNext(t) == 2, "jadwal minum tersimpan di alat"); }
     onBle(ev(BLE_EV_TIME, {2027 >> 8, 2027 & 255, 1, 4, 9, 59, 58, 1})); onEar(EAR_CLICK_BOTH); run(2600);
     cek(state == STATE_FACE && notif.active() && notif.message() == "Kamu sudah 3 dari 8 gelas", "diingatkan minum tepat waktu"); foto("ingat_minum");
     notif.dismiss(); run(400); cek(!notif.active(), "pengingat tidak berulang");
     cek(water.secondsToNext(rtc.now()) > 5 * 3600, "pengingat berikutnya 15:30");
-    onBle(ev(BLE_EV_COUPLE, {3, 4})); run(300); cek(mood.mood() == EXPR_DRINKING && water.glasses(rtc.now()) == 4 && !notif.active(), "BOTJAH ikut minum"); foto("minum_awal"); run(2700); foto("minum_akhir");
+    onBle(ev(BLE_EV_COUPLE, {3, 4})); run(300); cek(mood.mood() == EXPR_DRINKING && water.count(rtc.now()) == 4 && !notif.active(), "BOTJAH ikut minum"); foto("minum_awal"); run(2700); foto("minum_akhir");
     run(900); cek(mood.mood() == EXPR_HAPPY, "sesudah minum terlihat senang");
     onBle(ev(BLE_EV_TIME, {2027 >> 8, 2027 & 255, 1, 4, 15, 29, 59, 1}));
     onBle(ev(BLE_EV_ALARM, {16, 1, 8, 2, 10, 0, 15, 30})); run(1500); cek(!notif.active() && water.secondsToNext(rtc.now()) > 18 * 3600, "target tercapai = tidak diingatkan lagi");
-    onBle(ev(BLE_EV_TIME, {2027 >> 8, 2027 & 255, 1, 5, 9, 59, 59, 2})); cek(water.glasses(rtc.now()) == 0, "hari baru mulai dari nol");
+    onBle(ev(BLE_EV_TIME, {2027 >> 8, 2027 & 255, 1, 5, 9, 59, 59, 2})); cek(water.count(rtc.now()) == 0, "hari baru mulai dari nol");
     onBle(ev(BLE_EV_ALARM, {16, 0, 0, 2, 10, 0, 15, 30})); run(1500); cek(!notif.active() && water.secondsToNext(rtc.now()) == -1, "pengingat dimatikan = diam");
+    // Makan, lapar, haus, dan bahasa
+    onBle(ev(BLE_EV_TIME, {2027 >> 8, 2027 & 255, 1, 4, 12, 29, 58, 1}));
+    onBle(ev(BLE_EV_ALARM, {17, 1, 1, 1, 12, 30})); cek(meals.secondsToNext(rtc.now()) == 2 && water.secondsToNext(rtc.now()) == -1, "jadwal makan terpisah dari minum");
+    run(2600); cek(notif.active() && notif.title() == "Waktunya makan" && notif.message() == "Kamu sudah makan 1 dari 3 kali", "diingatkan makan"); foto("ingat_makan");
+    onBle(ev(BLE_EV_COUPLE, {PET_EAT, 2})); run(100); cek(mood.mood() == EXPR_EATING && meals.count(rtc.now()) == 2 && water.count(rtc.now()) == 0 && !notif.active(), "BOTJAH ikut makan"); foto("makan_1"); run(700); foto("makan_2"); run(900); foto("makan_3"); for (int i = 0; i < 80 && mood.mood() == EXPR_EATING; i++) run(50); cek(mood.mood() == EXPR_HAPPY, "sesudah makan terlihat senang"); run(2200);
+    { extern FaceExpressionType wanting();
+      onBle(ev(BLE_EV_ALARM, {18, 0, 0, 255, 255})); cek(wanting() == EXPR_HUNGRY, "lapar menurut aplikasi");
+      onBle(ev(BLE_EV_ALARM, {18, 0, 90, 0, 0})); cek(wanting() == EXPR_THIRSTY, "haus menurut aplikasi");
+      onBle(ev(BLE_EV_ALARM, {18, 0})); cek(wanting() == EXPR_THIRSTY, "kiriman lapar rusak ditolak");
+      { static MoodEngine w; w.update(1000, 0, 80, 12, EXPR_THIRSTY); cek(w.mood() == EXPR_THIRSTY, "wajah haus saat santai"); w.update(1000, 0, 10, 12, EXPR_THIRSTY); cek(w.mood() == EXPR_HUNGRY, "baterai lemah didahulukan"); }
+      onBle(ev(BLE_EV_ALARM, {18, 255, 255, 255, 255})); cek(wanting() == EXPR_COUNT, "sudah makan dan minum = biasa lagi"); }
+    onBle(ev(BLE_EV_ALARM, {17, 0, 0, 0}));
+    { const uint8_t v = audio.volume(); onBle(ev(BLE_EV_SETTINGS, {255, 255, 1})); cek(g_english && audio.volume() == v && !strcmp(MenuSystem::label(0), "Brightness"), "bahasa Inggris dari aplikasi");
+      onEar(EAR_CLICK_BOTH); run(100); foto("menu_en"); onEar(EAR_HOLD_BOTH);
+      onBle(ev(BLE_EV_COUPLE, {0, 'A', 'n', 'a'})); cek(notif.message() == "hugged you", "pelukan dalam bahasa Inggris"); notif.dismiss();
+      onBle(ev(BLE_EV_SETTINGS, {255, 40})); cek(g_english && audio.volume() == 40, "aplikasi lama tidak mengubah bahasa"); onBle(ev(BLE_EV_SETTINGS, {255, v, 0})); cek(!g_english, "kembali ke bahasa Indonesia"); }
     onBle(ev(BLE_EV_COUPLE, {0})); run(100); cek(mood.mood() == EXPR_LOVE && notif.title() == "Pasanganmu", "pelukan dari aplikasi lama tanpa nama"); notif.dismiss();
     onBle(ev(BLE_EV_COUPLE, {0, 'A', 'n', 'a'})); run(1500); cek(mood.mood() == EXPR_LOVE && notif.title() == "Ana" && notif.message() == "memelukmu", "pelukan menyebut pengirimnya"); foto("pelukan"); run(700); notif.dismiss(); foto("pelukan_hati");
     onBle(ev(BLE_EV_COUPLE, {1, 'A', 'n', 'a'})); run(300); cek(mood.mood() == EXPR_SURPRISED && notif.message() == "mencubitmu", "cubitan: kaget dulu"); foto("cubitan"); run(900); cek(mood.mood() == EXPR_SHY, "cubitan: lalu malu"); notif.dismiss();

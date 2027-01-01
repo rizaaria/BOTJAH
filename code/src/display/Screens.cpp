@@ -1,5 +1,6 @@
 #include "Screens.h"
 #include "../system/DeviceId.h"
+#include "../system/Lang.h"
 
 static void text(LGFX_Sprite& c, const char* s, int y, const lgfx::IFont* f, uint16_t color) {
     c.setFont(f);
@@ -18,13 +19,15 @@ static String fit(LGFX_Sprite& c, String s, int width, const lgfx::IFont* f) {
 }
 
 void Screens::clock(LGFX_Sprite& c, const tm& t, bool valid) {
-    static const char* days[] = {"Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"};
+    static const char* hari[] = {"Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"};
+    static const char* english[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+    const char** days = g_english ? english : hari;
     char b[24] = "--:--";
     if (valid) snprintf(b, sizeof(b), "%02d:%02d", t.tm_hour, t.tm_min);
-    text(c, valid ? days[t.tm_wday] : "Jam", 62, &fonts::FreeSansBold12pt7b, COLOR_PINK);
+    text(c, valid ? days[t.tm_wday] : TR("Jam", "Clock"), 62, &fonts::FreeSansBold12pt7b, COLOR_PINK);
     text(c, b, 118, &fonts::DejaVu56, COLOR_TEXT);
     if (valid) snprintf(b, sizeof(b), "%d/%d/%d", t.tm_mday, t.tm_mon + 1, t.tm_year + 1900);
-    else strcpy(b, "Hubungkan ke aplikasi");
+    else strcpy(b, TR("Hubungkan ke aplikasi", "Connect to the app"));
     text(c, b, 174, &fonts::FreeSans9pt7b, COLOR_MUTED);
     if (valid) {    // detik berjalan di tepi layar
         const float a = t.tm_sec * 6.0f;
@@ -36,7 +39,7 @@ void Screens::alarms(LGFX_Sprite& c, const AlarmManager& m) {
     int n = 0;
     for (int i = 0; i < MAX_ALARMS; i++) if (m.get(i).enabled) n++;
     text(c, "Alarm", 40, &fonts::FreeSansBold12pt7b, COLOR_YELLOW);
-    if (!n) { text(c, "Belum ada", 120, &fonts::FreeSans12pt7b, COLOR_MUTED); return; }
+    if (!n) { text(c, TR("Belum ada", "None yet"), 120, &fonts::FreeSans12pt7b, COLOR_MUTED); return; }
     const int step = n > 4 ? 30 : 34;
     int y = 128 - (n - 1) * step / 2;
     for (int i = 0; i < MAX_ALARMS; i++) {
@@ -62,11 +65,11 @@ void Screens::status(LGFX_Sprite& c, uint8_t p, bool present, float volt, bool b
     if (present) c.fillArc(120, 120, 110, 117, 270, 270 + p * 3.6f, col);
     snprintf(b, sizeof(b), "%d%%", p);
     text(c, present ? b : "USB", 82, &fonts::FreeSansBold24pt7b, col);
-    if (present) snprintf(b, sizeof(b), "Baterai %.2f V", volt); else strcpy(b, "Baterai tidak terbaca");
+    if (present) snprintf(b, sizeof(b), TR("Baterai %.2f V", "Battery %.2f V"), volt); else strcpy(b, TR("Baterai tidak terbaca", "No battery reading"));
     text(c, b, 116, &fonts::FreeSans9pt7b, COLOR_MUTED);
-    text(c, connected ? "HP terhubung" : ble ? "Menunggu HP" : "Bluetooth mati", 144, &fonts::FreeSans9pt7b, COLOR_TEXT);
+    text(c, connected ? TR("HP terhubung", "Phone connected") : ble ? TR("Menunggu HP", "Waiting for phone") : TR("Bluetooth mati", "Bluetooth off"), 144, &fonts::FreeSans9pt7b, COLOR_TEXT);
     snprintf(b, sizeof(b), "Volume %d%%", volume);
-    text(c, muted ? "Senyap" : b, 166, &fonts::FreeSans9pt7b, COLOR_TEXT);
+    text(c, muted ? TR("Senyap", "Muted") : b, 166, &fonts::FreeSans9pt7b, COLOR_TEXT);
     text(c, "BOTJAH " FIRMWARE_VERSION, 188, &fonts::FreeSans9pt7b, COLOR_OFF);
     text(c, DeviceId::code().c_str(), 209, &fonts::DejaVu12, COLOR_MUTED);
 }
@@ -90,7 +93,7 @@ void Screens::ringing(LGFX_Sprite& c, const AlarmEntry& a, bool blink) {
     c.fillSmoothRoundRect(x - 19, 64, 39, 6, 3, COLOR_YELLOW);
     c.fillSmoothCircle(x, 75, 4, COLOR_YELLOW);
     text(c, b, 122, &fonts::DejaVu56, COLOR_TEXT);
-    text(c, "Sentuh telinga", 172, &fonts::FreeSans9pt7b, COLOR_MUTED);
+    text(c, TR("Sentuh telinga", "Touch an ear"), 172, &fonts::FreeSans9pt7b, COLOR_MUTED);
 }
 
 void Screens::popup(LGFX_Sprite& c, const NotificationManager& n, uint32_t now) {
@@ -127,10 +130,10 @@ void Screens::pairing(LGFX_Sprite& c, uint32_t code) {
     char b[12];
     snprintf(b, sizeof(b), "%03u %03u", (unsigned)(code / 1000), (unsigned)(code % 1000));
     c.fillArc(120, 120, 110, 117, 0, 360, COLOR_PINK_DARK);
-    text(c, "Kode HP", 66, &fonts::FreeSansBold12pt7b, COLOR_PINK);
+    text(c, TR("Kode HP", "Phone code"), 66, &fonts::FreeSansBold12pt7b, COLOR_PINK);
     text(c, b, 118, &fonts::FreeSansBold24pt7b, COLOR_TEXT);
-    text(c, "Ketik di HP-mu", 160, &fonts::FreeSans9pt7b, COLOR_MUTED);
-    text(c, "Sentuh = batal", 184, &fonts::FreeSans9pt7b, COLOR_OFF);
+    text(c, TR("Ketik di HP-mu", "Type it on your phone"), 160, &fonts::FreeSans9pt7b, COLOR_MUTED);
+    text(c, TR("Sentuh = batal", "Touch = cancel"), 184, &fonts::FreeSans9pt7b, COLOR_OFF);
 }
 
 void Screens::updating(LGFX_Sprite& c, uint8_t p) {
@@ -138,7 +141,7 @@ void Screens::updating(LGFX_Sprite& c, uint8_t p) {
     snprintf(b, sizeof(b), "%d%%", p);
     c.fillArc(120, 120, 108, 117, 0, 360, COLOR_PINK_DARK);
     if (p) c.fillArc(120, 120, 108, 117, 270, 270 + p * 3.6f, COLOR_PINK);
-    text(c, "Memperbarui", 74, &fonts::FreeSansBold12pt7b, COLOR_YELLOW);
+    text(c, TR("Memperbarui", "Updating"), 74, &fonts::FreeSansBold12pt7b, COLOR_YELLOW);
     text(c, b, 122, &fonts::FreeSansBold24pt7b, COLOR_TEXT);
-    text(c, "Jangan dimatikan", 168, &fonts::FreeSans9pt7b, COLOR_MUTED);
+    text(c, TR("Jangan dimatikan", "Keep it on"), 168, &fonts::FreeSans9pt7b, COLOR_MUTED);
 }

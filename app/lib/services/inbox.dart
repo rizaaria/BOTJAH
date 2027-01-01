@@ -1,6 +1,7 @@
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'voice_clip.dart';
+import '../lang.dart';
 
 class InboxItem {
   final int action; // 0 peluk, 1 cubit, 2 kangen, -1 suara
@@ -15,8 +16,8 @@ class InboxItem {
         time = DateTime.now();
 
   String get title => voice != null
-      ? 'Pesan suara · ${(voice!.duration.inMilliseconds / 1000).toStringAsFixed(1)} dtk'
-      : const ['Pelukan', 'Cubitan', 'Kangen'][action];
+      ? tr('Pesan suara · ${(voice!.duration.inMilliseconds / 1000).toStringAsFixed(1)} dtk', 'Voice message · ${(voice!.duration.inMilliseconds / 1000).toStringAsFixed(1)} s')
+      : [tr('Pelukan', 'Hug'), tr('Cubitan', 'Pinch'), tr('Kangen', 'Misses you')][action];
 }
 
 /// Yang datang dari alat. Hanya di memori: hilang saat aplikasi ditutup dan tidak dikirim ke mana pun.

@@ -11,10 +11,11 @@ import '../services/inbox.dart';
 import '../services/progress.dart';
 import '../services/voice_clip.dart';
 import '../widgets/cat_face.dart';
+import '../lang.dart';
 
-const chatIdeas = [
-  'Ceritakan dongeng pendek', 'Kasih aku tebak-tebakan', 'Aku lagi capek, temani ya', 'Hibur aku dong', 'Kasih fakta unik', 'Bantu aku pilih makan siang',
-  'Ajari aku 3 kata bahasa Inggris', 'Kasih ide buat akhir pekan', 'Dengarkan ceritaku hari ini', 'Bantu aku susun rencana hari ini', 'Buatkan pantun lucu', 'Ajak aku tarik napas pelan',
+List<String> get chatIdeas => [
+  tr('Ceritakan dongeng pendek', 'Tell me a short story'), tr('Kasih aku tebak-tebakan', 'Give me a riddle'), tr('Aku lagi capek, temani ya', 'I\'m tired, keep me company'), tr('Hibur aku dong', 'Cheer me up'), tr('Kasih fakta unik', 'Tell me a fun fact'), tr('Bantu aku pilih makan siang', 'Help me pick lunch'),
+  tr('Ajari aku 3 kata bahasa Inggris', 'Teach me 3 Indonesian words'), tr('Kasih ide buat akhir pekan', 'Ideas for the weekend'), tr('Dengarkan ceritaku hari ini', 'Listen to my story today'), tr('Bantu aku susun rencana hari ini', 'Help me plan today'), tr('Buatkan pantun lucu', 'Write a funny rhyme'), tr('Ajak aku tarik napas pelan', 'Breathe slowly with me'),
 ];
 
 class AiChatScreen extends StatefulWidget {
@@ -57,8 +58,8 @@ class _AiChatScreenState extends State<AiChatScreen> {
   Future<void> _onVoice(VoiceClip clip) async {
     final c = _ai.chat;
     if (!mounted || c.busy) return;
-    if (context.read<BotjahLink>().demo) return _note(c, 'Itu contoh suara dari BOTJAH virtual, jadi tidak dikirim ke AI.');
-    if (!_ai.canHear) return _note(c, 'Suaramu tersimpan di Beranda. Supaya aku bisa menjawab suara, pilih AI gratis di Pengaturan.');
+    if (context.read<BotjahLink>().demo) return _note(c, tr('Itu contoh suara dari BOTJAH virtual, jadi tidak dikirim ke AI.', 'That was a sample voice from the virtual BOTJAH, so it was not sent to the AI.'));
+    if (!_ai.canHear) return _note(c, tr('Suaramu tersimpan di Beranda. Supaya aku bisa menjawab suara, pilih AI gratis di Pengaturan.', 'Your voice is saved on Home. To get answers to your voice, choose a free AI in Settings.'));
     _ai.setBusy(c, true);
     _link.aiFace(aiThinking);
     try {
@@ -115,7 +116,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
             ]),
           ),
         ]),
-        actions: [if (log.isNotEmpty) IconButton(tooltip: 'Obrolan baru', onPressed: ai.newChat, icon: const Icon(Icons.add_comment_rounded)), const SizedBox(width: 4)],
+        actions: [if (log.isNotEmpty) IconButton(tooltip: tr('Obrolan baru', 'New chat'), onPressed: ai.newChat, icon: const Icon(Icons.add_comment_rounded)), const SizedBox(width: 4)],
       ),
       body: Column(children: [
         Expanded(
@@ -123,11 +124,11 @@ class _AiChatScreenState extends State<AiChatScreen> {
             if (c.busy) const _Typing(),
             for (final m in log.reversed) _Bubble(m.text, m.me),
             if (log.isEmpty && ai.cloud)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
-                child: Text('Pesanmu dikirim ke AI Groq untuk dijawab. Jangan tulis data pribadi seperti alamat atau kata sandi.', style: TextStyle(fontSize: 13, color: AppColors.ink2)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                child: Text(tr('Pesanmu dikirim ke AI Groq untuk dijawab. Jangan tulis data pribadi seperti alamat atau kata sandi.', 'Your messages are sent to Groq AI to be answered. Do not write private data such as addresses or passwords.'), style: const TextStyle(fontSize: 13, color: AppColors.ink2)),
               ),
-            if (log.isEmpty) _Bubble('Hai! Aku ${d.name}. Mau cerita apa hari ini?', false),
+            if (log.isEmpty) _Bubble(tr('Hai! Aku ${d.name}. Mau cerita apa hari ini?', 'Hi! I\'m ${d.name}. What\'s on your mind today?'), false),
           ]),
         ),
         SizedBox(
@@ -160,11 +161,11 @@ class _AiChatScreenState extends State<AiChatScreen> {
                   maxLines: 4,
                   textInputAction: TextInputAction.send,
                   onSubmitted: _send,
-                  decoration: const InputDecoration(hintText: 'Tulis pesan', contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                  decoration: InputDecoration(hintText: tr('Tulis pesan', 'Write a message'), contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
                 ),
               ),
               const SizedBox(width: 8),
-              IconButton.filled(tooltip: 'Kirim', onPressed: c.busy ? null : () => _send(_text.text), icon: const Icon(Icons.send_rounded), style: IconButton.styleFrom(backgroundColor: AppColors.sun, foregroundColor: AppColors.ink, fixedSize: const Size(48, 48))),
+              IconButton.filled(tooltip: tr('Kirim', 'Send'), onPressed: c.busy ? null : () => _send(_text.text), icon: const Icon(Icons.send_rounded), style: IconButton.styleFrom(backgroundColor: AppColors.sun, foregroundColor: AppColors.ink, fixedSize: const Size(48, 48))),
             ]),
           ),
         ),
@@ -193,8 +194,8 @@ class _Bubble extends StatelessWidget {
 class _Typing extends StatelessWidget {
   const _Typing();
   @override
-  Widget build(BuildContext context) => const Align(
+  Widget build(BuildContext context) => Align(
         alignment: Alignment.centerLeft,
-        child: Padding(padding: EdgeInsets.symmetric(vertical: 8, horizontal: 4), child: Row(mainAxisSize: MainAxisSize.min, children: [ClipOval(child: CatFace(mood: MoodType.thinking, size: 30)), SizedBox(width: 10), Text('Lagi mikir...', style: TextStyle(color: AppColors.ink2, fontWeight: FontWeight.w700))])),
+        child: Padding(padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4), child: Row(mainAxisSize: MainAxisSize.min, children: [const ClipOval(child: CatFace(mood: MoodType.thinking, size: 30)), const SizedBox(width: 10), Text(tr('Lagi mikir...', 'Thinking...'), style: const TextStyle(color: AppColors.ink2, fontWeight: FontWeight.w700))])),
       );
 }

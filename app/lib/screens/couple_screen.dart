@@ -5,13 +5,13 @@ import '../services/social.dart';
 import '../services/water.dart';
 import '../theme.dart';
 import '../widgets/ui.dart';
+import '../lang.dart';
 
-const _months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-String dateLabel(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
+String dateLabel(DateTime d) => '${d.day} ${longMonths[d.month - 1]} ${d.year}';
 
 Future<void> answerQuestion(BuildContext context, Friend f, int day) async {
   final s = context.read<Social>(), q = f.asked[day] ?? Social.questionOn(day);
-  final t = await askText(context, title: q, ok: 'Kirim', max: 200);
+  final t = await askText(context, title: q, ok: tr('Kirim', 'Send'), max: 200);
   if (t != null && t.isNotEmpty) s.answer(f, t, day: day);
 }
 
@@ -31,13 +31,13 @@ class PartnerWater extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(
                 n == null
-                    ? 'Belum ada kabar minum ${f.name} hari ini'
+                    ? tr('Belum ada kabar minum ${f.name} hari ini', 'No water update from ${f.name} today')
                     : n == 0
-                        ? '${f.name} belum minum hari ini'
-                        : '${f.name} sudah minum $n dari ${Water.goal} gelas',
+                        ? tr('${f.name} belum minum hari ini', '${f.name} has not had water today')
+                        : tr('${f.name} sudah minum $n dari ${Water.goal} gelas', '${f.name} had $n of ${Water.goal} glasses'),
                 style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
               ),
-              const Text('Dia juga melihat jumlah gelasmu', style: TextStyle(fontSize: 13, color: AppColors.ink2)),
+              Text(tr('Dia juga melihat jumlah gelasmu', 'They can see your glass count too'), style: const TextStyle(fontSize: 13, color: AppColors.ink2)),
             ]),
           ),
         ]),
@@ -46,9 +46,9 @@ class PartnerWater extends StatelessWidget {
           style: TextButton.styleFrom(backgroundColor: AppColors.tealBg, foregroundColor: AppColors.teal),
           onPressed: () {
             s.sendAction(f, 'sip');
-            toast(context, '${f.name} diajak minum', icon: Icons.water_drop_rounded);
+            toast(context, tr('${f.name} diajak minum', '${f.name} was invited to drink'), icon: Icons.water_drop_rounded);
           },
-          child: const Text('Ajak minum'),
+          child: Text(tr('Ajak minum', 'Invite to drink')),
         ),
       ]),
     );
@@ -60,7 +60,7 @@ Future<void> editSince(BuildContext context, Friend f) async {
   final d = await showModalBottomSheet<DateTime>(context: context, showDragHandle: true, isScrollControlled: true, builder: (_) => _SinceSheet(f.coupleSince ?? DateTime.now(), f.name));
   if (d == null || !context.mounted) return;
   s.setSince(f, d);
-  toast(context, 'Tanggal jadian kalian ${dateLabel(d)}', icon: Icons.favorite_rounded);
+  toast(context, tr('Tanggal jadian kalian ${dateLabel(d)}', 'Your anniversary is ${dateLabel(d)}'), icon: Icons.favorite_rounded);
 }
 
 class _SinceSheet extends StatefulWidget {
@@ -90,21 +90,21 @@ class _SinceSheetState extends State<_SinceSheet> {
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          const Text('Tanggal jadian', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
-          Text('Berubah juga di HP ${widget.name}.', style: const TextStyle(color: AppColors.ink2)),
+          Text(tr('Tanggal jadian', 'Anniversary'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+          Text(tr('Berubah juga di HP ${widget.name}.', 'This also changes on ${widget.name}\'s phone.'), style: const TextStyle(color: AppColors.ink2)),
           const SizedBox(height: 16),
-          pick('bulan', 'Bulan', _m, List.generate(12, (i) => i + 1), (x) => _months[x - 1], (x) => _m = x),
+          pick('bulan', tr('Bulan', 'Month'), _m, List.generate(12, (i) => i + 1), (x) => longMonths[x - 1], (x) => _m = x),
           const SizedBox(height: 10),
           Row(children: [
-            Expanded(child: pick('tanggal', 'Tanggal', day, List.generate(last, (i) => i + 1), (x) => '$x', (x) => _d = x)),
+            Expanded(child: pick('tanggal', tr('Tanggal', 'Day'), day, List.generate(last, (i) => i + 1), (x) => '$x', (x) => _d = x)),
             const SizedBox(width: 10),
-            Expanded(child: pick('tahun', 'Tahun', _y, List.generate(now.year - Social.oldest.year + 1, (i) => now.year - i), (x) => '$x', (x) => _y = x)),
+            Expanded(child: pick('tahun', tr('Tahun', 'Year'), _y, List.generate(now.year - Social.oldest.year + 1, (i) => now.year - i), (x) => '$x', (x) => _y = x)),
           ]),
           const SizedBox(height: 16),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.pink, foregroundColor: Colors.white),
             onPressed: future ? null : () => Navigator.pop(context, date),
-            child: Text(future ? 'Tanggalnya belum lewat' : 'Simpan, hari ke-${Social.daysSince(date)}'),
+            child: Text(future ? tr('Tanggalnya belum lewat', 'That date has not come yet') : tr('Simpan, hari ke-${Social.daysSince(date)}', 'Save, day ${Social.daysSince(date)}')),
           ),
         ]),
       ),
@@ -122,9 +122,9 @@ class AnswersScreen extends StatelessWidget {
     final s = context.watch<Social>(), f = s.friends.where((f) => f.id == id && f.couple == CoupleState.active).firstOrNull;
     final days = (f?.answers.keys.toList() ?? [])..sort((a, b) => b - a);
     return Scaffold(
-      appBar: AppBar(title: const Text('Jawaban kita')),
+      appBar: AppBar(title: Text(tr('Jawaban kita', 'Our answers'))),
       body: f == null || days.isEmpty
-          ? const Center(child: Padding(padding: EdgeInsets.all(32), child: Text('Belum ada jawaban. Mulai dari pertanyaan hari ini.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.ink2))))
+          ? Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(tr('Belum ada jawaban. Mulai dari pertanyaan hari ini.', 'No answers yet. Start with today\'s question.'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.ink2))))
           : ListView.separated(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
               itemCount: days.length,
@@ -134,12 +134,12 @@ class AnswersScreen extends StatelessWidget {
                 final (mine, theirs) = f.answers[d]!;
                 return Panel(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(d == s.questionDay ? 'Hari ini' : dateLabel(Social.dateOf(d)), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.pink)),
+                    Text(d == s.questionDay ? tr('Hari ini', 'Today') : dateLabel(Social.dateOf(d)), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.pink)),
                     const SizedBox(height: 2),
                     Text(f.asked[d] ?? Social.questionOn(d), style: const TextStyle(fontSize: 16, height: 1.3, fontWeight: FontWeight.w900)),
                     const SizedBox(height: 8),
                     AnswerPair(f, mine, theirs),
-                    if (s.canAnswer(f, d)) ...[const SizedBox(height: 10), FilledButton(onPressed: () => answerQuestion(context, f, d), child: Text(d == s.questionDay ? 'Jawab' : 'Susulkan jawaban'))],
+                    if (s.canAnswer(f, d)) ...[const SizedBox(height: 10), FilledButton(onPressed: () => answerQuestion(context, f, d), child: Text(d == s.questionDay ? tr('Jawab', 'Answer') : tr('Susulkan jawaban', 'Add a late answer')))],
                   ]),
                 );
               },
@@ -156,10 +156,10 @@ class AnswerPair extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const soft = TextStyle(fontSize: 14, color: AppColors.ink2);
-    if (mine == null) return Text(theirs == null ? 'Jawaban terbuka setelah kalian berdua menjawab.' : '${f.name} sudah menjawab. Jawab dulu untuk melihatnya.', style: soft);
+    if (mine == null) return Text(theirs == null ? tr('Jawaban terbuka setelah kalian berdua menjawab.', 'Answers open once you have both answered.') : tr('${f.name} sudah menjawab. Jawab dulu untuk melihatnya.', '${f.name} has answered. Answer first to see it.'), style: soft);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Kamu: $mine'),
-      theirs == null ? Text('Menunggu jawaban ${f.name}', style: soft) : Text('${f.name}: $theirs'),
+      Text(tr('Kamu: $mine', 'You: $mine')),
+      theirs == null ? Text(tr('Menunggu jawaban ${f.name}', 'Waiting for ${f.name}\'s answer'), style: soft) : Text('${f.name}: $theirs'),
     ]);
   }
 }

@@ -6,20 +6,23 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/botjah_device.dart';
 import '../theme.dart';
 import 'ble_service.dart';
+import 'net.dart';
 import 'ota_sender.dart';
 import 'progress.dart';
+import '../lang.dart';
 
 /// Sama dengan `version` di pubspec.yaml (dijaga test/updates_test.dart).
-const appVersion = '1.5.0';
+const appVersion = '1.6.0';
 
 class Release {
-  const Release(this.version, this.note, [this.file = '']);
-  final String version, note, file;
+  const Release(this.version, this._note, [this.file = '', this._noteEn = '']);
+  final String version, file, _note, _noteEn;
+  String get note => tr(_note, _noteEn.isEmpty ? _note : _noteEn);
 }
 
 /// Latar baru, aplikasi baru, dan firmware baru dari pembaruan/katalog.json di GitHub Pages. Tanpa server sendiri.
 class Updates extends ChangeNotifier {
-  Updates({this.enabled = true, http.Client? client}) : _http = client ?? http.Client();
+  Updates({this.enabled = true, http.Client? client}) : _http = client ?? netClient();
   static const base = 'https://rizaaria.github.io/BOTJAH/pembaruan/';
   static const apk = 'https://github.com/rizaaria/BOTJAH/releases/latest/download/BOTJAH.apk';
   static const _every = Duration(hours: 12);
@@ -113,7 +116,7 @@ class Updates extends ChangeNotifier {
     if (o is! Map) return null;
     final v = '${o['versi']}', f = '${o['berkas'] ?? ''}';
     if (!RegExp(r'^\d+(\.\d+)*$').hasMatch(v) || file && !RegExp(r'^[\w-][\w.-]*$').hasMatch(f)) return null;
-    return Release(v, '${o['catatan'] ?? ''}', f);
+    return Release(v, '${o['catatan'] ?? ''}', f, '${o['catatan_en'] ?? ''}');
   }
 
   /// Satu latar yang salah tulis dilewati, yang lain tetap tampil.
@@ -127,7 +130,7 @@ class Updates extends ChangeNotifier {
     final id = o['id'], name = o['nama'], level = o['level'], top = c('atas'), bottom = c('bawah'), floor = c('lantai');
     if (id is! String || id.isEmpty || name is! String || name.isEmpty || top == null || bottom == null || floor == null) return null;
     return Backdrop(name, level is int ? level.clamp(1, Progress.levels.length) : 1, top, bottom, floor,
-        dark: o['gelap'] == true, id: id, motif: Motif.values.asNameMap()['${o['motif']}'] ?? Motif.polos);
+        dark: o['gelap'] == true, id: id, english: o['nama_en'] is String ? o['nama_en'] as String : null, motif: Motif.values.asNameMap()['${o['motif']}'] ?? Motif.polos);
   }
 
   // ── Firmware ─────────────────────────────────────────────────
@@ -151,14 +154,14 @@ class Updates extends ChangeNotifier {
         shown = (v * 100).floor();
         notifyListeners();
       });
-      result = 'Firmware terkirim. BOTJAH menyala ulang dan tersambung lagi sendiri.';
+      result = tr('Firmware terkirim. BOTJAH menyala ulang dan tersambung lagi sendiri.', 'Firmware sent. BOTJAH restarts and reconnects by itself.');
     } on OtaError catch (e) {
       failed = true;
       result = e.message;
     } catch (e) {
       debugPrint('[Pembaruan] $e');
       failed = true;
-      result = 'Firmware gagal diunduh. Periksa internet, lalu coba lagi.';
+      result = tr('Firmware gagal diunduh. Periksa internet, lalu coba lagi.', 'Could not download the firmware. Check your internet, then try again.');
     }
     progress = null;
     notifyListeners();

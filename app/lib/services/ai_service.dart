@@ -4,7 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../lang.dart';
 import 'ai_chat.dart';
+import 'net.dart';
 import 'voice_clip.dart';
 
 /// off = jawaban bawaan. bersama = perantara milik BOTJAH (server/ai), tanpa kunci di HP. groq = model sumber terbuka di awan, kunci milik pengguna.
@@ -44,11 +46,11 @@ class SecureKeyStore implements KeyStore {
 
 class AiService extends ChangeNotifier {
   AiService({http.Client? client, KeyStore? keys})
-      : _http = client ?? http.Client(),
+      : _http = client ?? netClient(),
         _keys = keys ?? SecureKeyStore();
 
   static const groqUrl = 'https://api.groq.com/openai/v1';
-  static const groqModels = {'openai/gpt-oss-120b': 'GPT-OSS 120B (lebih pintar)', 'openai/gpt-oss-20b': 'GPT-OSS 20B (ringan)'};
+  static Map<String, String> get groqModels => {'openai/gpt-oss-120b': tr('GPT-OSS 120B (lebih pintar)', 'GPT-OSS 120B (smarter)'), 'openai/gpt-oss-20b': tr('GPT-OSS 20B (ringan)', 'GPT-OSS 20B (light)')};
   static const groqVoiceModel = 'whisper-large-v3-turbo';
   static const defaultLaptopUrl = 'http://localhost:11434/v1';
   static const defaultLaptopModel = 'gemma4:e2b';
@@ -81,10 +83,10 @@ class AiService extends ChangeNotifier {
   /// Isi chat keluar dari HP ke Groq.
   bool get cloud => canHear;
   String get label => switch (provider) {
-        AiProvider.off => 'Jawaban bawaan',
-        AiProvider.bersama => _shared == null ? 'AI BOTJAH belum tersedia' : 'AI BOTJAH',
-        AiProvider.groq => hasKey ? groqModels[groqModel]! : 'Kunci Groq belum diisi',
-        AiProvider.laptop => '$laptopModel di laptop',
+        AiProvider.off => tr('Jawaban bawaan', 'Built-in answers'),
+        AiProvider.bersama => _shared == null ? tr('AI BOTJAH belum tersedia', 'BOTJAH AI is not available yet') : tr('AI BOTJAH', 'BOTJAH AI'),
+        AiProvider.groq => hasKey ? groqModels[groqModel]! : tr('Kunci Groq belum diisi', 'Groq key not set'),
+        AiProvider.laptop => tr('$laptopModel di laptop', '$laptopModel on laptop'),
       };
 
   // ── Riwayat obrolan, hanya di HP ini ────────────────────────
@@ -188,7 +190,7 @@ class AiService extends ChangeNotifier {
     if (provider == AiProvider.laptop) laptopUrl = checkLaptopUrl(laptopUrl ?? this.laptopUrl);
     if (key != null && key.trim().isNotEmpty) {
       final k = key.trim();
-      if (!RegExp(r'^[\x21-\x7e]{8,200}$').hasMatch(k)) throw const AiException('Kunci API tidak valid. Salin ulang dari console.groq.com.');
+      if (!RegExp(r'^[\x21-\x7e]{8,200}$').hasMatch(k)) throw AiException(tr('Kunci API tidak valid. Salin ulang dari console.groq.com.', 'Invalid API key. Copy it again from console.groq.com.'));
       await _keys.write(k);
       _key = k;
     }
@@ -219,18 +221,18 @@ class AiService extends ChangeNotifier {
   static String checkLaptopUrl(String url) {
     final u = Uri.tryParse(url.trim());
     if (u == null || u.host.isEmpty || !(u.isScheme('http') || u.isScheme('https')) || u.userInfo.isNotEmpty) {
-      throw const AiException('Alamat tidak valid. Contoh: http://192.168.1.5:11434/v1');
+      throw AiException(tr('Alamat tidak valid. Contoh: http://192.168.1.5:11434/v1', 'Invalid address. Example: http://192.168.1.5:11434/v1'));
     }
     final h = u.host, ip = RegExp(r'^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$').firstMatch(h);
     final a = ip == null ? -1 : int.parse(ip[1]!), b = ip == null ? -1 : int.parse(ip[2]!);
     final local = h == 'localhost' || (ip == null && h.endsWith('.local')) || a == 127 || a == 10 || (a == 192 && b == 168) || (a == 172 && b >= 16 && b <= 31);
-    if (!local) throw const AiException('Hanya alamat di jaringan rumah yang diizinkan (192.168.x.x, 10.x.x.x, atau localhost).');
+    if (!local) throw AiException(tr('Hanya alamat di jaringan rumah yang diizinkan (192.168.x.x, 10.x.x.x, atau localhost).', 'Only home network addresses are allowed (192.168.x.x, 10.x.x.x, or localhost).'));
     return u.toString().replaceAll(RegExp(r'/+$'), '');
   }
 
   Future<String> ask(String text, {AiChat? chat}) async {
     final memory = (chat ?? this.chat).context;
-    if (!ready) throw AiException(provider == AiProvider.bersama ? 'AI BOTJAH sedang tidak tersedia. Coba lagi nanti.' : 'AI belum diatur. Buka Pengaturan, bagian AI.');
+    if (!ready) throw AiException(provider == AiProvider.bersama ? tr('AI BOTJAH sedang tidak tersedia. Coba lagi nanti.', 'BOTJAH AI is not available right now. Try again later.') : tr('AI belum diatur. Buka Pengaturan, bagian AI.', 'AI is not set up. Open Settings, then AI.'));
     final user = {'role': 'user', 'content': text.length > 2000 ? text.substring(0, 2000) : text};
     final reply = await _chat([...memory, user], 700);
     memory
@@ -242,15 +244,15 @@ class AiService extends ChangeNotifier {
 
   /// Uji sambungan sungguhan: model harus membalas.
   Future<String> test() => _chat([
-        {'role': 'user', 'content': 'Sapa aku dalam satu kalimat pendek.'}
+        {'role': 'user', 'content': tr('Sapa aku dalam satu kalimat pendek.', 'Greet me in one short sentence.')}
       ], 400);
 
   Future<String> _chat(List<Map<String, String>> messages, int maxTokens) async {
     final groq = provider == AiProvider.groq, shared = provider == AiProvider.bersama;
-    final body = shared ? {'messages': messages} : { // aturan dan model AI bersama ditentukan perantaranya
+    final body = shared ? {'messages': messages, 'lang': Lang.code} : { // aturan dan model AI bersama ditentukan perantaranya
       'model': groq ? groqModel : laptopModel,
       'messages': [
-        {'role': 'system', 'content': systemPrompt},
+        {'role': 'system', 'content': Lang.en ? '$systemPrompt\n$englishRule' : systemPrompt},
         ...messages
       ],
       'temperature': .7,
@@ -268,17 +270,17 @@ class AiService extends ChangeNotifier {
       out = ((jsonDecode(utf8.decode(r.bodyBytes)) as Map)['choices'] as List).first['message']['content'] as String?;
     } catch (_) {}
     out = out?.replaceAll(RegExp(r'<think>.*?</think>', dotAll: true), '').replaceAll('**', '').trim();
-    if (out == null || out.isEmpty) throw const AiException('AI mengirim jawaban kosong. Coba lagi.');
+    if (out == null || out.isEmpty) throw AiException(tr('AI mengirim jawaban kosong. Coba lagi.', 'The AI sent an empty answer. Try again.'));
     return out;
   }
 
   /// Suara dari BOTJAH menjadi teks (Whisper, sumber terbuka).
   Future<String> transcribe(VoiceClip clip) async {
-    if (!canHear) throw const AiException('Mengubah suara ke teks butuh AI gratis. Atur di Pengaturan, bagian AI.');
+    if (!canHear) throw AiException(tr('Mengubah suara ke teks butuh AI gratis. Atur di Pengaturan, bagian AI.', 'Turning voice into text needs a free AI. Set it up in Settings, under AI.'));
     final r = await _guard(() async {
       final shared = provider == AiProvider.bersama;
       final q = http.MultipartRequest('POST', Uri.parse('${shared ? _shared : groqUrl}/audio/transcriptions'))
-        ..fields.addAll({'model': groqVoiceModel, 'language': 'id', 'response_format': 'json'})
+        ..fields.addAll({'model': groqVoiceModel, 'language': Lang.code, 'response_format': 'json'})
         ..files.add(http.MultipartFile.fromBytes('file', clip.toWav(), filename: 'suara.wav'));
       if (!shared) q.headers['Authorization'] = 'Bearer $_key';
       return http.Response.fromStream(await _http.send(q).timeout(const Duration(seconds: 30)));
@@ -287,7 +289,7 @@ class AiService extends ChangeNotifier {
     try {
       text = ((jsonDecode(utf8.decode(r.bodyBytes)) as Map)['text'] as String).trim();
     } catch (_) {}
-    if (text.isEmpty) throw const AiException('Suaranya tidak terdengar jelas. Coba bicara lebih dekat.');
+    if (text.isEmpty) throw AiException(tr('Suaranya tidak terdengar jelas. Coba bicara lebih dekat.', 'The voice was not clear. Try talking closer.'));
     return text;
   }
 
@@ -298,19 +300,22 @@ class AiService extends ChangeNotifier {
     try {
       r = await run();
     } on TimeoutException {
-      throw const AiException('AI terlalu lama menjawab. Coba lagi.');
+      throw AiException(tr('AI terlalu lama menjawab. Coba lagi.', 'The AI took too long to answer. Try again.'));
     } catch (_) {
-      throw AiException(shared ? 'Tidak bisa menghubungi AI. Periksa internet.' : groq ? 'Tidak bisa menghubungi Groq. Periksa internet.' : 'AI di laptop tidak ditemukan di $laptopUrl. Pastikan Ollama menyala dan satu Wi-Fi.');
+      throw AiException(shared ? tr('Tidak bisa menghubungi AI. Periksa internet.', 'Could not reach the AI. Check your internet.') : groq ? tr('Tidak bisa menghubungi Groq. Periksa internet.', 'Could not reach Groq. Check your internet.') : tr('AI di laptop tidak ditemukan di $laptopUrl. Pastikan Ollama menyala dan satu Wi-Fi.', 'No laptop AI found at $laptopUrl. Make sure Ollama is running on the same Wi-Fi.'));
     }
     if (r.statusCode == 200) return r;
-    if (shared) throw AiException(r.statusCode == 429 ? 'AI sedang ramai atau jatah hari ini habis. Coba sebentar lagi, atau besok.' : 'AI sedang bermasalah. Coba lagi nanti.');
+    if (shared) throw AiException(r.statusCode == 429 ? tr('AI sedang ramai atau jatah hari ini habis. Coba sebentar lagi, atau besok.', 'The AI is busy or today\'s quota is used up. Try again in a bit, or tomorrow.') : tr('AI sedang bermasalah. Coba lagi nanti.', 'The AI is having trouble. Try again later.'));
     throw AiException(switch (r.statusCode) {
-      401 || 403 => 'Kunci API ditolak. Periksa kuncinya di Pengaturan.',
-      404 => groq ? 'Model tidak tersedia di Groq. Pilih model lain.' : 'Model $laptopModel belum ada di laptop. Jalankan: ollama pull $laptopModel',
-      429 => 'Jatah gratis sedang habis. Tunggu sebentar atau coba lagi besok.',
-      _ => 'AI sedang bermasalah (kode ${r.statusCode}). Coba lagi nanti.',
+      401 || 403 => tr('Kunci API ditolak. Periksa kuncinya di Pengaturan.', 'API key rejected. Check your key in Settings.'),
+      404 => groq ? tr('Model tidak tersedia di Groq. Pilih model lain.', 'This model is not available on Groq. Choose another one.') : tr('Model $laptopModel belum ada di laptop. Jalankan: ollama pull $laptopModel', 'Model $laptopModel is not on the laptop yet. Run: ollama pull $laptopModel'),
+      429 => tr('Jatah gratis sedang habis. Tunggu sebentar atau coba lagi besok.', 'The free quota is used up. Wait a bit or try again tomorrow.'),
+      _ => tr('AI sedang bermasalah (kode ${r.statusCode}). Coba lagi nanti.', 'The AI is having trouble (code ${r.statusCode}). Try again later.'),
     });
   }
+
+  /// Sama dengan di server/ai/worker.js.
+  static const englishRule = 'The user has set the app to English. Always reply in casual, warm English.';
 
   static const systemPrompt = '''
 # Role: BOTJAH — Teman Digital Fisik yang Hidup di Genggaman
@@ -339,7 +344,8 @@ Kamu adalah BOTJAH (dari kata Jawa "bocah" = anak kecil yang penuh energi), sebu
 - **Teman:** pengguna menambah teman lewat kode di menu Teman, lalu bisa saling kirim pelukan, pesan, dan suara antar-BOTJAH
 - **Pasangan:** satu teman bisa jadi pasangan; ada pertanyaan baru tiap hari untuk dijawab berdua, riwayat jawaban, tanggal jadian, dan saling mengajak minum
 - **Misi:** 5 misi harian dan 3 misi mingguan di menu Misi, memberi XP dan level
-- **Kegiatan:** catat perasaan, catat berapa gelas air yang diminum pengguna (kamu ikut minum dan bisa mengingatkan), sesi fokus, dan tebak ekspresi di Beranda
+- **Kegiatan:** catat perasaan, catat makan dan minum pengguna (kamu ikut makan dan minum, punya bar lapar dan haus, dan bisa mengingatkan), sesi fokus, dan tebak ekspresi di Beranda
+- **Rekap bulanan:** perasaan, minum, dan makan pengguna tiap bulan, dibuka dari Beranda
 - **Alarm** diatur dari tombol Alarm di Beranda. Kamu sendiri tidak bisa menyetel alarm atau mengirim pesan dari obrolan ini
 
 ## Cara Kamu Berbicara
@@ -377,41 +383,41 @@ Kamu adalah BOTJAH (dari kata Jawa "bocah" = anak kecil yang penuh energi), sebu
     final lower = input.toLowerCase();
 
     if (RegExp(r'\b(halo|hai|hi|hello)\b').hasMatch(lower)) {
-      return 'Halo! Ada yang bisa aku bantu hari ini? 😊';
+      return tr('Halo! Ada yang bisa aku bantu hari ini? 😊', 'Hello! What can I help you with today? 😊');
     } else if (lower.contains('apa kabar') || lower.contains('gimana kabar')) {
-      return 'Aku baik-baik saja, makasih udah nanya~ Kamu sendiri gimana? Semoga hari ini menyenangkan ya! ✨';
-    } else if (lower.contains('sedih') || lower.contains('galau') || lower.contains('down') || lower.contains('nangis')) {
-      return 'Hmm, begitu ya... Tenang saja, kita cari solusinya sama-sama ya. Aku di sini kok, mau dengerin kamu 🤗';
+      return tr('Aku baik-baik saja, makasih udah nanya~ Kamu sendiri gimana? Semoga hari ini menyenangkan ya! ✨', 'I\'m doing great, thanks for asking~ How about you? Hope your day is lovely! ✨');
+    } else if (lower.contains('sedih') || lower.contains('sad') || lower.contains('galau') || lower.contains('down') || lower.contains('nangis')) {
+      return tr('Hmm, begitu ya... Tenang saja, kita cari solusinya sama-sama ya. Aku di sini kok, mau dengerin kamu 🤗', 'Hmm, I see... It\'s okay, we\'ll figure it out together. I\'m here to listen 🤗');
     } else if (lower.contains('senang') || lower.contains('happy') || lower.contains('gembira') || lower.contains('bahagia')) {
-      return 'Wah, seru banget ya! Aku ikut seneng dengernya~ Cerita dong lebih, aku penasaran! 🎉';
-    } else if (lower.contains('capek') || lower.contains('lelah') || lower.contains('exhausted')) {
-      return 'Semangat ya! Istirahat dulu nggak apa-apa kok. Tubuh dan pikiran juga butuh recharge 💙';
-    } else if (lower.contains('bosan') || lower.contains('boring') || lower.contains('gabut')) {
-      return 'Hehe, gabut ya? Mau ngobrol apa nih? Aku siap temani! Atau mau main tebak-tebakan? 🎮';
+      return tr('Wah, seru banget ya! Aku ikut seneng dengernya~ Cerita dong lebih, aku penasaran! 🎉', 'Wow, that\'s so fun! I\'m happy for you~ Tell me more, I\'m curious! 🎉');
+    } else if (lower.contains('capek') || lower.contains('tired') || lower.contains('lelah') || lower.contains('exhausted')) {
+      return tr('Semangat ya! Istirahat dulu nggak apa-apa kok. Tubuh dan pikiran juga butuh recharge 💙', 'Hang in there! It\'s okay to rest. Your body and mind need a recharge too 💙');
+    } else if (lower.contains('bosan') || lower.contains('bored') || lower.contains('boring') || lower.contains('gabut')) {
+      return tr('Hehe, gabut ya? Mau ngobrol apa nih? Aku siap temani! Atau mau main tebak-tebakan? 🎮', 'Hehe, bored? What should we talk about? I\'m here! Or how about a riddle? 🎮');
     } else if (lower.contains('makasih') || lower.contains('terima kasih') || lower.contains('thanks')) {
-      return 'Sama-sama! Seneng bisa bantuin kamu 😊 Kalau ada yang lain, bilang aja ya!';
+      return tr('Sama-sama! Seneng bisa bantuin kamu 😊 Kalau ada yang lain, bilang aja ya!', 'You\'re welcome! Happy to help 😊 Just tell me if there\'s anything else!');
     } else if (lower.contains('maaf') || lower.contains('sorry')) {
-      return 'Nggak apa-apa kok! Santai saja~ 😊';
+      return tr('Nggak apa-apa kok! Santai saja~ 😊', 'It\'s okay! No worries~ 😊');
     } else if (lower.contains('sayang') || lower.contains('love') || lower.contains('suka')) {
-      return 'Ehehe, aku juga sayang kamu! Kamu itu spesial buat aku 💗';
-    } else if (lower.contains('nama') || lower.contains('siapa kamu')) {
-      return 'Aku BOTJAH, teman digitalmu yang selalu ada! Seneng bisa kenal kamu 🐾';
-    } else if (lower.contains('cuaca') || lower.contains('weather') || lower.contains('hujan') || lower.contains('panas')) {
-      return 'Hmm, aku belum bisa cek cuaca langsung nih. Tapi semoga cuaca di tempat kamu nyaman ya! ☀️';
-    } else if (lower.contains('makan') || lower.contains('lapar') || lower.contains('laper')) {
-      return 'Wah, udah makan belum? Jangan lupa makan yang cukup ya! Badan sehat, semangat pun terjaga 🍱';
-    } else if (lower.contains('tidur') || lower.contains('ngantuk') || lower.contains('bobo')) {
-      return 'Udah ngantuk? Yuk istirahat~ Tidur yang cukup itu penting banget. Selamat istirahat ya! 💤';
+      return tr('Ehehe, aku juga sayang kamu! Kamu itu spesial buat aku 💗', 'Hehe, I love you too! You\'re special to me 💗');
+    } else if (lower.contains('nama') || lower.contains('your name') || lower.contains('siapa kamu')) {
+      return tr('Aku BOTJAH, teman digitalmu yang selalu ada! Seneng bisa kenal kamu 🐾', 'I\'m BOTJAH, your little companion who\'s always here! Nice to know you 🐾');
+    } else if (lower.contains('cuaca') || lower.contains('rain') || lower.contains('weather') || lower.contains('hujan') || lower.contains('panas')) {
+      return tr('Hmm, aku belum bisa cek cuaca langsung nih. Tapi semoga cuaca di tempat kamu nyaman ya! ☀️', 'Hmm, I can\'t check the weather yet. But I hope it\'s nice where you are! ☀️');
+    } else if (lower.contains('makan') || lower.contains('hungry') || lower.contains('lapar') || lower.contains('laper')) {
+      return tr('Wah, udah makan belum? Jangan lupa makan yang cukup ya! Badan sehat, semangat pun terjaga 🍱', 'Have you eaten yet? Don\'t forget a good meal! Healthy body, happy mood 🍱');
+    } else if (lower.contains('tidur') || lower.contains('sleep') || lower.contains('ngantuk') || lower.contains('bobo')) {
+      return tr('Udah ngantuk? Yuk istirahat~ Tidur yang cukup itu penting banget. Selamat istirahat ya! 💤', 'Sleepy? Let\'s rest~ Good sleep really matters. Sweet dreams! 💤');
     } else if (lower.contains('tolong') || lower.contains('bantu') || lower.contains('help')) {
-      return 'Siap! Aku di sini untuk bantu kamu~ Cerita dulu dong, ada masalah apa? 😊';
+      return tr('Siap! Aku di sini untuk bantu kamu~ Cerita dulu dong, ada masalah apa? 😊', 'I\'m here to help~ Tell me first, what\'s going on? 😊');
     } else {
       final responses = [
-        'Hmm, menarik! Ceritain lebih dong~ 🤔',
-        'Wah, begitu ya! Aku dengerin kamu kok, terusin ceritanya!',
-        'Aku ngerti~ Kamu emang selalu punya hal seru untuk diceritain!',
-        'Interesting banget! Kamu mau bahas ini lebih lanjut nggak? 😊',
-        'Tenang saja, kita pikirin sama-sama ya! Aku ada di sini kok.',
-        'Semangat ya! Apapun yang kamu hadapi, kamu pasti bisa! 💪',
+        tr('Hmm, menarik! Ceritain lebih dong~ 🤔', 'Hmm, interesting! Tell me more~ 🤔'),
+        tr('Wah, begitu ya! Aku dengerin kamu kok, terusin ceritanya!', 'Oh, I see! I\'m listening, keep going!'),
+        tr('Aku ngerti~ Kamu emang selalu punya hal seru untuk diceritain!', 'I get it~ You always have something fun to tell!'),
+        tr('Interesting banget! Kamu mau bahas ini lebih lanjut nggak? 😊', 'That\'s so interesting! Want to talk about it more? 😊'),
+        tr('Tenang saja, kita pikirin sama-sama ya! Aku ada di sini kok.', 'It\'s okay, we\'ll think it through together! I\'m right here.'),
+        tr('Semangat ya! Apapun yang kamu hadapi, kamu pasti bisa! 💪', 'You can do it! Whatever you\'re facing, you\'ve got this! 💪'),
       ];
       final idx = (DateTime.now().millisecond + input.length) % responses.length;
       return responses[idx];

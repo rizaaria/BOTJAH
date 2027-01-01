@@ -12,6 +12,7 @@ import '../widgets/backdrop_box.dart';
 import '../widgets/botjah_3d.dart';
 import '../widgets/cat_face.dart';
 import '../widgets/ui.dart';
+import '../lang.dart';
 
 /// HP jadi teman di meja: BOTJAH besar dan jam.
 class DeskScreen extends StatefulWidget {
@@ -43,7 +44,7 @@ class _DeskScreenState extends State<DeskScreen> {
     String two(int v) => v.toString().padLeft(2, '0');
     return Scaffold(
       body: BackdropBox(
-        d.faceOnly ? const Backdrop('Hitam', 1, Colors.black, Colors.black, Colors.black) : b,
+        d.faceOnly ? Backdrop(tr('Hitam', 'Black'), 1, Colors.black, Colors.black, Colors.black) : b,
         child: SafeArea(
           child: LayoutBuilder(builder: (_, c) {
             final s = min(c.maxWidth, c.maxHeight * .62), wide = c.maxWidth > c.maxHeight;
@@ -64,7 +65,7 @@ class _DeskScreenState extends State<DeskScreen> {
             final clock = Text('${two(now.hour)}:${two(now.minute)}', style: TextStyle(fontSize: 76, height: 1, fontWeight: FontWeight.w900, color: fg));
             return Stack(children: [
               Center(child: wide ? Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [bot, clock]) : Column(mainAxisAlignment: MainAxisAlignment.center, children: [clock, bot])),
-              Positioned(right: 8, top: 8, child: IconButton(tooltip: 'Tutup', icon: Icon(Icons.close_rounded, color: fg), onPressed: () => Navigator.pop(context))),
+              Positioned(right: 8, top: 8, child: IconButton(tooltip: tr('Tutup', 'Close'), icon: Icon(Icons.close_rounded, color: fg), onPressed: () => Navigator.pop(context))),
             ]);
           }),
         ),
@@ -99,7 +100,7 @@ class _FocusScreenState extends State<FocusScreen> {
       HapticFeedback.heavyImpact();
       context.read<Progress>().record(Act.focus);
       final l = context.read<BotjahLink>();
-      if (l.isConnected) l.notifyMessage('Fokus', '$_minutes menit selesai!');
+      if (l.isConnected) l.notifyMessage(tr('Fokus', 'Focus'), tr('$_minutes menit selesai!', '$_minutes minutes done!'));
       setState(() {
         _end = null;
         _done = true;
@@ -127,13 +128,13 @@ class _FocusScreenState extends State<FocusScreen> {
       onPopInvokedWithResult: (did, _) async {
         if (did) return;
         final nav = Navigator.of(context);
-        if (await confirm(context, title: 'Berhenti fokus?', body: 'Sesi yang belum selesai tidak dihitung.', ok: 'Berhenti')) {
+        if (await confirm(context, title: tr('Berhenti fokus?', 'Stop focusing?'), body: tr('Sesi yang belum selesai tidak dihitung.', 'An unfinished session does not count.'), ok: tr('Berhenti', 'Stop'))) {
           _stop();
           nav.pop();
         }
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Fokus bareng')),
+        appBar: AppBar(title: Text(tr('Fokus bareng', 'Focus together'))),
         body: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
@@ -148,11 +149,11 @@ class _FocusScreenState extends State<FocusScreen> {
               const SizedBox(height: 24),
               Text('${sec ~/ 60}:${(sec % 60).toString().padLeft(2, '0')}', style: const TextStyle(fontSize: 56, height: 1, fontWeight: FontWeight.w900)),
               const SizedBox(height: 6),
-              Text(_done ? 'Selesai! Sesi ke-$n hari ini.' : on ? 'Taruh HP-nya. Biarkan halaman ini terbuka.' : 'Pilih lama sesinya', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.ink2)),
+              Text(_done ? tr('Selesai! Sesi ke-$n hari ini.', 'Done! Session $n today.') : on ? tr('Taruh HP-nya. Biarkan halaman ini terbuka.', 'Put your phone down. Keep this page open.') : tr('Pilih lama sesinya', 'Choose a session length'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.ink2)),
               const SizedBox(height: 20),
               if (!on) ...[
                 SegmentedButton<int>(
-                  segments: const [ButtonSegment(value: 5, label: Text('5 mnt')), ButtonSegment(value: 15, label: Text('15 mnt')), ButtonSegment(value: 25, label: Text('25 mnt'))],
+                  segments: [ButtonSegment(value: 5, label: Text(tr('5 mnt', '5 min'))), ButtonSegment(value: 15, label: Text(tr('15 mnt', '15 min'))), ButtonSegment(value: 25, label: Text(tr('25 mnt', '25 min')))],
                   selected: {_minutes},
                   showSelectedIcon: false,
                   style: SegmentedButton.styleFrom(selectedBackgroundColor: AppColors.ink, selectedForegroundColor: Colors.white, minimumSize: const Size(80, 48)),
@@ -162,9 +163,9 @@ class _FocusScreenState extends State<FocusScreen> {
                   }),
                 ),
                 const SizedBox(height: 20),
-                FilledButton(onPressed: _start, child: const Text('Mulai')),
+                FilledButton(onPressed: _start, child: Text(tr('Mulai', 'Start'))),
               ] else
-                OutlinedButton(onPressed: _stop, child: const Text('Hentikan')),
+                OutlinedButton(onPressed: _stop, child: Text(tr('Hentikan', 'Stop'))),
             ]),
           ),
         ),
@@ -240,7 +241,7 @@ class GuessScreenState extends State<GuessScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Tebak ekspresi')),
+        appBar: AppBar(title: Text(tr('Tebak ekspresi', 'Guess the face'))),
         body: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
@@ -256,7 +257,7 @@ class GuessScreenState extends State<GuessScreen> {
         const SizedBox(height: 24),
         Center(child: ClipOval(child: CatFace(key: ValueKey(_i), mood: answer, size: 240))),
         const SizedBox(height: 18),
-        const Text('BOTJAH lagi kenapa?', textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+        Text(tr('BOTJAH lagi kenapa?', 'How is BOTJAH feeling?'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
         const SizedBox(height: 14),
         for (final m in _choices)
           Padding(
@@ -276,11 +277,11 @@ class GuessScreenState extends State<GuessScreen> {
   List<Widget> _result() => [
         Center(child: ClipOval(child: CatFace(mood: score == rounds ? MoodType.love : score > 2 ? MoodType.happy : MoodType.confused, size: 200))),
         const SizedBox(height: 20),
-        Text('$score dari $rounds benar', textAlign: TextAlign.center, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
-        Text(score == rounds ? 'Kamu paham BOTJAH luar dalam.' : score > 2 ? 'Lumayan peka juga kamu.' : 'Yuk kenalan lagi sama mukanya.', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.ink2)),
+        Text(tr('$score dari $rounds benar', '$score of $rounds correct'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+        Text(score == rounds ? tr('Kamu paham BOTJAH luar dalam.', 'You know BOTJAH inside out.') : score > 2 ? tr('Lumayan peka juga kamu.', 'You are quite observant.') : tr('Yuk kenalan lagi sama mukanya.', 'Time to get to know that face again.'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.ink2)),
         const SizedBox(height: 24),
-        FilledButton(onPressed: () => setState(_begin), child: const Text('Main lagi')),
+        FilledButton(onPressed: () => setState(_begin), child: Text(tr('Main lagi', 'Play again'))),
         const SizedBox(height: 10),
-        OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Selesai')),
+        OutlinedButton(onPressed: () => Navigator.pop(context), child: Text(tr('Selesai', 'Done'))),
       ];
 }

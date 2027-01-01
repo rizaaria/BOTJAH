@@ -7,6 +7,7 @@ import '../services/notif.dart';
 import '../services/updates.dart';
 import '../theme.dart';
 import 'ui.dart';
+import '../lang.dart';
 
 /// Hanya tampil bila ada aplikasi atau firmware baru.
 class UpdatePanel extends StatelessWidget {
@@ -32,21 +33,21 @@ class UpdatePanel extends StatelessWidget {
     Future<void> download() async {
       if (await context.read<Notif>().openLink(Updates.apk)) return;
       await Clipboard.setData(const ClipboardData(text: Updates.apk));
-      if (context.mounted) toast(context, 'Tautan unduhan disalin. Tempel di browser.');
+      if (context.mounted) toast(context, tr('Tautan unduhan disalin. Tempel di browser.', 'Download link copied. Paste it in your browser.'));
     }
 
     Future<void> install() async {
-      if (!await confirm(context, title: 'Pasang firmware ${fw!.version}?', body: 'Butuh beberapa menit. Biarkan aplikasi terbuka dan BOTJAH di dekat HP. Bila gagal, versi lama tetap dipakai.', ok: 'Pasang')) return;
+      if (!await confirm(context, title: tr('Pasang firmware ${fw!.version}?', 'Install firmware ${fw.version}?'), body: tr('Butuh beberapa menit. Biarkan aplikasi terbuka dan BOTJAH di dekat HP. Bila gagal, versi lama tetap dipakai.', 'This takes a few minutes. Keep the app open and BOTJAH near your phone. If it fails, the old version stays.'), ok: tr('Pasang', 'Install'))) return;
       if (context.mounted) await context.read<Updates>().install(ble, fw);
     }
 
     final p = u.progress;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Heading('Pembaruan'),
+      Heading(tr('Pembaruan', 'Updates')),
       if (app != null)
         Panel(
           color: AppColors.sunBg,
-          child: item(Icons.system_update_rounded, 'Aplikasi ${app.version}', app.note, FilledButton(onPressed: download, child: const Text('Unduh'))),
+          child: item(Icons.system_update_rounded, tr('Aplikasi ${app.version}', 'App ${app.version}'), app.note, FilledButton(onPressed: download, child: Text(tr('Unduh', 'Download')))),
         ),
       if (app != null && (fw != null || u.result != null || p != null)) const SizedBox(height: 8),
       if (p != null)
@@ -54,8 +55,8 @@ class UpdatePanel extends StatelessWidget {
           color: AppColors.sunBg,
           child: item(
             Icons.memory_rounded,
-            p == 0 ? 'Menyiapkan firmware' : 'Mengirim firmware ${(p * 100).floor()}%',
-            'Jangan tutup aplikasi dan jangan jauhkan BOTJAH.',
+            p == 0 ? tr('Menyiapkan firmware', 'Preparing firmware') : tr('Mengirim firmware ${(p * 100).floor()}%', 'Sending firmware ${(p * 100).floor()}%'),
+            tr('Jangan tutup aplikasi dan jangan jauhkan BOTJAH.', 'Do not close the app or move BOTJAH away.'),
             Bar(p, height: 10),
           ),
         )
@@ -64,11 +65,11 @@ class UpdatePanel extends StatelessWidget {
           color: AppColors.sunBg,
           child: item(
             u.result != null && !u.failed ? Icons.check_circle_rounded : Icons.memory_rounded,
-            fw == null || u.result != null && !u.failed ? 'Firmware BOTJAH' : 'Firmware ${fw.version}',
-            u.result ?? (ble.isConnected && !ble.canUpdate ? 'Firmware di alatmu belum bisa diperbarui lewat Bluetooth. Pasang sekali lewat kabel USB.' : fw!.note),
+            fw == null || u.result != null && !u.failed ? tr('Firmware BOTJAH', 'BOTJAH firmware') : 'Firmware ${fw.version}',
+            u.result ?? (ble.isConnected && !ble.canUpdate ? tr('Firmware di alatmu belum bisa diperbarui lewat Bluetooth. Pasang sekali lewat kabel USB.', 'The firmware on your device cannot be updated over Bluetooth yet. Install it once over USB.') : fw!.note),
             fw == null || u.result != null && !u.failed
                 ? null
-                : FilledButton(onPressed: ble.canUpdate ? install : null, child: Text(ble.isConnected ? 'Pasang' : 'Hubungkan BOTJAH dulu')),
+                : FilledButton(onPressed: ble.canUpdate ? install : null, child: Text(ble.isConnected ? tr('Pasang', 'Install') : tr('Hubungkan BOTJAH dulu', 'Connect BOTJAH first'))),
           ),
         ),
     ]);

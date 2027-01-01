@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/virtual_botjah.dart';
 import 'cat_face.dart';
+import '../lang.dart';
 
 /// Isi layar LCD bulat 240x240 milik BOTJAH virtual.
 class BotjahLcd extends StatelessWidget {
@@ -59,7 +60,7 @@ class BotjahLcd extends StatelessWidget {
     const small = TextStyle(fontSize: 15, color: Color(0xFFAAB0C0), fontWeight: FontWeight.w500);
     switch (v.screen) {
       case LcdScreen.clock:
-        const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        final days = longDays;
         return Column(mainAxisSize: MainAxisSize.min, children: [
           Text(days[n.weekday % 7], style: const TextStyle(color: Color(0xFFFF8FB0), fontSize: 20)),
           Text('${two(n.hour)}:${two(n.minute)}', style: const TextStyle(fontSize: 66, fontWeight: FontWeight.w800, height: 1.1)),
@@ -67,23 +68,23 @@ class BotjahLcd extends StatelessWidget {
         ]);
       case LcdScreen.alarms:
         return Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Alarm', style: TextStyle(color: Color(0xFFFFDD1C), fontSize: 18)),
+          Text(tr('Alarm', 'Alarm'), style: const TextStyle(color: Color(0xFFFFDD1C), fontSize: 18)),
           const SizedBox(height: 6),
-          if (v.alarms.isEmpty) const Text('Belum ada', style: small),
+          if (v.alarms.isEmpty) Text(tr('Belum ada', 'None yet'), style: small),
           for (final a in v.alarms.take(4))
             Text(a.timeLabel, style: TextStyle(fontSize: 28, height: 1.25, color: a.enabled ? Colors.white : const Color(0xFF666680))),
         ]);
       case LcdScreen.status:
         return Column(mainAxisSize: MainAxisSize.min, children: [
           Text('${v.battery}%', style: TextStyle(fontSize: 46, fontWeight: FontWeight.w800, color: v.battery < 15 ? const Color(0xFFFF2E3A) : const Color(0xFF34D399))),
-          Text(v.charging ? 'Mengisi baterai' : 'Baterai', style: small),
+          Text(v.charging ? tr('Mengisi baterai', 'Charging') : tr('Baterai', 'Battery'), style: small),
           const SizedBox(height: 8),
-          Text('Bluetooth ${v.bluetooth ? 'nyala' : 'mati'}'),
-          Text(v.muted ? 'Senyap' : 'Volume ${v.volume}%'),
+          Text(tr('Bluetooth ${v.bluetooth ? 'nyala' : 'mati'}', 'Bluetooth ${v.bluetooth ? 'on' : 'off'}')),
+          Text(v.muted ? tr('Senyap', 'Muted') : 'Volume ${v.volume}%'),
         ]);
       case LcdScreen.menu:
         final i = v.menuIndex, m = VirtualBotjah.menuItems;
-        final value = ['${v.brightness}%', '${v.volume}%', v.bluetooth ? 'Nyala' : 'Mati', v.asking ? 'Yakin? Ketuk lagi' : '${v.phones} terdaftar', v.muted ? 'Ya' : 'Tidak', 'Buka'][i];
+        final value = ['${v.brightness}%', '${v.volume}%', v.bluetooth ? tr('Nyala', 'On') : tr('Mati', 'Off'), v.asking ? tr('Yakin? Ketuk lagi', 'Sure? Tap again') : tr('${v.phones} terdaftar', '${v.phones} paired'), v.muted ? tr('Ya', 'Yes') : tr('Tidak', 'No'), tr('Buka', 'Open')][i];
         return Column(mainAxisSize: MainAxisSize.min, children: [
           Text(m[(i - 1 + m.length) % m.length], style: small),
           const SizedBox(height: 10),
@@ -103,7 +104,7 @@ class BotjahLcd extends StatelessWidget {
         return Column(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.alarm_rounded, color: Color(0xFFFF2E3A), size: 52),
           Text(v.ringing?.timeLabel ?? '', style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w800)),
-          const Text('Sentuh telinga', style: small),
+          Text(tr('Sentuh telinga', 'Touch an ear'), style: small),
         ]);
       case LcdScreen.face:
         return const SizedBox.shrink();

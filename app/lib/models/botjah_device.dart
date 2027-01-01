@@ -3,13 +3,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../services/ble_types.dart';
 import 'alarm_model.dart';
 import 'dart:convert';
+import '../lang.dart';
 
 enum MoodType {
   idle, happy, veryHappy, sad, angry, annoyed, dizzy,
   confused, sleepy, sleeping, love, walkieRecv, listening, talking,
   // indeks 14+ hanya ada di firmware V4 (ESP32-C3)
   wink, shy, surprised, hungry, drinking,
-  thinking // firmware 4.6
+  thinking, // firmware 4.6
+  eating, thirsty // firmware 4.7
 }
 
 /// Warna, telinga, dan ekor. Urutannya sama dengan LookColor/LookEars/LookTail di firmware.
@@ -25,7 +27,7 @@ class Look {
   }
 
   List<int> get bytes => [1, BotjahDevice.bodyColors.indexOf(color), BotjahDevice.earNames.keys.toList().indexOf(ears), BotjahDevice.tailNames.keys.toList().indexOf(tail)];
-  String get label => 'warna $color, telinga ${BotjahDevice.earNames[ears]!.toLowerCase()}, ${tail.isEmpty ? 'tanpa ekor' : 'ekor ${BotjahDevice.tailNames[tail]!.toLowerCase()}'}';
+  String get label => tr('warna $color, telinga ${BotjahDevice.earNames[ears]!.toLowerCase()}, ${tail.isEmpty ? 'tanpa ekor' : 'ekor ${BotjahDevice.tailNames[tail]!.toLowerCase()}'}', '${BotjahDevice.colorName(color)} body, ${BotjahDevice.earNames[ears]!.toLowerCase()} ears, ${tail.isEmpty ? 'no tail' : '${BotjahDevice.tailNames[tail]!.toLowerCase()} tail'}');
 
   @override
   bool operator ==(Object o) => o is Look && o.color == color && o.ears == ears && o.tail == tail;
@@ -53,9 +55,10 @@ class DeviceInfo {
 class BotjahDevice extends ChangeNotifier {
   static const demoMac = 'DEMO';
   static const bodyColors = ['krem', 'oren', 'abu', 'hitam', 'putih'];
+  static String colorName(String c) => Lang.en ? const {'krem': 'Cream', 'oren': 'Orange', 'abu': 'Gray', 'hitam': 'Black', 'putih': 'White'}[c] ?? c : c;
   static const maxAlarms = 5;
-  static const earNames = {'klasik': 'Kucing', 'mungil': 'Mungil', 'lancip': 'Lancip', 'beruang': 'Beruang', 'kelinci': 'Kelinci'};
-  static const tailNames = {'kucing': 'Kucing', 'beruang': 'Beruang', 'kelinci': 'Kelinci', '': 'Tanpa ekor'};
+  static Map<String, String> get earNames => {'klasik': tr('Kucing', 'Cat'), 'mungil': tr('Mungil', 'Tiny'), 'lancip': tr('Lancip', 'Pointy'), 'beruang': tr('Beruang', 'Bear'), 'kelinci': tr('Kelinci', 'Bunny')};
+  static Map<String, String> get tailNames => {'kucing': tr('Kucing', 'Cat'), 'beruang': tr('Beruang', 'Bear'), 'kelinci': tr('Kelinci', 'Bunny'), '': tr('Tanpa ekor', 'No tail')};
 
   // Device info
   String _name = 'BOTJAH';
@@ -127,26 +130,28 @@ class BotjahDevice extends ChangeNotifier {
 
   static String moodName(MoodType m) {
     switch (m) {
-      case MoodType.happy:      return 'Senang';
-      case MoodType.veryHappy:  return 'Sangat Senang';
-      case MoodType.sad:        return 'Sedih';
-      case MoodType.angry:      return 'Marah';
-      case MoodType.annoyed:    return 'Kesal';
-      case MoodType.dizzy:      return 'Pusing';
-      case MoodType.confused:   return 'Bingung';
-      case MoodType.sleepy:     return 'Ngantuk';
-      case MoodType.sleeping:   return 'Tidur';
-      case MoodType.love:       return 'Sayang';
-      case MoodType.listening:  return 'Mendengar';
-      case MoodType.talking:    return 'Berbicara';
-      case MoodType.walkieRecv: return 'Ada pesan';
-      case MoodType.wink:       return 'Genit';
-      case MoodType.shy:        return 'Malu-malu';
-      case MoodType.surprised:  return 'Kaget';
-      case MoodType.hungry:     return 'Lapar';
-      case MoodType.drinking:   return 'Minum';
-      case MoodType.thinking:   return 'Mikir';
-      default:                  return 'Santai';
+      case MoodType.happy:      return tr('Senang', 'Happy');
+      case MoodType.veryHappy:  return tr('Sangat Senang', 'Very happy');
+      case MoodType.sad:        return tr('Sedih', 'Sad');
+      case MoodType.angry:      return tr('Marah', 'Angry');
+      case MoodType.annoyed:    return tr('Kesal', 'Annoyed');
+      case MoodType.dizzy:      return tr('Pusing', 'Dizzy');
+      case MoodType.confused:   return tr('Bingung', 'Confused');
+      case MoodType.sleepy:     return tr('Ngantuk', 'Sleepy');
+      case MoodType.sleeping:   return tr('Tidur', 'Asleep');
+      case MoodType.love:       return tr('Sayang', 'Loving');
+      case MoodType.listening:  return tr('Mendengar', 'Listening');
+      case MoodType.talking:    return tr('Berbicara', 'Talking');
+      case MoodType.walkieRecv: return tr('Ada pesan', 'Got a message');
+      case MoodType.wink:       return tr('Genit', 'Cheeky');
+      case MoodType.shy:        return tr('Malu-malu', 'Shy');
+      case MoodType.surprised:  return tr('Kaget', 'Surprised');
+      case MoodType.hungry:     return tr('Lapar', 'Hungry');
+      case MoodType.drinking:   return tr('Minum', 'Drinking');
+      case MoodType.thinking:   return tr('Mikir', 'Thinking');
+      case MoodType.eating:     return tr('Makan', 'Eating');
+      case MoodType.thirsty:    return tr('Haus', 'Thirsty');
+      default:                  return tr('Santai', 'Relaxed');
     }
   }
 

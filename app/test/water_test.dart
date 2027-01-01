@@ -5,7 +5,7 @@ import 'package:botjah_app/services/virtual_botjah.dart';
 import 'package:botjah_app/services/water.dart';
 import 'package:botjah_app/widgets/botjah_3d.dart';
 import 'package:botjah_app/widgets/cat_face.dart';
-import 'package:botjah_app/widgets/water_card.dart';
+import 'package:botjah_app/widgets/care_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -75,18 +75,18 @@ void main() {
     final calls = <Map<Object?, Object?>>[];
     final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     m.setMockMethodCallHandler(Notif.channel, (c) async {
-      if (c.method == 'minum') calls.add(c.arguments as Map<Object?, Object?>);
+      if (c.method == 'ingatkan' && (c.arguments as Map)['apa'] == 'minum') calls.add(c.arguments as Map<Object?, Object?>);
       return null;
     });
     final link = await open(t, prefs: {'device_mac': 'DEMO'}, notif: Notif(supported: true));
     expect(calls.last['jam'], isEmpty);
-    expect(calls.last['gelas'], 0);
+    expect(calls.last['jumlah'], 0);
     await reveal(t, find.byTooltip('Tambah segelas'));
     expect(find.text('Kamu belum minum hari ini'), findsOneWidget);
     await t.tap(find.byTooltip('Tambah segelas'));
     await settle(t);
     expect(find.text('Kamu sudah minum 1 dari 8 gelas'), findsOneWidget);
-    expect((link.virtual.mood, calls.last['gelas']), (MoodType.drinking, 1));
+    expect((link.virtual.mood, calls.last['jumlah']), (MoodType.drinking, 1));
     expect(find.descendant(of: find.byType(WaterCard), matching: find.byType(CatFace)), findsOneWidget);
 
     await t.tap(find.text('Ingatkan aku minum'));
@@ -109,7 +109,7 @@ void main() {
 
     await t.tap(find.byTooltip('Kurangi segelas'));
     await settle(t);
-    expect(calls.last['gelas'], 0);
+    expect(calls.last['jumlah'], 0);
     final p = read<Progress>(t);
     p.record(Act.water, 7);
     await settle(t);

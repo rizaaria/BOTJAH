@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../services/progress.dart';
 import '../theme.dart';
 import '../widgets/ui.dart';
+import '../lang.dart';
 
 IconData actIcon(Act a) => switch (a) {
       Act.pet => Icons.back_hand_rounded,
@@ -15,6 +16,7 @@ IconData actIcon(Act a) => switch (a) {
       Act.lesson => Icons.lightbulb_rounded,
       Act.moodCheck => Icons.mood_rounded,
       Act.water => Icons.water_drop_rounded,
+      Act.eat => Icons.restaurant_rounded,
       Act.focus => Icons.timer_rounded,
       Act.alarm => Icons.alarm_rounded,
       Act.guess || Act.guessPerfect => Icons.extension_rounded,
@@ -34,7 +36,7 @@ class MissionsScreen extends StatelessWidget {
     final p = context.watch<Progress>();
     final now = DateTime.now(), left = DateTime(now.year, now.month, now.day + 1).difference(now);
     return Scaffold(
-      appBar: AppBar(title: const Text('Misi')),
+      appBar: AppBar(title: Text(tr('Misi', 'Missions'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
         Panel(
           color: AppColors.ink,
@@ -50,8 +52,8 @@ class MissionsScreen extends StatelessWidget {
               Icon(Icons.local_fire_department_rounded, color: p.streakSafe ? AppColors.sun : const Color(0xFF9B95BD), size: 34),
               const SizedBox(width: 6),
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${p.streak} hari', style: const TextStyle(color: Colors.white, fontSize: 18, height: 1.1, fontWeight: FontWeight.w900)),
-                Text('Terbaik ${p.bestStreak}', style: const TextStyle(color: Color(0xFFD9D5F2), fontSize: 13)),
+                Text(tr('${p.streak} hari', '${p.streak} ${p.streak == 1 ? 'day' : 'days'}'), style: const TextStyle(color: Colors.white, fontSize: 18, height: 1.1, fontWeight: FontWeight.w900)),
+                Text(tr('Terbaik ${p.bestStreak}', 'Best ${p.bestStreak}'), style: const TextStyle(color: Color(0xFFD9D5F2), fontSize: 13)),
               ]),
             ]),
             const SizedBox(height: 14),
@@ -60,12 +62,12 @@ class MissionsScreen extends StatelessWidget {
             Text(_next(p), style: const TextStyle(color: Color(0xFFD9D5F2), fontSize: 13)),
           ]),
         ),
-        Heading('Hari ini', trailing: Text('Ganti dalam ${left.inHours} jam ${left.inMinutes % 60} mnt', style: const TextStyle(fontSize: 13, color: AppColors.ink2))),
+        Heading(tr('Hari ini', 'Today'), trailing: Text(tr('Ganti dalam ${left.inHours} jam ${left.inMinutes % 60} mnt', 'New in ${left.inHours} h ${left.inMinutes % 60} min'), style: const TextStyle(fontSize: 13, color: AppColors.ink2))),
         for (final q in p.daily) Padding(padding: const EdgeInsets.only(bottom: 8), child: _QuestTile(q)),
         _Bonus(p),
-        const Heading('Minggu ini'),
+        Heading(tr('Minggu ini', 'This week')),
         for (final q in p.weekly) Padding(padding: const EdgeInsets.only(bottom: 8), child: _QuestTile(q)),
-        Heading('Lencana', trailing: Text('${p.owned.length} dari ${badges.length}', style: const TextStyle(fontSize: 13, color: AppColors.ink2))),
+        Heading(tr('Lencana', 'Badges'), trailing: Text(tr('${p.owned.length} dari ${badges.length}', '${p.owned.length} of ${badges.length}'), style: const TextStyle(fontSize: 13, color: AppColors.ink2))),
         Panel(
           padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
           child: LayoutBuilder(
@@ -77,9 +79,9 @@ class MissionsScreen extends StatelessWidget {
   }
 
   static String _next(Progress p) {
-    if (p.maxed) return 'Level tertinggi. Kamu dan BOTJAH tak terpisahkan.';
+    if (p.maxed) return tr('Level tertinggi. Kamu dan BOTJAH tak terpisahkan.', 'Top level. You and BOTJAH are inseparable.');
     final b = Backdrop.all.where((b) => b.level > p.level).firstOrNull;
-    return '${p.levelEnd - p.xp} XP lagi ke level ${p.level + 1}.${b == null ? '' : ' Latar ${b.name} terbuka di level ${b.level}.'}';
+    return tr('${p.levelEnd - p.xp} XP lagi ke level ${p.level + 1}.${b == null ? '' : ' Latar ${b.name} terbuka di level ${b.level}.'}', '${p.levelEnd - p.xp} XP to level ${p.level + 1}.${b == null ? '' : ' ${b.name} backdrop unlocks at level ${b.level}.'}');
   }
 }
 
@@ -108,7 +110,7 @@ class _QuestTile extends StatelessWidget {
             Text(q.title, style: TextStyle(fontSize: 15, height: 1.25, fontWeight: FontWeight.w700, color: got ? AppColors.ink2 : AppColors.ink)),
             const SizedBox(height: 5),
             if (got)
-              Text('Dapat ${q.xp} XP', style: const TextStyle(fontSize: 13, color: AppColors.ok, fontWeight: FontWeight.w700))
+              Text(tr('Dapat ${q.xp} XP', 'Got ${q.xp} XP'), style: const TextStyle(fontSize: 13, color: AppColors.ok, fontWeight: FontWeight.w700))
             else
               Row(children: [
                 Expanded(child: Bar(n / q.target, height: 7, color: done ? AppColors.sun : AppColors.accent)),
@@ -128,9 +130,9 @@ class _QuestTile extends StatelessWidget {
           Text('${q.xp} XP', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.ink2)),
           if (canSwap)
             IconButton(
-              tooltip: 'Tukar misi',
+              tooltip: tr('Tukar misi', 'Swap mission'),
               icon: const Icon(Icons.refresh_rounded, color: AppColors.ink3),
-              onPressed: () => toast(context, p.swap(q) ? 'Misi ditukar. Jatah tukar kembali besok.' : 'Tidak ada misi pengganti di kelompok ini.'),
+              onPressed: () => toast(context, p.swap(q) ? tr('Misi ditukar. Jatah tukar kembali besok.', 'Mission swapped. You can swap again tomorrow.') : tr('Tidak ada misi pengganti di kelompok ini.', 'No replacement mission in this group.')),
             ),
         ],
       ]),
@@ -148,7 +150,7 @@ class _Bonus extends StatelessWidget {
         child: Row(children: [
           const Icon(Icons.redeem_rounded, color: AppColors.ink),
           const SizedBox(width: 12),
-          Expanded(child: Text(p.bonusClaimed ? 'Bonus hari ini sudah diambil' : 'Bonus bila kelima misi selesai', style: const TextStyle(fontWeight: FontWeight.w700))),
+          Expanded(child: Text(p.bonusClaimed ? tr('Bonus hari ini sudah diambil', 'Today\'s bonus collected') : tr('Bonus bila kelima misi selesai', 'Bonus when all five are done'), style: const TextStyle(fontWeight: FontWeight.w700))),
           if (p.allClaimed && !p.bonusClaimed)
             FilledButton(onPressed: p.claimBonus, child: const Text('+${Progress.allBonus} XP'))
           else

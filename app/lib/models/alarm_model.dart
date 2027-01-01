@@ -1,3 +1,4 @@
+import '../lang.dart';
 class AlarmModel {
   final int slot;        // 0-4
   final int hour;
@@ -38,13 +39,13 @@ class AlarmModel {
   }
 
   String get daysLabel {
-    const names = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    final names = shortDays;
     final days = <String>[];
     for (int i = 0; i < 7; i++) {
       if (daysMask & (1 << i) != 0) days.add(names[i]);
     }
-    if (days.length == 7) return 'Setiap hari';
-    if (days.isEmpty) return 'Tidak ada hari';
+    if (days.length == 7) return tr('Setiap hari', 'Every day');
+    if (days.isEmpty) return tr('Tidak ada hari', 'No days');
     return days.join(', ');
   }
 }

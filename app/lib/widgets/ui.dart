@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../lang.dart';
 import '../models/botjah_device.dart';
 import '../theme.dart';
 import 'cat_face.dart';
@@ -181,7 +182,7 @@ void toastOn(ScaffoldMessengerState m, String text, {IconData? icon}) => m
     ]),
   ));
 
-Future<String?> askText(BuildContext context, {required String title, String initial = '', String? hint, String ok = 'Simpan', int max = 60, String? note}) {
+Future<String?> askText(BuildContext context, {required String title, String initial = '', String? hint, String? ok, int max = 60, String? note}) {
   final c = TextEditingController(text: initial);
   return showDialog<String>(
     context: context,
@@ -192,8 +193,8 @@ Future<String?> askText(BuildContext context, {required String title, String ini
         TextField(controller: c, autofocus: true, maxLength: max, decoration: InputDecoration(hintText: hint), onSubmitted: (v) => Navigator.pop(d, v.trim())),
       ]),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(d), child: const Text('Batal')),
-        FilledButton(onPressed: () => Navigator.pop(d, c.text.trim()), child: Text(ok)),
+        TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Batal', 'Cancel'))),
+        FilledButton(onPressed: () => Navigator.pop(d, c.text.trim()), child: Text(ok ?? tr('Simpan', 'Save'))),
       ],
     ),
   );
@@ -206,7 +207,7 @@ Future<bool> confirm(BuildContext context, {required String title, required Stri
         title: Text(title),
         content: Text(body, style: const TextStyle(color: AppColors.ink2)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Batal')),
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Batal', 'Cancel'))),
           FilledButton(style: FilledButton.styleFrom(backgroundColor: AppColors.pink, foregroundColor: Colors.white), onPressed: () => Navigator.pop(d, true), child: Text(ok)),
         ],
       ),
@@ -218,10 +219,28 @@ Future<TimeOfDay?> pickTime(BuildContext context, TimeOfDay initial, {required S
       context: context,
       initialTime: initial,
       helpText: title,
-      cancelText: 'Batal',
-      confirmText: 'Simpan',
-      hourLabelText: 'Jam',
-      minuteLabelText: 'Menit',
-      errorInvalidText: 'Jam tidak valid',
+      cancelText: tr('Batal', 'Cancel'),
+      confirmText: tr('Simpan', 'Save'),
+      hourLabelText: tr('Jam', 'Hour'),
+      minuteLabelText: tr('Menit', 'Minute'),
+      errorInvalidText: tr('Jam tidak valid', 'Invalid time'),
       builder: (c, child) => MediaQuery(data: MediaQuery.of(c).copyWith(alwaysUse24HourFormat: true), child: child!),
     );
+
+Future<void> pickLanguage(BuildContext context) async {
+  final v = await showDialog<String>(
+    context: context,
+    builder: (d) => SimpleDialog(title: Text(tr('Bahasa', 'Language')), children: [
+      for (final e in Lang.names.entries)
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(d, e.key),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          child: Row(children: [
+            Expanded(child: Text(e.value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+            if (e.key == Lang.code) const Icon(Icons.check_rounded, color: AppColors.accent),
+          ]),
+        ),
+    ]),
+  );
+  if (v != null) await Lang.i.set(v);
+}

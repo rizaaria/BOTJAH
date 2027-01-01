@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets/ui.dart';
 import 'contacts_screen.dart';
 import 'friends_screen.dart';
+import '../lang.dart';
 
 class FriendChatScreen extends StatefulWidget {
   final String id;
@@ -52,14 +53,14 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
   }
 
   void _walkie(Friend f) {
-    if (!context.read<BotjahLink>().isConnected) return toast(context, 'Hubungkan BOTJAH dulu. Suara direkam lewat mic-nya.');
+    if (!context.read<BotjahLink>().isConnected) return toast(context, tr('Hubungkan BOTJAH dulu. Suara direkam lewat mic-nya.', 'Connect BOTJAH first. Voice is recorded with its mic.'));
     setState(() => _s.walkieTo = _s.walkieTo == f.id ? null : f.id);
   }
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<Social>(), f = s.friends.where((f) => f.id == widget.id).firstOrNull;
-    if (f == null) return Scaffold(appBar: AppBar(), body: const Center(child: Text('Teman ini sudah tidak ada di daftarmu.')));
+    if (f == null) return Scaffold(appBar: AppBar(), body: Center(child: Text(tr('Teman ini sudah tidak ada di daftarmu.', 'This friend is no longer on your list.'))));
     final msgs = s.messages(f), waiting = s.walkieTo == f.id;
     final (lv, v) = f.bondLevel;
     return Scaffold(
@@ -77,7 +78,7 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
         ])),
         actions: [
           PopupMenuButton<String>(
-            tooltip: 'Lainnya',
+            tooltip: tr('Lainnya', 'More'),
             color: AppColors.card,
             onSelected: (x) async {
               if (x == 'profile') return openProfile(context, f);
@@ -87,10 +88,10 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
               if (await askRemoveFriend(context, f)) nav.popUntil((r) => r.isFirst);
             },
             itemBuilder: (_) => [
-              const PopupMenuItem(value: 'profile', child: Text('Lihat profil')),
-              if (f.couple == CoupleState.none && s.partner == null) const PopupMenuItem(value: 'couple', child: Text('Ajak jadi pasangan')),
-              if (f.couple == CoupleState.active) const PopupMenuItem(value: 'end', child: Text('Akhiri status pasangan')),
-              const PopupMenuItem(value: 'remove', child: Text('Hapus teman')),
+              PopupMenuItem(value: 'profile', child: Text(tr('Lihat profil', 'View profile'))),
+              if (f.couple == CoupleState.none && s.partner == null) PopupMenuItem(value: 'couple', child: Text(tr('Ajak jadi pasangan', 'Invite as partner'))),
+              if (f.couple == CoupleState.active) PopupMenuItem(value: 'end', child: Text(tr('Akhiri status pasangan', 'End partner status'))),
+              PopupMenuItem(value: 'remove', child: Text(tr('Hapus teman', 'Remove friend'))),
             ],
           ),
         ],
@@ -103,13 +104,13 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
             const SizedBox(width: 10),
             Expanded(child: Bar(v)),
             const SizedBox(width: 10),
-            Text(lv < 5 ? Friend.bondNames[lv] : 'Puncak', style: const TextStyle(fontSize: 13, color: AppColors.ink2)),
+            Text(lv < 5 ? Friend.bondNames[lv] : tr('Puncak', 'Max'), style: const TextStyle(fontSize: 13, color: AppColors.ink2)),
           ]),
         ),
         if (f.couple == CoupleState.asked) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 10), child: CoupleAsk(f)),
         Expanded(
           child: msgs.isEmpty
-              ? Center(child: Padding(padding: const EdgeInsets.all(32), child: Text('Sapa ${f.name} duluan. Pesanmu muncul di layar BOTJAH-nya.', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.ink2))))
+              ? Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(tr('Sapa ${f.name} duluan. Pesanmu muncul di layar BOTJAH-nya.', 'Say hi to ${f.name} first. Your message appears on their BOTJAH screen.'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.ink2))))
               : ListView.builder(reverse: true, padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), itemCount: msgs.length, itemBuilder: (_, i) => _Bubble(msgs[msgs.length - 1 - i], f)),
         ),
         if (waiting)
@@ -119,8 +120,8 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
             child: Row(children: [
               const Icon(Icons.graphic_eq_rounded, color: AppColors.teal),
               const SizedBox(width: 10),
-              Expanded(child: Text('Tahan telinga kanan BOTJAH dan bicara. Suaranya dikirim ke ${f.name}.', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.teal))),
-              if (context.read<BotjahLink>().demo) TextButton(onPressed: () => _sample(f), child: const Text('Kirim contoh')) else IconButton(tooltip: 'Batal', onPressed: () => _walkie(f), icon: const Icon(Icons.close_rounded)),
+              Expanded(child: Text(tr('Tahan telinga kanan BOTJAH dan bicara. Suaranya dikirim ke ${f.name}.', 'Hold BOTJAH\'s right ear and talk. The voice is sent to ${f.name}.'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.teal))),
+              if (context.read<BotjahLink>().demo) TextButton(onPressed: () => _sample(f), child: Text(tr('Kirim contoh', 'Send a sample'))) else IconButton(tooltip: tr('Batal', 'Cancel'), onPressed: () => _walkie(f), icon: const Icon(Icons.close_rounded)),
             ]),
           ),
         SafeArea(
@@ -128,8 +129,8 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 8, 12, 10),
             child: Row(children: [
-              IconButton(tooltip: 'Kirim pelukan', onPressed: () => s.sendAction(f, 'hug'), icon: const Icon(Icons.favorite_rounded, color: AppColors.pink)),
-              IconButton(tooltip: 'Kirim suara', onPressed: () => _walkie(f), icon: Icon(Icons.graphic_eq_rounded, color: waiting ? AppColors.accent : AppColors.teal)),
+              IconButton(tooltip: tr('Kirim pelukan', 'Send a hug'), onPressed: () => s.sendAction(f, 'hug'), icon: const Icon(Icons.favorite_rounded, color: AppColors.pink)),
+              IconButton(tooltip: tr('Kirim suara', 'Send voice'), onPressed: () => _walkie(f), icon: Icon(Icons.graphic_eq_rounded, color: waiting ? AppColors.accent : AppColors.teal)),
               Expanded(
                 child: TextField(
                   key: const ValueKey('pesan-teman'),
@@ -138,11 +139,11 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
                   maxLines: 4,
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => _send(f),
-                  decoration: const InputDecoration(hintText: 'Tulis pesan', contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                  decoration: InputDecoration(hintText: tr('Tulis pesan', 'Write a message'), contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
                 ),
               ),
               const SizedBox(width: 8),
-              IconButton.filled(tooltip: 'Kirim', onPressed: () => _send(f), icon: const Icon(Icons.send_rounded), style: IconButton.styleFrom(backgroundColor: AppColors.sun, foregroundColor: AppColors.ink, fixedSize: const Size(48, 48))),
+              IconButton.filled(tooltip: tr('Kirim', 'Send'), onPressed: () => _send(f), icon: const Icon(Icons.send_rounded), style: IconButton.styleFrom(backgroundColor: AppColors.sun, foregroundColor: AppColors.ink, fixedSize: const Size(48, 48))),
             ]),
           ),
         ),
@@ -187,11 +188,11 @@ class _Bubble extends StatelessWidget {
                 : m.kind == 'voice'
                     ? Row(mainAxisSize: MainAxisSize.min, children: [
                         IconButton(
-                          tooltip: 'Putar suara',
+                          tooltip: tr('Putar suara', 'Play voice'),
                           icon: Icon(Icons.play_circle_fill_rounded, size: 32, color: fg),
                           onPressed: () async {
                             final sm = ScaffoldMessenger.of(context);
-                            if (!await context.read<Inbox>().play(m.voice!)) toastOn(sm, 'Suara tidak bisa diputar di perangkat ini.');
+                            if (!await context.read<Inbox>().play(m.voice!)) toastOn(sm, tr('Suara tidak bisa diputar di perangkat ini.', 'Voice cannot be played on this device.'));
                           },
                         ),
                         Text('${(m.voice!.duration.inMilliseconds / 1000).toStringAsFixed(1)} detik', style: TextStyle(color: fg, fontWeight: FontWeight.w700)),
@@ -199,7 +200,7 @@ class _Bubble extends StatelessWidget {
                     : Text(m.text, style: TextStyle(color: fg)),
           ),
           const SizedBox(height: 2),
-          Text('${two(m.at.hour)}:${two(m.at.minute)}${m.me ? m.delivered ? ' · Sampai' : ' · Menunggu ${f.name} aktif' : ''}', style: const TextStyle(fontSize: 12, color: AppColors.ink3)),
+          Text(tr('${two(m.at.hour)}:${two(m.at.minute)}${m.me ? m.delivered ? ' · Sampai' : ' · Menunggu ${f.name} aktif' : ''}', '${two(m.at.hour)}:${two(m.at.minute)}${m.me ? m.delivered ? ' · Delivered' : ' · Waiting for ${f.name}' : ''}'), style: const TextStyle(fontSize: 12, color: AppColors.ink3)),
         ]),
       ),
     );

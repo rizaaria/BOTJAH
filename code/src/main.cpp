@@ -18,7 +18,9 @@ MoodEngine          mood;
 MenuSystem          menu;
 NotificationManager notif;
 OtaManager          ota;
-WaterReminder       water;
+DailyReminder       water("minum", WATER_SYNC, WATER_GOAL), meals("makan", MEAL_SYNC, MEAL_GOAL);
+bool g_english = false;
+RTC_DATA_ATTR static time_t s_hungryAt = 0, s_thirstyAt = 0;     // 0 = tidak pernah
 
 AppState state = STATE_FACE;
 static uint32_t lastActivity = 0, ringStart = 0, recordStart = 0, settingsChanged = 0;
@@ -40,6 +42,7 @@ static void loadSettings() {
     audio.setVolume(p.getUChar("volume", 60));
     audio.setMuted(p.getBool("senyap", false));
     ble.setOn(p.getBool("ble", true));
+    g_english = p.getBool("inggris", false);
     uint8_t l[3];
     if (p.getBytesLength("bentuk") == 3 && p.getBytes("bentuk", l, 3) == 3 && lookValid(l)) memcpy(look, l, 3);
     p.end();
@@ -52,6 +55,7 @@ static void saveSettings() {
     p.putUChar("volume", audio.volume());
     p.putBool("senyap", audio.muted());
     p.putBool("ble", ble.isOn());
+    p.putBool("inggris", g_english);
     p.end();
 }
 
@@ -162,10 +166,28 @@ void onShake() {
 
 // ── Perintah dari aplikasi ───────────────────────────────────
 static int32_t secondsToAlarm() { return rtc.valid() ? alarms.secondsToNext(rtc.now()) : -1; }
-/// Alarm atau pengingat minum, mana yang lebih dulu
+/// Alarm atau pengingat, mana yang lebih dulu
 static int32_t secondsToWake() {
-    const int32_t a = secondsToAlarm(), w = rtc.valid() ? water.secondsToNext(rtc.now()) : -1;
-    return a < 0 ? w : w < 0 ? a : min(a, w);
+    int32_t best = secondsToAlarm();
+    if (!rtc.valid()) return best;
+    for (const int32_t s : {water.secondsToNext(rtc.now()), meals.secondsToNext(rtc.now())}) if (s >= 0 && (best < 0 || s < best)) best = s;
+    return best;
+}
+
+/// Wajah lapar atau haus menurut catatan di aplikasi; bergantian tiap 10 detik bila dua-duanya.
+FaceExpressionType wanting() {
+    if (!rtc.valid()) return EXPR_COUNT;
+    const time_t t = time(nullptr);
+    const bool h = s_hungryAt && t >= s_hungryAt, w = s_thirstyAt && t >= s_thirstyAt;
+    return h && (!w || t / 10 % 2 == 0) ? EXPR_HUNGRY : w ? EXPR_THIRSTY : EXPR_COUNT;
+}
+
+static void setNeeds(const uint8_t* d, size_t n) {
+    if (n != 5 || !rtc.valid()) return;
+    const uint16_t h = d[1] << 8 | d[2], w = d[3] << 8 | d[4];
+    const time_t t = time(nullptr);
+    s_hungryAt = h == 0xFFFF ? 0 : t + h * 60;
+    s_thirstyAt = w == 0xFFFF ? 0 : t + w * 60;
 }
 
 static void startUpdate(const BleEvent& e) {
@@ -237,20 +259,21 @@ void onBle(const BleEvent& e) {
             if (!ringing) { state = STATE_FACE; audio.play(SOUND_NOTIF); }
             break;
         case BLE_EV_COUPLE: {
-            if (!e.len || e.data[0] > AI_FAILED) break;
-            if (e.data[0] >= AI_THINKING) { onAi(e); break; }
+            if (!e.len || e.data[0] > PET_EAT) break;
+            if (e.data[0] >= AI_THINKING && e.data[0] <= AI_FAILED) { onAi(e); break; }
             touchActivity();
-            if (e.data[0] == 3) {       // [3, gelas hari ini]: pemiliknya minum, BOTJAH ikut minum
-                if (e.len > 1) water.setGlasses(e.data[1], rtc.now());
+            if (e.data[0] == 3 || e.data[0] == PET_EAT) {       // [3, gelas hari ini]: pemiliknya minum, BOTJAH ikut minum
+                const bool eat = e.data[0] == PET_EAT;
+                if (e.len > 1) (eat ? meals : water).setCount(e.data[1], rtc.now());
                 notif.dismiss();
-                mood.force(EXPR_DRINKING, DRINK_MS, EXPR_HAPPY, 2000);
-                if (!ringing) { state = STATE_FACE; audio.play(SOUND_DRINK); }
+                mood.force(eat ? EXPR_EATING : EXPR_DRINKING, DRINK_MS, EXPR_HAPPY, 2000);
+                if (!ringing) { state = STATE_FACE; audio.play(eat ? SOUND_EAT : SOUND_DRINK); }
                 break;
             }
             if (e.data[0] < 3) {        // [0 peluk | 1 cubit | 2 kangen, nama pengirim...]
-                static const char* did[] = {"memelukmu", "mencubitmu", "kangen kamu"};
+                const char* did[] = {TR("memelukmu", "hugged you"), TR("mencubitmu", "pinched you"), TR("kangen kamu", "misses you")};
                 const String from = NotificationManager::clean(e.data + 1, e.len - 1);
-                notif.push(from.length() ? from : String("Pasanganmu"), did[e.data[0]]);
+                notif.push(from.length() ? from : String(TR("Pasanganmu", "Your partner")), did[e.data[0]]);
             }
             switch (e.data[0]) {
                 case 0:  mood.force(EXPR_LOVE, NOTIF_DISPLAY_MS); break;
@@ -271,10 +294,14 @@ void onBle(const BleEvent& e) {
             break;
         case BLE_EV_ALARM:
             if (e.len && e.data[0] == WATER_SYNC) water.sync(e.data, e.len, rtc.now());
+            else if (e.len && e.data[0] == MEAL_SYNC) meals.sync(e.data, e.len, rtc.now());
+            else if (e.len && e.data[0] == NEEDS_SYNC) setNeeds(e.data, e.len);
             else alarms.syncFromData(e.data, e.len);
             break;
-        case BLE_EV_SETTINGS:   // [kecerahan, volume], 255 = tidak diubah
+        case BLE_EV_SETTINGS:   // [kecerahan, volume, 1 = Inggris (boleh tidak ada)], 255 = tidak diubah
             if (e.len < 2) break;
+            if (e.len > 2) g_english = e.data[2] == 1;
+            if (e.data[0] == 255 && e.data[1] == 255) { settingsDirty(); break; }     // hanya bahasa
             if (e.data[0] != 255) brightness = constrain((int)e.data[0], 5, 100);
             if (e.data[1] != 255) audio.setVolume(e.data[1]);
             touchActivity();
@@ -315,20 +342,24 @@ static void checkAlarm(uint32_t now) {
     audio.play((Sound)(SOUND_ALARM_1 + alarms.get(slot).tone), true);
 }
 
-/// Waktunya minum. Menunggu bila alarm berbunyi atau sedang merekam.
-static void checkWater() {
-    static bool due = false;
+/// Waktunya makan atau minum. Menunggu bila alarm berbunyi, sedang merekam, atau pengingat lain masih tampil.
+static void checkReminders() {
+    static bool thirst = false, meal = false;
     if (!rtc.valid()) return;
-    if (water.check(rtc.now())) due = true;
-    if (!due || state == STATE_ALARM_ACTIVE || recordStart) return;
-    due = false;
-    char b[32];
-    const int n = water.glasses(rtc.now());
-    if (n) snprintf(b, sizeof(b), "Kamu sudah %d dari %d gelas", n, WATER_GOAL);
-    else strcpy(b, "Yuk, gelas pertamamu!");
+    if (water.check(rtc.now())) thirst = true;
+    if (meals.check(rtc.now())) meal = true;
+    if ((!thirst && !meal) || state == STATE_ALARM_ACTIVE || recordStart || notif.active()) return;
+    const bool eat = meal;
+    (eat ? meal : thirst) = false;
+    char b[40];
+    const int n = (eat ? meals : water).count(rtc.now());
+    if (eat && n) snprintf(b, sizeof(b), TR("Kamu sudah makan %d dari %d kali", "You had %d of %d meals"), n, MEAL_GOAL);
+    else if (eat) strcpy(b, TR("Yuk, makan dulu!", "Let's eat!"));
+    else if (n) snprintf(b, sizeof(b), TR("Kamu sudah %d dari %d gelas", "You had %d of %d glasses"), n, WATER_GOAL);
+    else strcpy(b, TR("Yuk, gelas pertamamu!", "Your first glass!"));
     touchActivity();
     state = STATE_FACE;
-    notif.push("Waktunya minum", b);
+    notif.push(eat ? TR("Waktunya makan", "Time to eat") : TR("Waktunya minum", "Time to drink"), b);
     mood.force(EXPR_VERY_HAPPY, notif.duration());
     audio.play(SOUND_NOTIF);
 }
@@ -370,10 +401,10 @@ void drawFrame(uint32_t now) {
             switch (menu.selected()) {
                 case MENU_BRIGHTNESS: snprintf(v, sizeof(v), "%d%%", brightness); break;
                 case MENU_VOLUME:     snprintf(v, sizeof(v), "%d%%", audio.volume()); break;
-                case MENU_BLE:        strcpy(v, ble.isOn() ? "Nyala" : "Mati"); break;
-                case MENU_PHONES:     if (menu.asking()) strcpy(v, "Yakin? Ketuk lagi"); else snprintf(v, sizeof(v), "%d terdaftar", ble.phones()); break;
-                case MENU_MUTE:       strcpy(v, audio.muted() ? "Ya" : "Tidak"); break;
-                default:              strcpy(v, "Buka"); break;
+                case MENU_BLE:        strcpy(v, ble.isOn() ? TR("Nyala", "On") : TR("Mati", "Off")); break;
+                case MENU_PHONES:     if (menu.asking()) strcpy(v, TR("Yakin? Ketuk lagi", "Sure? Tap again")); else snprintf(v, sizeof(v), TR("%d terdaftar", "%d paired"), ble.phones()); break;
+                case MENU_MUTE:       strcpy(v, audio.muted() ? TR("Ya", "Yes") : TR("Tidak", "No")); break;
+                default:              strcpy(v, TR("Buka", "Open")); break;
             }
             Screens::menu(c, menu.selected(), v);
             break;
@@ -404,7 +435,7 @@ static void render(uint32_t now, uint32_t idle) {
     }
     key = key * 31 + state;
     key = key * 31 + (notif.active() ? notif.serial() + 1 + notif.page(now) * 256 : 0);
-    key = key * 31 + menu.selected() + brightness * 7 + audio.volume() * 11 + audio.muted() * 13 + ble.isOn() * 17 + menu.asking() * 19;
+    key = key * 31 + menu.selected() + brightness * 7 + audio.volume() * 11 + audio.muted() * 13 + g_english * 23 + ble.isOn() * 17 + menu.asking() * 19;
     if (pairCode >= 0 && state != STATE_ALARM_ACTIVE) key = 0x0C000000 + pairCode;
     if (ota.active()) key = 0x07A00000 + ota.percent();
     if (key == lastKey && !first) return;
@@ -424,6 +455,7 @@ void setup() {
     rtc.update();
     alarms.begin();
     water.begin();
+    meals.begin();
 
     // Bangun sebentar karena waktu alarm: bila masih lama, tidur lagi tanpa menyalakan layar
     if (Power::wokeByTimer() && rtc.valid()) {
@@ -465,7 +497,7 @@ void tick() {
     if (ota.active()) { touchActivity(); render(now, 0); return; }
 
     static uint32_t lastClock = 0;
-    if (now - lastClock >= 200) { lastClock = now; rtc.update(); checkAlarm(now); checkWater(); }
+    if (now - lastClock >= 200) { lastClock = now; rtc.update(); checkAlarm(now); checkReminders(); }
 
     if (recordStart && now - recordStart >= RECORD_MAX_MS) stopRecording();
     ble.update(now);
@@ -475,7 +507,7 @@ void tick() {
     notif.update(now);
 
     const uint32_t idle = millis() - lastActivity;
-    mood.update(now, idle, battery.percent(), rtc.valid() ? rtc.now().tm_hour : -1);
+    mood.update(now, idle, battery.percent(), rtc.valid() ? rtc.now().tm_hour : -1, wanting());
     managePower(idle);
 
     // Kabari aplikasi hanya bila ada yang berubah

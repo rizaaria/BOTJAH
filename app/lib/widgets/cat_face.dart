@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../models/botjah_device.dart';
 import '../services/performa.dart';
+import '../lang.dart';
 
 /// Wajah kucing 240x240 seperti di LCD bulat. Gambar dan koordinatnya sama
 /// dengan Ekspresi/lcd_kucing/gen_ekspresi.py, ditambah animasi.
@@ -26,7 +27,7 @@ class _CatFaceState extends State<CatFace> with WidgetsBindingObserver {
 
   double _start = 0; // detik saat ekspresi ini mulai
 
-  static const _calm = {MoodType.idle, MoodType.happy, MoodType.sleepy, MoodType.sleeping, MoodType.annoyed, MoodType.confused, MoodType.shy, MoodType.hungry, MoodType.sad, MoodType.surprised};
+  static const _calm = {MoodType.idle, MoodType.happy, MoodType.sleepy, MoodType.sleeping, MoodType.annoyed, MoodType.confused, MoodType.shy, MoodType.hungry, MoodType.thirsty, MoodType.sad, MoodType.surprised};
 
   /// Jeda gambar berikutnya: pelan saat tenang, rapat saat berkedip atau bergerak lincah.
   Duration get _step {
@@ -95,7 +96,7 @@ class _CatFaceState extends State<CatFace> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Wajah BOTJAH: ${widget.mood.name}',
+      label: tr('Wajah BOTJAH: ${widget.mood.name}', 'BOTJAH\'s face: ${BotjahDevice.moodName(widget.mood)}'),
       child: RepaintBoundary(
         child: CustomPaint(size: Size.square(widget.size), painter: CatFacePainter(widget.mood, _still ? null : _clock, _start)),
       ),
@@ -545,6 +546,31 @@ class CatFacePainter extends CustomPainter {
         _f('M${120 - h} ${top}H${120 + h}L136 217H104Z', _blue);
         _s(glass, w: 3.5);
         _s('M120 161V215', c: _pinkSoft, w: 5);
+      case MoodType.eating: // gigitan dan kunyahannya sama dengan FaceEngine.cpp
+        final t = (_t - start) % 60, bite = anim == null ? 1 : (t / .7).floor().clamp(0, 4), open = anim == null || (bite < 4 && (t / .175).floor().isEven);
+        _whiskers(-4);
+        for (final x in const [_l, _r]) {
+          _s('M${x - 27} 108Q$x 60 ${x + 27} 108', w: 7);
+        }
+        _blush(o: 1);
+        _nose();
+        open ? _openMouth(w: 13, h: 12) : _omega(w: 12, h: 7);
+        if (bite < 4) {
+          _f('M120 184Q127 184 131 191L143 211Q148 222 136 222H104Q92 222 97 211L109 191Q113 184 120 184Z', _white);
+          _f('M111 207H129V222H111Z', _dark);
+          for (final (i, (x, y)) in const [(140.0, 194.0), (101.0, 192.0), (121.0, 186.0)].indexed) {
+            if (i < bite) _el(x, y, 15, 14, const Color(0xFF000000));
+          }
+        }
+      case MoodType.thirsty:
+        _whiskers(-4);
+        _eyes(dy: 5, p: 1.05);
+        _at(120, 40 + (anim == null ? 0 : _wave(.5) * 3), () {
+          _f('M0 -19Q14 -1 14 7Q14 21 0 21Q-14 21 -14 7Q-14 -1 0 -19Z', _blue, stroke: _white, w: 3);
+        });
+        _blush();
+        _nose();
+        _omega(w: 14);
       case MoodType.thinking: // lirikan dan titiknya sama dengan FaceEngine.cpp
         final t = (_t - start) % 60;
         _whiskers();

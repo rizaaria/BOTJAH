@@ -8,7 +8,7 @@ void MoodEngine::force(FaceExpressionType e, uint32_t ms, FaceExpressionType the
     _forced = true;
 }
 
-void MoodEngine::update(uint32_t now, uint32_t idle, uint8_t battery, int hour) {
+void MoodEngine::update(uint32_t now, uint32_t idle, uint8_t battery, int hour, FaceExpressionType want) {
     if (_forced) {
         if ((int32_t)(_until - now) > 0) return;
         if (_then != EXPR_COUNT) { force(_then, _thenMs); return; }
@@ -20,7 +20,7 @@ void MoodEngine::update(uint32_t now, uint32_t idle, uint8_t battery, int hour) 
     else if (battery < 5) _mood = EXPR_SAD;
     else if (battery < 15) _mood = EXPR_HUNGRY;
     else {
-        _mood = EXPR_IDLE;
+        _mood = want == EXPR_COUNT ? EXPR_IDLE : want;
         if ((int32_t)(now - _nextPlay) >= 0) {      // sesekali berekspresi sendiri biar hidup
             static const FaceExpressionType play[] = {EXPR_HAPPY, EXPR_WINK, EXPR_SHY, EXPR_CONFUSED, EXPR_HAPPY};
             force(play[random(5)], 1800);

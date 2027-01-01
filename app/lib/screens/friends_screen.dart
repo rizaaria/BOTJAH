@@ -12,14 +12,15 @@ import '../widgets/ui.dart';
 import 'contacts_screen.dart';
 import 'couple_screen.dart';
 import 'friend_chat_screen.dart';
+import '../lang.dart';
 
 String seenLabel(Friend f) {
-  if (f.bot) return 'Teman latihan';
-  if (f.online) return 'Sedang aktif';
+  if (f.bot) return tr('Teman latihan', 'Practice friend');
+  if (f.online) return tr('Sedang aktif', 'Active now');
   final s = f.lastSeen;
-  if (s == null) return 'Belum pernah terlihat';
+  if (s == null) return tr('Belum pernah terlihat', 'Never seen yet');
   final d = DateTime.now().difference(s);
-  return 'Aktif ${d.inMinutes < 60 ? '${d.inMinutes} menit' : d.inHours < 24 ? '${d.inHours} jam' : '${d.inDays} hari'} lalu';
+  return tr('Aktif ${d.inMinutes < 60 ? '${d.inMinutes} menit' : d.inHours < 24 ? '${d.inHours} jam' : '${d.inDays} hari'} lalu', 'Active ${d.inMinutes < 60 ? '${d.inMinutes} min' : d.inHours < 24 ? '${d.inHours} h' : '${d.inDays} d'} ago');
 }
 
 void openFriend(BuildContext context, Friend f) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => FriendChatScreen(id: f.id)));
@@ -31,9 +32,9 @@ class FriendsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<Social>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Teman'), actions: [
+      appBar: AppBar(title: Text(tr('Teman', 'Friends')), actions: [
         if (s.enabled) ...[
-          Pill(s.online ? 'Tersambung' : 'Menyambung...', icon: s.online ? Icons.cloud_done_rounded : Icons.cloud_off_rounded, color: s.online ? AppColors.ok : AppColors.amber, back: s.online ? AppColors.okBg : AppColors.amberBg),
+          Pill(s.online ? tr('Tersambung', 'Connected') : tr('Menyambung...', 'Connecting...'), icon: s.online ? Icons.cloud_done_rounded : Icons.cloud_off_rounded, color: s.online ? AppColors.ok : AppColors.amber, back: s.online ? AppColors.okBg : AppColors.amberBg),
           const SizedBox(width: 16),
         ],
       ]),
@@ -88,13 +89,13 @@ class _IntroState extends State<_Intro> {
           ),
         ),
         const SizedBox(height: 18),
-        const Text('Sambungkan BOTJAH-mu dengan teman', style: TextStyle(fontSize: 22, height: 1.2, fontWeight: FontWeight.w900)),
+        Text(tr('Sambungkan BOTJAH-mu dengan teman', 'Connect your BOTJAH with friends'), style: const TextStyle(fontSize: 22, height: 1.2, fontWeight: FontWeight.w900)),
         const SizedBox(height: 6),
-        const Text('Kirim pelukan, pesan, dan suara yang langsung muncul di BOTJAH mereka. Tidak perlu email atau nomor HP.', style: TextStyle(color: AppColors.ink2)),
+        Text(tr('Kirim pelukan, pesan, dan suara yang langsung muncul di BOTJAH mereka. Tidak perlu email atau nomor HP.', 'Send hugs, messages, and voice that appear right on their BOTJAH. No email or phone number needed.'), style: const TextStyle(color: AppColors.ink2)),
         const SizedBox(height: 18),
-        TextField(key: const ValueKey('nama-panggilan'), controller: _name, maxLength: 20, textInputAction: TextInputAction.done, onSubmitted: (_) => _start(), decoration: InputDecoration(labelText: 'Nama panggilanmu', errorText: _error)),
+        TextField(key: const ValueKey('nama-panggilan'), controller: _name, maxLength: 20, textInputAction: TextInputAction.done, onSubmitted: (_) => _start(), decoration: InputDecoration(labelText: tr('Nama panggilanmu', 'Your nickname'), errorText: _error)),
         const SizedBox(height: 8),
-        FilledButton(onPressed: _busy ? null : _start, child: Text(_busy ? 'Menyiapkan...' : 'Aktifkan')),
+        FilledButton(onPressed: _busy ? null : _start, child: Text(_busy ? tr('Menyiapkan...', 'Getting ready...') : tr('Aktifkan', 'Turn on'))),
         const SizedBox(height: 18),
         const _PrivacyNote(),
       ]);
@@ -103,13 +104,13 @@ class _IntroState extends State<_Intro> {
 class _PrivacyNote extends StatelessWidget {
   const _PrivacyNote();
   @override
-  Widget build(BuildContext context) => const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(Icons.lock_rounded, size: 18, color: AppColors.ok),
-        SizedBox(width: 10),
+  Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Icon(Icons.lock_rounded, size: 18, color: AppColors.ok),
+        const SizedBox(width: 10),
         Expanded(
           child: Text(
-            'Isi kiriman dienkripsi dan hanya bisa dibaca temanmu. Kiriman lewat server umum untuk uji coba, yang bisa melihat waktu kirimnya tapi tidak isinya.',
-            style: TextStyle(fontSize: 13, color: AppColors.ink2),
+            tr('Isi kiriman dienkripsi dan hanya bisa dibaca temanmu. Kiriman lewat server umum untuk uji coba, yang bisa melihat waktu kirimnya tapi tidak isinya.', 'Everything you send is encrypted and only your friend can read it. It travels through a public test server, which can see when you send but not what.'),
+            style: const TextStyle(fontSize: 13, color: AppColors.ink2),
           ),
         ),
       ]);
@@ -133,30 +134,30 @@ class _FriendsBodyState extends State<_FriendsBody> {
       for (final f in s.requests) Padding(padding: const EdgeInsets.only(bottom: 10), child: _Request(f)),
       for (final f in s.friends.where((f) => f.couple == CoupleState.asked)) Padding(padding: const EdgeInsets.only(bottom: 10), child: CoupleAsk(f)),
       if (partner != null) ...[
-        Segments(['Pasangan', news == 0 ? 'Teman' : 'Teman ($news baru)'], _part, (i) => setState(() => _part = i), wide: true),
+        Segments([tr('Pasangan', 'Partner'), news == 0 ? tr('Teman', 'Friends') : tr('Teman ($news baru)', 'Friends ($news new)')], _part, (i) => setState(() => _part = i), wide: true),
         const SizedBox(height: 12),
       ],
       if (couple) CoupleCard(partner),
       if (!couple) ...[
-      Heading(partner == null ? 'Temanmu' : 'Teman lain', trailing: FilledButton.icon(onPressed: () => showAddFriend(context), icon: const Icon(Icons.person_add_rounded, size: 18), label: const Text('Tambah'))),
+      Heading(partner == null ? tr('Temanmu', 'Your friends') : tr('Teman lain', 'Other friends'), trailing: FilledButton.icon(onPressed: () => showAddFriend(context), icon: const Icon(Icons.person_add_rounded, size: 18), label: Text(tr('Tambah', 'Add')))),
       if (s.friends.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: OutlinedButton.icon(
             onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ContactsScreen())),
             icon: const Icon(Icons.contacts_rounded, size: 18),
-            label: Text('Kontak teman (${s.friends.length})'),
+            label: Text(tr('Kontak teman (${s.friends.length})', 'Contacts (${s.friends.length})')),
           ),
         ),
       if (others.isEmpty)
         Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(partner == null ? 'Belum ada teman' : 'Belum ada teman lain', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+            Text(partner == null ? tr('Belum ada teman', 'No friends yet') : tr('Belum ada teman lain', 'No other friends yet'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
             const SizedBox(height: 4),
-            const Text('Bagikan kodemu, atau masukkan kode dari teman lewat tombol Tambah.', style: TextStyle(color: AppColors.ink2)),
+            Text(tr('Bagikan kodemu, atau masukkan kode dari teman lewat tombol Tambah.', 'Share your code, or enter a friend\'s code with the Add button.'), style: const TextStyle(color: AppColors.ink2)),
             if (!s.friends.any((f) => f.bot)) ...[
               const SizedBox(height: 12),
-              OutlinedButton(onPressed: s.addPractice, child: const Text('Coba dulu dengan teman latihan')),
+              OutlinedButton(onPressed: s.addPractice, child: Text(tr('Coba dulu dengan teman latihan', 'Try with a practice friend'))),
             ],
           ]),
         ),
@@ -169,21 +170,21 @@ class _FriendsBodyState extends State<_FriendsBody> {
             child: Row(children: [
               const Icon(Icons.hourglass_top_rounded, color: AppColors.amber),
               const SizedBox(width: 14),
-              Expanded(child: Text('Menunggu ${Social.pretty(i.code)} menerimamu', style: const TextStyle(fontWeight: FontWeight.w700))),
-              TextButton(onPressed: () => s.cancelJoin(i), child: const Text('Batal')),
+              Expanded(child: Text(tr('Menunggu ${Social.pretty(i.code)} menerimamu', 'Waiting for ${Social.pretty(i.code)} to accept'), style: const TextStyle(fontWeight: FontWeight.w700))),
+              TextButton(onPressed: () => s.cancelJoin(i), child: Text(tr('Batal', 'Cancel'))),
             ]),
           ),
         ),
       if (partner == null && s.friends.isNotEmpty) ...[
-        const Heading('Pasangan'),
+        Heading(tr('Pasangan', 'Partner')),
         Panel(
           color: AppColors.pinkBg,
           child: Row(children: [
             const Icon(Icons.favorite_rounded, color: AppColors.pink, size: 28),
             const SizedBox(width: 14),
-            const Expanded(child: Text('Pilih satu teman jadi pasangan. Pelukan dari telinga kiri BOTJAH-mu langsung sampai ke dia.')),
+            Expanded(child: Text(tr('Pilih satu teman jadi pasangan. Pelukan dari telinga kiri BOTJAH-mu langsung sampai ke dia.', 'Choose one friend as your partner. Hugs from your BOTJAH\'s left ear go straight to them.'))),
             const SizedBox(width: 8),
-            FilledButton(style: FilledButton.styleFrom(backgroundColor: AppColors.pink, foregroundColor: Colors.white), onPressed: () => _pickPartner(context), child: const Text('Pilih')),
+            FilledButton(style: FilledButton.styleFrom(backgroundColor: AppColors.pink, foregroundColor: Colors.white), onPressed: () => _pickPartner(context), child: Text(tr('Pilih', 'Choose'))),
           ]),
         ),
       ],
@@ -199,12 +200,12 @@ class _FriendsBodyState extends State<_FriendsBody> {
       context: context,
       builder: (c) => SafeArea(
         child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(12, 0, 12, 16), children: [
-          const Padding(padding: EdgeInsets.fromLTRB(8, 0, 8, 8), child: Text('Siapa pasanganmu?', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900))),
+          Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 8), child: Text(tr('Siapa pasanganmu?', 'Who is your partner?'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900))),
           for (final f in s.friends)
             ListTile(
               leading: FaceAvatar(mood: f.mood, size: 44),
               title: Text(f.name, style: const TextStyle(fontWeight: FontWeight.w900)),
-              subtitle: Text(f.couple == CoupleState.asking ? 'Menunggu jawabannya' : seenLabel(f)),
+              subtitle: Text(f.couple == CoupleState.asking ? tr('Menunggu jawabannya', 'Waiting for their answer') : seenLabel(f)),
               enabled: f.couple != CoupleState.asking,
               onTap: () => Navigator.pop(c, f),
             ),
@@ -218,7 +219,7 @@ class _FriendsBodyState extends State<_FriendsBody> {
 void askToBeCouple(BuildContext context, Friend f) {
   try {
     context.read<Social>().askCouple(f);
-    toast(context, 'Permintaan dikirim ke ${f.name}. Berlaku setelah dia menerima.', icon: Icons.favorite_rounded);
+    toast(context, tr('Permintaan dikirim ke ${f.name}. Berlaku setelah dia menerima.', 'Request sent to ${f.name}. It starts once they accept.'), icon: Icons.favorite_rounded);
   } on SocialException catch (e) {
     toast(context, e.message);
   }
@@ -236,11 +237,11 @@ class _Request extends StatelessWidget {
         Row(children: [
           FaceAvatar(mood: f.mood),
           const SizedBox(width: 12),
-          Expanded(child: Text('${f.name} ingin berteman', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900))),
+          Expanded(child: Text(tr('${f.name} ingin berteman', '${f.name} wants to be friends'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900))),
         ]),
         const SizedBox(height: 10),
         Row(children: [
-          Expanded(child: OutlinedButton(onPressed: () => s.reject(f), child: const Text('Tolak'))),
+          Expanded(child: OutlinedButton(onPressed: () => s.reject(f), child: Text(tr('Tolak', 'Decline')))),
           const SizedBox(width: 10),
           Expanded(
             child: FilledButton(
@@ -252,7 +253,7 @@ class _Request extends StatelessWidget {
                   toastOn(m, e.message);
                 }
               },
-              child: const Text('Terima'),
+              child: Text(tr('Terima', 'Accept')),
             ),
           ),
         ]),
@@ -270,10 +271,10 @@ class CoupleAsk extends StatelessWidget {
     return Panel(
       color: AppColors.pinkBg,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('${f.name} ingin jadi pasanganmu', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+        Text(tr('${f.name} ingin jadi pasanganmu', '${f.name} wants to be your partner'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
         const SizedBox(height: 10),
         Row(children: [
-          Expanded(child: OutlinedButton(onPressed: () => s.endCouple(f), child: const Text('Belum dulu'))),
+          Expanded(child: OutlinedButton(onPressed: () => s.endCouple(f), child: Text(tr('Belum dulu', 'Not now')))),
           const SizedBox(width: 10),
           Expanded(
             child: FilledButton(
@@ -285,7 +286,7 @@ class CoupleAsk extends StatelessWidget {
                   toast(context, e.message);
                 }
               },
-              child: const Text('Terima'),
+              child: Text(tr('Terima', 'Accept')),
             ),
           ),
         ]),
@@ -315,18 +316,18 @@ class _FriendTile extends StatelessWidget {
         ),
         if (f.unread > 0) Badge.count(count: f.unread, backgroundColor: AppColors.pink),
         IconButton(
-          tooltip: 'Peluk ${f.name}',
+          tooltip: tr('Peluk ${f.name}', 'Hug ${f.name}'),
           icon: const Icon(Icons.favorite_rounded, color: AppColors.pink),
           onPressed: () {
             context.read<Social>().sendAction(f, 'hug');
-            toast(context, 'Pelukan untuk ${f.name}', icon: Icons.favorite_rounded);
+            toast(context, tr('Pelukan untuk ${f.name}', 'Hug for ${f.name}'), icon: Icons.favorite_rounded);
           },
         ),
         PopupMenuButton<String>(
-          tooltip: 'Atur ${f.name}',
+          tooltip: tr('Atur ${f.name}', 'Manage ${f.name}'),
           color: AppColors.card,
           onSelected: (x) => x == 'profile' ? openProfile(context, f) : askRemoveFriend(context, f),
-          itemBuilder: (_) => const [PopupMenuItem(value: 'profile', child: Text('Lihat profil')), PopupMenuItem(value: 'remove', child: Text('Hapus teman'))],
+          itemBuilder: (_) => [PopupMenuItem(value: 'profile', child: Text(tr('Lihat profil', 'View profile'))), PopupMenuItem(value: 'remove', child: Text(tr('Hapus teman', 'Remove friend')))],
         ),
       ]),
     );
@@ -369,16 +370,16 @@ class CoupleCard extends StatelessWidget {
             style: TextButton.styleFrom(foregroundColor: AppColors.ink),
             onPressed: () => editSince(context, f),
             icon: const Icon(Icons.edit_calendar_rounded, size: 18),
-            label: Text('Hari ke-$days bersama', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+            label: Text(tr('Hari ke-$days bersama', 'Day $days together'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
           ),
         ),
         Text(seenLabel(f), textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
         const SizedBox(height: 12),
         Row(children: [
           for (final (i, (k, icon, t, say)) in [
-            ('hug', Icons.favorite_rounded, 'Peluk', 'Pelukan terkirim'),
-            ('pinch', Icons.back_hand_rounded, 'Cubit', 'Cubitan terkirim'),
-            ('miss', Icons.nights_stay_rounded, 'Kangen', '${f.name} akan tahu kamu kangen'),
+            ('hug', Icons.favorite_rounded, tr('Peluk', 'Hug'), tr('Pelukan terkirim', 'Hug sent')),
+            ('pinch', Icons.back_hand_rounded, tr('Cubit', 'Pinch'), tr('Cubitan terkirim', 'Pinch sent')),
+            ('miss', Icons.nights_stay_rounded, tr('Kangen', 'Miss you'), tr('${f.name} akan tahu kamu kangen', '${f.name} will know you miss them')),
           ].indexed) ...[
             if (i > 0) const SizedBox(width: 8),
             Expanded(
@@ -404,15 +405,15 @@ class CoupleCard extends StatelessWidget {
         const SizedBox(height: 8),
         Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Pertanyaan hari ini', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.pink)),
+            Text(tr('Pertanyaan hari ini', 'Question of the day'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.pink)),
             const SizedBox(height: 2),
             Text(s.question, style: const TextStyle(fontSize: 16, height: 1.3, fontWeight: FontWeight.w900)),
             const SizedBox(height: 8),
             AnswerPair(f, mine, theirs),
             const SizedBox(height: 10),
             Wrap(spacing: 8, runSpacing: 4, children: [
-              if (mine == null) FilledButton(onPressed: () => answerQuestion(context, f, s.questionDay), child: const Text('Jawab')),
-              if (f.answers.keys.any((d) => d != s.questionDay)) TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => AnswersScreen(id: f.id))), child: Text('Lihat jawaban kita (${f.answers.length})')),
+              if (mine == null) FilledButton(onPressed: () => answerQuestion(context, f, s.questionDay), child: Text(tr('Jawab', 'Answer'))),
+              if (f.answers.keys.any((d) => d != s.questionDay)) TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => AnswersScreen(id: f.id))), child: Text(tr('Lihat jawaban kita (${f.answers.length})', 'See our answers (${f.answers.length})'))),
             ]),
           ]),
         ),
@@ -423,9 +424,9 @@ class CoupleCard extends StatelessWidget {
           style: OutlinedButton.styleFrom(backgroundColor: AppColors.card, side: BorderSide.none),
           onPressed: () => openFriend(context, f),
           icon: const Icon(Icons.chat_bubble_rounded, size: 18),
-          label: Text(f.unread > 0 ? 'Buka obrolan (${f.unread} baru)' : 'Buka obrolan'),
+          label: Text(f.unread > 0 ? tr('Buka obrolan (${f.unread} baru)', 'Open chat (${f.unread} new)') : tr('Buka obrolan', 'Open chat')),
         ),
-        TextButton(style: TextButton.styleFrom(foregroundColor: AppColors.ink), onPressed: () => openProfile(context, f), child: const Text('Atur pasangan')),
+        TextButton(style: TextButton.styleFrom(foregroundColor: AppColors.ink), onPressed: () => openProfile(context, f), child: Text(tr('Atur pasangan', 'Manage partner'))),
       ]),
     );
   }
@@ -469,7 +470,7 @@ class _AddFriendState extends State<_AddFriend> {
     try {
       await s.join(_code.text);
       nav.pop();
-      toastOn(m, 'Permintaan dikirim. Tunggu temanmu menerimanya.', icon: Icons.person_add_rounded);
+      toastOn(m, tr('Permintaan dikirim. Tunggu temanmu menerimanya.', 'Request sent. Wait for your friend to accept.'), icon: Icons.person_add_rounded);
     } on SocialException catch (e) {
       if (mounted) {
         setState(() {
@@ -487,9 +488,9 @@ class _AddFriendState extends State<_AddFriend> {
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Kodemu', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+          Text(tr('Kodemu', 'Your code'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
           const SizedBox(height: 4),
-          const Text('Kirim kode ini ke temanmu. Berlaku 24 jam. Permintaannya tetap harus kamu terima.', style: TextStyle(color: AppColors.ink2)),
+          Text(tr('Kirim kode ini ke temanmu. Berlaku 24 jam. Permintaannya tetap harus kamu terima.', 'Send this code to a friend. Valid for 24 hours. You still have to accept their request.'), style: const TextStyle(color: AppColors.ink2)),
           const SizedBox(height: 12),
           Container(
             alignment: Alignment.center,
@@ -502,14 +503,14 @@ class _AddFriendState extends State<_AddFriend> {
             onPressed: _mine == null
                 ? null
                 : () async {
-                    await Clipboard.setData(ClipboardData(text: 'Yuk sambungkan BOTJAH kita! Buka aplikasi BOTJAH, menu Teman > Tambah, lalu masukkan kode: $code'));
+                    await Clipboard.setData(ClipboardData(text: tr('Yuk sambungkan BOTJAH kita! Buka aplikasi BOTJAH, menu Teman > Tambah, lalu masukkan kode: $code', 'Let\'s connect our BOTJAHs! Open the BOTJAH app, go to Friends > Add, then enter this code: $code')));
                     if (mounted) setState(() => _copied = true);
                   },
             icon: Icon(_copied ? Icons.check_rounded : Icons.copy_rounded, size: 18),
-            label: Text(_copied ? 'Tersalin, tempel di WhatsApp' : 'Salin undangan'),
+            label: Text(_copied ? tr('Tersalin, tempel di WhatsApp', 'Copied, paste it in WhatsApp') : tr('Salin undangan', 'Copy invitation')),
           ),
           const Padding(padding: EdgeInsets.symmetric(vertical: 20), child: Divider()),
-          const Text('Punya kode teman?', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+          Text(tr('Punya kode teman?', 'Have a friend\'s code?'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
           const SizedBox(height: 12),
           TextField(
             key: const ValueKey('kode-teman'),
@@ -522,9 +523,9 @@ class _AddFriendState extends State<_AddFriend> {
             decoration: InputDecoration(hintText: 'K7QM-2XPD', errorText: _error, errorMaxLines: 2, counterText: ''),
           ),
           const SizedBox(height: 10),
-          OutlinedButton(onPressed: _busy ? null : _join, child: Text(_busy ? 'Mengirim...' : 'Kirim permintaan')),
+          OutlinedButton(onPressed: _busy ? null : _join, child: Text(_busy ? tr('Mengirim...', 'Sending...') : tr('Kirim permintaan', 'Send request'))),
           const Padding(padding: EdgeInsets.symmetric(vertical: 20), child: Divider()),
-          const Text('BOTJAH di sekitarmu', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+          Text(tr('BOTJAH di sekitarmu', 'BOTJAHs near you'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
           const SizedBox(height: 8),
           const _Nearby(),
         ]),
@@ -555,7 +556,7 @@ class _NearbyState extends State<_Nearby> {
       if (!mounted) return;
       _found = await context.read<BleService>().scanNearby();
     } catch (_) {
-      _error = 'Bluetooth tidak bisa dipakai. Nyalakan Bluetooth dan beri izin.';
+      _error = tr('Bluetooth tidak bisa dipakai. Nyalakan Bluetooth dan beri izin.', 'Bluetooth is not available. Turn on Bluetooth and allow access.');
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -564,13 +565,13 @@ class _NearbyState extends State<_Nearby> {
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(
             !BleService.supported
-                ? 'Mencari BOTJAH di sekitar butuh Bluetooth, jadi hanya ada di aplikasi HP.'
+                ? tr('Mencari BOTJAH di sekitar butuh Bluetooth, jadi hanya ada di aplikasi HP.', 'Finding nearby BOTJAHs needs Bluetooth, so it only works in the phone app.')
                 : _error ??
                     (_found == null
-                        ? 'Cari BOTJAH lain yang menyala dan belum terhubung ke HP.'
+                        ? tr('Cari BOTJAH lain yang menyala dan belum terhubung ke HP.', 'Find other BOTJAHs that are on and not connected to a phone.')
                         : _found!.isEmpty
-                            ? 'Tidak ada BOTJAH lain di dekatmu.'
-                            : '${_found!.length} BOTJAH di dekatmu. Untuk berteman, tukar kode dengan pemiliknya.'),
+                            ? tr('Tidak ada BOTJAH lain di dekatmu.', 'No other BOTJAH near you.')
+                            : tr('${_found!.length} BOTJAH di dekatmu. Untuk berteman, tukar kode dengan pemiliknya.', '${_found!.length} BOTJAH near you. To be friends, exchange codes with the owner.')),
             style: const TextStyle(color: AppColors.ink2),
           ),
           for (final b in _found ?? const <NearbyBot>[])
@@ -580,9 +581,9 @@ class _NearbyState extends State<_Nearby> {
                 const Icon(Icons.sensors_rounded, color: AppColors.teal),
                 const SizedBox(width: 12),
                 Expanded(child: Text(b.name, style: const TextStyle(fontWeight: FontWeight.w900))),
-                Text(b.rssi > -60 ? 'Sangat dekat' : b.rssi > -78 ? 'Dekat' : 'Agak jauh', style: const TextStyle(color: AppColors.ink2)),
+                Text(b.rssi > -60 ? tr('Sangat dekat', 'Very close') : b.rssi > -78 ? tr('Dekat', 'Close') : tr('Agak jauh', 'A bit far'), style: const TextStyle(color: AppColors.ink2)),
               ]),
             ),
-          if (BleService.supported) ...[const SizedBox(height: 10), OutlinedButton(onPressed: _busy ? null : _scan, child: Text(_busy ? 'Mencari...' : 'Cari'))],
+          if (BleService.supported) ...[const SizedBox(height: 10), OutlinedButton(onPressed: _busy ? null : _scan, child: Text(_busy ? tr('Mencari...', 'Searching...') : tr('Cari', 'Search')))],
         ]);
 }

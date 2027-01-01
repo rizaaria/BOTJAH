@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'lang.dart';
 
 /// Warna diambil dari BOTJAH-nya: layar hitam, mata kuning, hidung pink.
 class AppColors {
@@ -34,14 +35,19 @@ enum Motif { polos, hati, bintang, salju, gelembung }
 
 /// Latar panggung BOTJAH. Terbuka seiring level.
 class Backdrop {
-  final String name;
+  final String _name;
+  final String? _english;
+  String get name => tr(_name, _english ?? _en[id] ?? _name);
+  static const _en = {'langit': 'Sky', 'daun': 'Leaf', 'laut': 'Sea', 'senja': 'Sunset', 'malam': 'Night'};
   final int level;
   final Color top, bottom, floor;
   final bool dark;
   final Motif motif;
   final String? _id;
-  const Backdrop(this.name, this.level, this.top, this.bottom, this.floor, {this.dark = false, this.motif = Motif.polos, String? id}) : _id = id;
-  String get id => _id ?? name.toLowerCase();
+  const Backdrop(this._name, this.level, this.top, this.bottom, this.floor, {this.dark = false, this.motif = Motif.polos, String? id, String? english})
+      : _id = id,
+        _english = english;
+  String get id => _id ?? _name.toLowerCase();
 
   /// Bawaan ditambah yang diunduh (services/updates.dart), urut level.
   static List<Backdrop> get all => _all;
@@ -70,7 +76,7 @@ class AppTheme {
   static ThemeData get theme {
     const f = 'Nunito';
     const input = OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: AppColors.line, width: 1.5));
-    final button = ButtonStyle(
+    const button = ButtonStyle(
       minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
       shape: const WidgetStatePropertyAll(StadiumBorder()),
       textStyle: const WidgetStatePropertyAll(TextStyle(fontFamily: f, fontSize: 15, fontWeight: FontWeight.w900)),
@@ -144,13 +150,13 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         behavior: SnackBarBehavior.floating,
       ),
-      navigationBarTheme: NavigationBarThemeData(
+      navigationBarTheme: const NavigationBarThemeData(
         backgroundColor: AppColors.card,
         surfaceTintColor: Colors.transparent,
         indicatorColor: AppColors.sun,
         height: 68,
-        labelTextStyle: const WidgetStatePropertyAll(TextStyle(fontFamily: f, fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.ink)),
-        iconTheme: const WidgetStatePropertyAll(IconThemeData(color: AppColors.ink, size: 24)),
+        labelTextStyle: WidgetStatePropertyAll(TextStyle(fontFamily: f, fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.ink)),
+        iconTheme: WidgetStatePropertyAll(IconThemeData(color: AppColors.ink, size: 24)),
       ),
       dividerTheme: const DividerThemeData(color: AppColors.line, space: 1, thickness: 1),
     );

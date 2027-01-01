@@ -6,6 +6,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'ble_types.dart';
 import 'ota_sender.dart';
 import 'voice_clip.dart';
+import '../lang.dart';
 
 // Re-export types yang dipakai file lain via ble_service.dart
 export 'package:flutter_blue_plus/flutter_blue_plus.dart' show ScanResult, BluetoothDevice;
@@ -119,7 +120,7 @@ class BleService extends ChangeNotifier {
     } catch (e) {
       // Bluetooth mati / izin ditolak / perangkat tanpa Bluetooth
       debugPrint('[BLE] Scan error: $e');
-      lastError = 'Bluetooth tidak bisa dipakai. Nyalakan Bluetooth dan beri izin, lalu coba lagi.';
+      lastError = tr('Bluetooth tidak bisa dipakai. Nyalakan Bluetooth dan beri izin, lalu coba lagi.', 'Bluetooth is not available. Turn on Bluetooth, allow access, then try again.');
       _setState(BleConnectionState.disconnected);
     }
   }
@@ -165,8 +166,8 @@ class BleService extends ChangeNotifier {
     } catch (e) {
       debugPrint('[BLE] Connect error: $e');
       lastError = e is PairingError
-          ? 'Kode belum cocok. Ketuk Hubungkan lagi, lalu masukkan 6 angka baru di layar BOTJAH.'
-          : 'Gagal terhubung. Dekatkan BOTJAH dan coba lagi.';
+          ? tr('Kode belum cocok. Ketuk Hubungkan lagi, lalu masukkan 6 angka baru di layar BOTJAH.', 'The code did not match. Tap Connect again, then enter the new 6 digits on BOTJAH\'s screen.')
+          : tr('Gagal terhubung. Dekatkan BOTJAH dan coba lagi.', 'Could not connect. Bring BOTJAH closer and try again.');
       _device?.disconnect().ignore();
       _setState(BleConnectionState.disconnected);
     }
@@ -476,6 +477,13 @@ class BleService extends ChangeNotifier {
   void sendCoupleAction(int type, [String from = '']) => _write(_coupleChar, [type, ...utf8.encode(from).take(60)]);
   void sendAi(int step, int seconds) => _write(_coupleChar, step == aiAnswer ? [step, seconds] : [step]);
   void sendDrink(int glasses) => _write(_coupleChar, [3, glasses.clamp(0, 255)]);
+  // Firmware 4.6 ke bawah mengabaikan tiga perintah ini
+  void sendEat(int meals) => _write(_coupleChar, [8, meals.clamp(0, 255)]);
+  void sendNeeds(int? hungry, int? thirsty) {
+    int m(int? v) => v == null ? 0xFFFF : v.clamp(0, 0xFFFE);
+    _write(_alarmChar, [0x12, m(hungry) >> 8, m(hungry) & 255, m(thirsty) >> 8, m(thirsty) & 255]);
+  }
+  void sendLanguage(bool english) => _write(_settingsChar, [255, 255, english ? 1 : 0]);
   Future<void> sendWater(List<int> payload) => _write(_alarmChar, payload);
   void sendWalkieCommand(int cmd)  => _write(_walkieChar, [cmd]);
 

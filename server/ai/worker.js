@@ -9,6 +9,8 @@ const MAX_MESSAGES = 11, MAX_CHARS = 2000, MAX_TOKENS = 700, MAX_AUDIO = 600_000
 const PER_MINUTE = 8, PER_DAY = 40; // per alamat internet
 const PER_DAY_ALL = 400; // semua pengguna
 
+const ENGLISH = 'The user has set the app to English. Always reply in casual, warm English.'; // sama dengan di aplikasi
+
 const reply = (body, status = 200) => Response.json(body, { status });
 const fail = (status) => reply({ error: status }, status);
 
@@ -43,8 +45,12 @@ export function clean(body) {
 async function chat(req, auth) {
   const text = await req.text();
   if (text.length > 60_000) return fail(413);
-  let messages;
-  try { messages = clean(JSON.parse(text)); } catch { messages = null; }
+  let messages, english = false;
+  try {
+    const body = JSON.parse(text);
+    messages = clean(body);
+    english = body.lang === 'en';
+  } catch { messages = null; }
   if (!messages) return fail(400);
   let status = 502;
   for (const model of MODELS) {
@@ -52,7 +58,7 @@ async function chat(req, auth) {
       method: 'POST',
       headers: { ...auth, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model, messages: [{ role: 'system', content: prompt }, ...messages],
+        model, messages: [{ role: 'system', content: english ? prompt + '\n' + ENGLISH : prompt }, ...messages],
         temperature: 0.7, max_completion_tokens: MAX_TOKENS, reasoning_effort: 'low', include_reasoning: false,
       }),
     });
@@ -66,13 +72,13 @@ async function chat(req, auth) {
 async function hear(req, auth) {
   const size = Number(req.headers.get('content-length'));
   if (!(size > 0 && size <= MAX_AUDIO)) return fail(413); // tanpa ukuran juga ditolak
-  let file;
-  try { file = (await req.formData()).get('file'); } catch { /* bukan formulir */ }
+  let file, form;
+  try { form = await req.formData(); file = form.get('file'); } catch { /* bukan formulir */ }
   if (!file || typeof file === 'string' || file.size > MAX_AUDIO) return fail(400);
   const body = new FormData();
   body.set('file', file, 'suara.wav');
   body.set('model', 'whisper-large-v3-turbo');
-  body.set('language', 'id');
+  body.set('language', form.get('language') === 'en' ? 'en' : 'id');
   body.set('response_format', 'json');
   const r = await fetch(GROQ + '/audio/transcriptions', { method: 'POST', headers: auth, body });
   return r.ok ? reply({ text: (await r.json()).text ?? '' }) : fail(r.status === 429 ? 429 : 502);

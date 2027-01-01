@@ -1,15 +1,18 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Pengingat minum untuk pengguna. Jadwal ini dikirim ke BOTJAH dan ke alarm Android,
+/// Pengingat harian untuk pengguna. Jadwalnya dikirim ke BOTJAH dan ke alarm Android,
 /// jadi keduanya bisa mengingatkan sendiri walau aplikasinya ditutup.
-class Water extends ChangeNotifier {
-  static const goal = 8; // sama dengan WATER_GOAL di firmware dan TARGET di Minum.kt
+abstract class Reminder extends ChangeNotifier {
+  Reminder(this._key, this._sync, this._defaults) : times = _defaults;
   static const maxTimes = 8;
-  static const defaults = [9 * 60, 12 * 60, 15 * 60, 18 * 60];
+  final String _key; // juga nama pengingat di sisi Android
+  final int _sync;
+  final List<int> _defaults;
+  int get target;
 
   bool on = false;
-  List<int> times = defaults; // menit sejak tengah malam, urut
+  List<int> times; // menit sejak tengah malam, urut
 
   /// Yang benar-benar mengingatkan.
   List<int> get active => on ? times : const [];
@@ -18,9 +21,9 @@ class Water extends ChangeNotifier {
 
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
-    on = p.getBool('minum_on') ?? false;
-    final t = [for (final x in p.getStringList('minum_jam') ?? const <String>[]) int.tryParse(x) ?? -1].where((x) => x >= 0 && x < 1440).toSet().toList()..sort();
-    times = t.isEmpty ? defaults : t.take(maxTimes).toList();
+    on = p.getBool('${_key}_on') ?? false;
+    final t = [for (final x in p.getStringList('${_key}_jam') ?? const <String>[]) int.tryParse(x) ?? -1].where((x) => x >= 0 && x < 1440).toSet().toList()..sort();
+    times = t.isEmpty ? _defaults : t.take(maxTimes).toList();
     if (on) notifyListeners();
   }
 
@@ -33,7 +36,7 @@ class Water extends ChangeNotifier {
   /// Jam terakhir dihapus berarti pengingatnya mati.
   Future<void> remove(int m) {
     final t = times.where((x) => x != m).toList();
-    return t.isEmpty ? _set(false, defaults) : _set(on, t);
+    return t.isEmpty ? _set(false, _defaults) : _set(on, t);
   }
 
   Future<void> _set(bool v, List<int> t) async {
@@ -41,10 +44,27 @@ class Water extends ChangeNotifier {
     times = t;
     notifyListeners();
     final p = await SharedPreferences.getInstance();
-    await p.setBool('minum_on', v);
-    await p.setStringList('minum_jam', [for (final x in t) '$x']);
+    await p.setBool('${_key}_on', v);
+    await p.setStringList('${_key}_jam', [for (final x in t) '$x']);
   }
 
-  /// Format firmware: [0x10, aktif, gelas hari ini, jumlah, jam, menit, ...]
-  List<int> payload(int glasses) => [0x10, on ? 1 : 0, glasses.clamp(0, 255), times.length, for (final m in times) ...[m ~/ 60, m % 60]];
+  /// Format firmware: [jenis, aktif, jumlah hari ini, banyak jam, jam, menit, ...]
+  List<int> payload(int count) => [_sync, on ? 1 : 0, count.clamp(0, 255), times.length, for (final m in times) ...[m ~/ 60, m % 60]];
+}
+
+/// Target sama dengan WATER_GOAL di firmware dan Pengingat.kt.
+class Water extends Reminder {
+  Water() : super('minum', sync, defaults);
+  static const label = Reminder.label;
+  static const sync = 0x10, goal = 8, defaults = [9 * 60, 12 * 60, 15 * 60, 18 * 60];
+  @override
+  int get target => goal;
+}
+
+/// Target sama dengan MEAL_GOAL di firmware dan Pengingat.kt.
+class Meals extends Reminder {
+  Meals() : super('makan', sync, defaults);
+  static const sync = 0x11, goal = 3, defaults = [7 * 60, 12 * 60 + 30, 18 * 60 + 30];
+  @override
+  int get target => goal;
 }

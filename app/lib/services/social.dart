@@ -10,6 +10,7 @@ import 'progress.dart';
 import 'questions.dart';
 import 'relay.dart';
 import 'voice_clip.dart';
+import '../lang.dart';
 
 /// Tempat kunci identitas. Android: terenkripsi. Browser: penyimpanan situs ini.
 abstract class SeedStore {
@@ -105,9 +106,9 @@ class Friend {
         asked = asked ?? {};
 
   static const bondLevels = [0, 100, 300, 700, 1500];
-  static const bondNames = ['Kenalan', 'Teman', 'Dekat', 'Sahabat', 'Bestie'];
+  static List<String> get bondNames => [tr('Kenalan', 'Acquaintance'), tr('Teman', 'Friend'), tr('Dekat', 'Close'), tr('Sahabat', 'Good friend'), tr('Bestie', 'Bestie')];
   static const loveLevels = [0, 150, 450, 1000, 2000];
-  static const loveNames = ['Baru jadian', 'Kasmaran', 'Mesra', 'Belahan jiwa', 'Selamanya'];
+  static List<String> get loveNames => [tr('Baru jadian', 'Newly together'), tr('Kasmaran', 'Smitten'), tr('Mesra', 'Sweethearts'), tr('Belahan jiwa', 'Soulmates'), tr('Selamanya', 'Forever')];
 
   static (int, double) _lv(int v, List<int> t) {
     var l = 1;
@@ -260,12 +261,12 @@ class Social extends ChangeNotifier {
 
   Future<void> enable(String name) async {
     nickname = clean(name, 20);
-    if (nickname.isEmpty) throw const SocialException('Isi nama panggilanmu dulu.');
+    if (nickname.isEmpty) throw SocialException(tr('Isi nama panggilanmu dulu.', 'Enter your nickname first.'));
     final seed = List<int>.generate(32, (_) => _rng.nextInt(256));
     try {
       await _seed.write(base64.encode(seed));
     } catch (_) {
-      throw const SocialException('Kunci tidak bisa disimpan di perangkat ini.');
+      throw SocialException(tr('Kunci tidak bisa disimpan di perangkat ini.', 'The key cannot be stored on this device.'));
     }
     (await SharedPreferences.getInstance()).setString('social_name', nickname);
     await _start(seed);
@@ -376,12 +377,12 @@ class Social extends ChangeNotifier {
 
   Future<void> join(String input) async {
     final code = normalize(input);
-    if (code.length != 8) throw const SocialException('Kodenya 8 huruf/angka, contoh K7QM-2XPD.');
-    if (code == myInvite?.code) throw const SocialException('Itu kodemu sendiri. Minta kode dari temanmu.');
-    if (!online) throw const SocialException('Belum tersambung ke internet. Coba lagi sebentar.');
+    if (code.length != 8) throw SocialException(tr('Kodenya 8 huruf/angka, contoh K7QM-2XPD.', 'The code has 8 letters or digits, for example K7QM-2XPD.'));
+    if (code == myInvite?.code) throw SocialException(tr('Itu kodemu sendiri. Minta kode dari temanmu.', 'That is your own code. Ask your friend for theirs.'));
+    if (!online) throw SocialException(tr('Belum tersambung ke internet. Coba lagi sebentar.', 'Not connected to the internet yet. Try again in a moment.'));
     joining.removeWhere((i) => i.code == code);
     final i = await _invite(code, _id());
-    if (!await _askJoin(i)) throw const SocialException('Belum tersambung ke internet. Coba lagi sebentar.');
+    if (!await _askJoin(i)) throw SocialException(tr('Belum tersambung ke internet. Coba lagi sebentar.', 'Not connected to the internet yet. Try again in a moment.'));
     joining.add(i);
     _changed();
   }
@@ -397,7 +398,7 @@ class Social extends ChangeNotifier {
   }
 
   Future<void> accept(Friend f) async {
-    if (friends.length >= maxFriends) throw const SocialException('Daftar teman sudah penuh.');
+    if (friends.length >= maxFriends) throw SocialException(tr('Daftar teman sudah penuh.', 'Your friend list is full.'));
     f.state = FriendState.active;
     _gone.remove(f.id);
     final proof = f.proof;
@@ -432,7 +433,7 @@ class Social extends ChangeNotifier {
   }
 
   // ── Kirim ke teman ──────────────────────────────────────────
-  static const actions = {'hug': 'Pelukan', 'pinch': 'Cubitan', 'miss': 'Kangen', 'sip': 'Ajakan minum'};
+  static final actions = {'hug': tr('Pelukan', 'Hug'), 'pinch': tr('Cubitan', 'Pinch'), 'miss': tr('Kangen', 'Miss you'), 'sip': tr('Ajakan minum', 'Invited to drink')};
 
   void sendAction(Friend f, String kind) {
     _add(f, SocialMsg(id: _sendKept(f, {'t': kind}), kind: kind, me: true, at: DateTime.now()));
@@ -458,7 +459,7 @@ class Social extends ChangeNotifier {
 
   // ── Pasangan ────────────────────────────────────────────────
   void askCouple(Friend f) {
-    if (partner != null) throw SocialException('Kamu masih berpasangan dengan ${partner!.name}.');
+    if (partner != null) throw SocialException(tr('Kamu masih berpasangan dengan ${partner!.name}.', 'You are still partners with ${partner!.name}.'));
     if (f.couple == CoupleState.asked) return acceptCouple(f);
     f.couple = CoupleState.asking;
     _sendKept(f, {'t': 'cq'});
@@ -466,7 +467,7 @@ class Social extends ChangeNotifier {
   }
 
   void acceptCouple(Friend f) {
-    if (partner != null) throw SocialException('Kamu masih berpasangan dengan ${partner!.name}.');
+    if (partner != null) throw SocialException(tr('Kamu masih berpasangan dengan ${partner!.name}.', 'You are still partners with ${partner!.name}.'));
     if (f.couple != CoupleState.asked) return;
     final now = DateTime.now();
     _sendKept(f, {'t': 'ca', 's': now.millisecondsSinceEpoch});
@@ -503,7 +504,7 @@ class Social extends ChangeNotifier {
     ..glassesDay = '';
 
   int get questionDay => DateTime.now().toUtc().add(const Duration(hours: 7)).difference(DateTime.utc(2026)).inDays;
-  static String questionOn(int day) => coupleQuestions[day % coupleQuestions.length];
+  static String questionOn(int day) => (Lang.en ? coupleQuestionsEn : coupleQuestions)[day % coupleQuestions.length];
   String get question => questionOn(questionDay);
   static DateTime dateOf(int day) => DateTime(2026, 1, 1 + day);
 
@@ -572,14 +573,14 @@ class Social extends ChangeNotifier {
 
   void _botReply(Friend f, Map<String, Object?> m) {
     Map<String, Object?>? r = switch (m['t']) {
-      'text' => {'t': 'text', 'x': const ['Hehe, iya juga ya!', 'Wah, cerita lagi dong.', 'Aku setuju banget.', 'Semangat ya hari ini!', 'Aku lagi rebahan nih, kamu?'][_rng.nextInt(5)]},
+      'text' => {'t': 'text', 'x': [tr('Hehe, iya juga ya!', 'Hehe, true!'), tr('Wah, cerita lagi dong.', 'Oh, tell me more.'), tr('Aku setuju banget.', 'I totally agree.'), tr('Semangat ya hari ini!', 'Have a great day!'), tr('Aku lagi rebahan nih, kamu?', 'I\'m just lying down, you?')][_rng.nextInt(5)]},
       'hug' => {'t': 'hug'},
-      'pinch' => {'t': 'text', 'x': 'Aduh, geli!'},
+      'pinch' => {'t': 'text', 'x': tr('Aduh, geli!', 'Hey, that tickles!')},
       'miss' => {'t': 'miss'},
-      'sip' => {'t': 'text', 'x': 'Siap, aku minum dulu!'},
+      'sip' => {'t': 'text', 'x': tr('Siap, aku minum dulu!', 'Okay, drinking now!')},
       'voice' => {'t': 'voice', 'v': base64.encode(VoiceClip.meow().pcm)},
       'cq' => {'t': 'ca', 's': DateTime.now().millisecondsSinceEpoch},
-      'qa' => {'t': 'qa', 'd': m['d'], 'x': 'Yang penting bareng kamu.'},
+      'qa' => {'t': 'qa', 'd': m['d'], 'x': tr('Yang penting bareng kamu.', 'As long as it\'s with you.')},
       _ => null,
     };
     Timer(const Duration(milliseconds: 1500), () {
@@ -733,7 +734,7 @@ class Social extends ChangeNotifier {
       joining.remove(i);
       _friends.removeWhere((f) => f.id == id);
       _gone.remove(id);
-      final f = Friend(id: id, pub: pub, name: 'Teman');
+      final f = Friend(id: id, pub: pub, name: tr('Teman', 'Friend'));
       _readCard(f, m);
       _friends.add(f);
       progress.record(Act.addFriend);
@@ -761,10 +762,10 @@ class Social extends ChangeNotifier {
     }
     if (f == null) {
       if (requests.length >= 10) return;
-      f = Friend(id: id, pub: pub, name: 'Teman', state: FriendState.incoming);
+      f = Friend(id: id, pub: pub, name: tr('Teman', 'Friend'), state: FriendState.incoming);
       _friends.add(f);
       _readCard(f, m);
-      onEvent?.call(SocialEvent(f, 'req', '${f.name} ingin berteman'));
+      onEvent?.call(SocialEvent(f, 'req', tr('${f.name} ingin berteman', '${f.name} wants to be friends')));
     }
     f.proof = clean(m['r'], 40);
     _changed();
@@ -795,7 +796,7 @@ class Social extends ChangeNotifier {
       return _changed();
     }
     if (t == 'bye') {
-      onEvent?.call(SocialEvent(f, 'bye', '${f.name} keluar dari daftar temanmu'));
+      onEvent?.call(SocialEvent(f, 'bye', tr('${f.name} keluar dari daftar temanmu', '${f.name} left your friend list')));
       return _drop(f);
     }
     if (!f.bot) _sendNow(f, {'t': 'ok', 'o': id});
@@ -812,40 +813,40 @@ class Social extends ChangeNotifier {
 
     switch (t) {
       case 'hug' || 'pinch' || 'miss' || 'sip':
-        got(t, '', say: switch (t) { 'hug' => '${f.name} memelukmu', 'pinch' => '${f.name} mencubitmu', 'sip' => '${f.name} mengajakmu minum', _ => '${f.name} kangen kamu' });
+        got(t, '', say: switch (t) { 'hug' => tr('${f.name} memelukmu', '${f.name} hugged you'), 'pinch' => tr('${f.name} mencubitmu', '${f.name} pinched you'), 'sip' => tr('${f.name} mengajakmu minum', '${f.name} invites you to drink'), _ => tr('${f.name} kangen kamu', '${f.name} misses you') });
       case 'cd':
         final y = m['y'], mo = m['m'], d = m['d'];
         if (f.couple != CoupleState.active || y is! int || mo is! int || d is! int || y < 1950 || y > 9999 || mo < 1 || mo > 12 || d < 1 || d > 31) break;
         final since = DateTime(y, mo, d);
         if (since.month != mo || !_dateOk(since)) break;
         f.coupleSince = since;
-        onEvent?.call(SocialEvent(f, 'cd', '${f.name} menyetel tanggal jadian kalian'));
+        onEvent?.call(SocialEvent(f, 'cd', tr('${f.name} menyetel tanggal jadian kalian', '${f.name} set your anniversary')));
       case 'text':
         final x = clean(m['x'], maxText);
         if (x.isNotEmpty) got('text', x, say: x);
       case 'voice':
         final v = m['v'];
         if (v is! String || v.length > VoiceReceiver.maxBytes * 4 / 3 + 8) return;
-        got('voice', '', voice: VoiceClip(base64.decode(v)), say: '${f.name} mengirim suara');
+        got('voice', '', voice: VoiceClip(base64.decode(v)), say: tr('${f.name} mengirim suara', '${f.name} sent a voice message'));
       case 'cq':
         if (f.couple == CoupleState.asking && partner == null) {
           _sendKept(f, {'t': 'ca', 's': at.millisecondsSinceEpoch});
           _becomeCouple(f, at);
-          onEvent?.call(SocialEvent(f, 'couple', 'Kamu dan ${f.name} sekarang berpasangan'));
+          onEvent?.call(SocialEvent(f, 'couple', tr('Kamu dan ${f.name} sekarang berpasangan', 'You and ${f.name} are now partners')));
         } else if (f.couple == CoupleState.none) {
           f.couple = CoupleState.asked;
-          onEvent?.call(SocialEvent(f, 'cq', '${f.name} ingin jadi pasanganmu'));
+          onEvent?.call(SocialEvent(f, 'cq', tr('${f.name} ingin jadi pasanganmu', '${f.name} wants to be your partner')));
         }
       case 'ca':
         if (f.couple != CoupleState.asking) break;
         final s = m['s'];
         _becomeCouple(f, s is int ? DateTime.fromMillisecondsSinceEpoch(s.clamp(0, now.millisecondsSinceEpoch)) : now);
-        onEvent?.call(SocialEvent(f, 'couple', 'Kamu dan ${f.name} sekarang berpasangan'));
+        onEvent?.call(SocialEvent(f, 'couple', tr('Kamu dan ${f.name} sekarang berpasangan', 'You and ${f.name} are now partners')));
       case 'cx':
         if (f.couple == CoupleState.none) break;
         final was = f.couple;
         _resetCouple(f);
-        onEvent?.call(SocialEvent(f, 'cx', switch (was) { CoupleState.active => '${f.name} mengakhiri status pasangan', CoupleState.asked => '${f.name} membatalkan ajakan jadi pasangan', _ => '${f.name} belum bisa jadi pasanganmu' }));
+        onEvent?.call(SocialEvent(f, 'cx', switch (was) { CoupleState.active => tr('${f.name} mengakhiri status pasangan', '${f.name} ended the partner status'), CoupleState.asked => tr('${f.name} membatalkan ajakan jadi pasangan', '${f.name} cancelled the partner invitation'), _ => tr('${f.name} belum bisa jadi pasanganmu', '${f.name} can\'t be your partner yet') }));
       case 'qa':
         final d = m['d'], x = clean(m['x'], maxText);
         if (f.couple != CoupleState.active || d is! int || (d - questionDay).abs() > 7 || x.isEmpty) break;
@@ -853,11 +854,11 @@ class Social extends ChangeNotifier {
         _store(f, d, f.answers[d]?.$1, x);
         if (first) {
           _reward(f, 'in-qa');
-          onEvent?.call(SocialEvent(f, 'qa', d == questionDay ? '${f.name} sudah menjawab pertanyaan hari ini' : '${f.name} menyusulkan jawaban'));
+          onEvent?.call(SocialEvent(f, 'qa', d == questionDay ? tr('${f.name} sudah menjawab pertanyaan hari ini', '${f.name} answered today\'s question') : tr('${f.name} menyusulkan jawaban', '${f.name} added a late answer')));
         }
       case 'acc':
         _readCard(f, m);
-        onEvent?.call(SocialEvent(f, 'acc', 'Kamu dan ${f.name} sekarang berteman'));
+        onEvent?.call(SocialEvent(f, 'acc', tr('Kamu dan ${f.name} sekarang berteman', 'You and ${f.name} are now friends')));
     }
     _changed();
   }

@@ -55,7 +55,7 @@ void main() {
     await a.transcribe(VoiceClip.meow());
     expect(sent.map((r) => '${r.url}'), ['$url/chat/completions', '$url/audio/transcriptions']);
     expect(sent.any((r) => r.headers.keys.any((k) => k.toLowerCase() == 'authorization')), isFalse);
-    expect((jsonDecode(sent.first.body) as Map).keys, ['messages']);
+    expect((jsonDecode(sent.first.body) as Map), {'messages': [{'role': 'user', 'content': 'apa kabar?'}], 'lang': 'id'});
     a.sharedUrl = null;
     expect(a.provider, AiProvider.off);
     await a.configure(provider: AiProvider.groq);

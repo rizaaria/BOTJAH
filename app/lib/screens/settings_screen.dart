@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../lang.dart';
 import '../theme.dart';
 import '../models/botjah_device.dart';
 import '../services/ai_service.dart';
@@ -22,58 +23,59 @@ class SettingsScreen extends StatelessWidget {
     final link = context.watch<BotjahLink>(), d = context.watch<BotjahDevice>(), ai = context.watch<AiService>(), n = context.watch<Notif>(), s = context.watch<Social>(), u = context.watch<Updates>();
     void open(String title, List<Widget> body) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _Page(title, body)));
     return Scaffold(
-      appBar: AppBar(title: const Text('Pengaturan')),
+      appBar: AppBar(title: Text(tr('Pengaturan', 'Settings'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
         _StatusTile(link: link),
         const UpdatePanel(),
-        const Heading('BOTJAH-ku'),
+        Heading(tr('BOTJAH-ku', 'My BOTJAH')),
         MenuGroup([
-          MenuRow(Icons.edit_rounded, 'Nama BOTJAH', sub: d.name, onTap: () async {
-            final n = await askText(context, title: 'Nama BOTJAH', initial: d.name, max: 20);
+          MenuRow(Icons.edit_rounded, tr('Nama BOTJAH', 'BOTJAH\'s name'), sub: d.name, onTap: () async {
+            final n = await askText(context, title: tr('Nama BOTJAH', 'BOTJAH\'s name'), initial: d.name, max: 20);
             if (n != null && n.isNotEmpty) d.setName(n);
           }),
-          MenuRow(Icons.checkroom_rounded, 'Dandani', sub: 'Warna, telinga, ekor, latar', onTap: () => showDress(context)),
-          MenuRow(Icons.volume_up_rounded, 'Layar dan suara', sub: 'Kecerahan dan volume', onTap: () => open('Layar dan suara', const [_Levels()])),
-          MenuRow(Icons.touch_app_rounded, 'Panduan telinga', sub: 'Arti ketukan dan sentuhan lama', onTap: () => open('Telinga', const [_EarGuide()])),
+          MenuRow(Icons.checkroom_rounded, tr('Dandani', 'Dress up'), sub: tr('Warna, telinga, ekor, latar', 'Color, ears, tail, backdrop'), onTap: () => showDress(context)),
+          MenuRow(Icons.volume_up_rounded, tr('Layar dan suara', 'Screen and sound'), sub: tr('Kecerahan dan volume', 'Brightness and volume'), onTap: () => open(tr('Layar dan suara', 'Screen and sound'), const [_Levels()])),
+          MenuRow(Icons.touch_app_rounded, tr('Panduan telinga', 'Ear guide'), sub: tr('Arti ketukan dan sentuhan lama', 'What taps and holds do'), onTap: () => open(tr('Telinga', 'Ears'), const [_EarGuide()])),
         ]),
-        const Heading('Aplikasi'),
+        Heading(tr('Aplikasi', 'App')),
         MenuGroup([
+          MenuRow(Icons.translate_rounded, tr('Bahasa', 'Language'), sub: Lang.names[Lang.code], onTap: () => pickLanguage(context)),
           MenuRow(Icons.auto_awesome_rounded, 'AI', sub: ai.label, onTap: () => open('AI', const [AiSettings()])),
           if (n.supported)
             MenuRow(
               Icons.notifications_rounded,
-              'Notifikasi',
-              sub: !n.on ? 'Mati saat aplikasi ditutup' : n.allowed && n.unlimited ? 'Menyala' : 'Menyala, tapi perlu izin',
+              tr('Notifikasi', 'Notifications'),
+              sub: !n.on ? tr('Mati saat aplikasi ditutup', 'Off when the app is closed') : n.allowed && n.unlimited ? tr('Menyala', 'On') : tr('Menyala, tapi perlu izin', 'On, but needs permission'),
               trailing: n.on && !(n.allowed && n.unlimited) ? const Icon(Icons.error_outline_rounded, color: AppColors.amber) : null,
-              onTap: () => open('Notifikasi', const [_NotifPanel()]),
+              onTap: () => open(tr('Notifikasi', 'Notifications'), const [_NotifPanel()]),
             ),
           MenuRow(
             Icons.animation_rounded,
-            'Animasi halus',
-            sub: 'Lebih mulus, tapi lebih berat dan boros baterai',
+            tr('Animasi halus', 'Smooth animation'),
+            sub: tr('Lebih mulus, tapi lebih berat dan boros baterai', 'Smoother, but heavier and uses more battery'),
             trailing: Switch(key: const ValueKey('halus'), value: context.watch<Performa>().smooth, onChanged: context.read<Performa>().setSmooth),
           ),
         ]),
         if (s.enabled) ...[
-          const Heading('Akun teman'),
+          Heading(tr('Akun teman', 'Friend account')),
           MenuGroup([
-            MenuRow(Icons.person_rounded, 'Nama panggilan', sub: s.nickname, onTap: () async {
-              final n = await askText(context, title: 'Nama panggilan', initial: s.nickname, max: 20, note: 'Nama ini yang dilihat teman-temanmu.');
+            MenuRow(Icons.person_rounded, tr('Nama panggilan', 'Nickname'), sub: s.nickname, onTap: () async {
+              final n = await askText(context, title: tr('Nama panggilan', 'Nickname'), initial: s.nickname, max: 20, note: tr('Nama ini yang dilihat teman-temanmu.', 'This is the name your friends see.'));
               if (n != null && n.isNotEmpty) s.rename(n);
             }),
-            MenuRow(Icons.person_off_rounded, 'Hapus akun teman', sub: 'Semua teman dan obrolan di HP ini', color: AppColors.pink, onTap: () async {
-              if (await confirm(context, title: 'Hapus akun teman?', body: 'Semua teman, pasangan, dan obrolan di HP ini dihapus. Ini tidak bisa dibatalkan.', ok: 'Hapus')) await s.disable();
+            MenuRow(Icons.person_off_rounded, tr('Hapus akun teman', 'Delete friend account'), sub: tr('Semua teman dan obrolan di HP ini', 'All friends and chats on this phone'), color: AppColors.pink, onTap: () async {
+              if (await confirm(context, title: tr('Hapus akun teman?', 'Delete friend account?'), body: tr('Semua teman, pasangan, dan obrolan di HP ini dihapus. Ini tidak bisa dibatalkan.', 'All friends, your partner, and chats on this phone will be deleted. This cannot be undone.'), ok: tr('Hapus', 'Delete'))) await s.disable();
             }),
           ]),
         ],
-        const Heading('Lainnya'),
+        Heading(tr('Lainnya', 'Other')),
         MenuGroup([
-          MenuRow(Icons.system_update_rounded, 'Cek pembaruan', sub: u.checking ? 'Mengecek...' : 'Versi $appVersion', onTap: () async {
+          MenuRow(Icons.system_update_rounded, tr('Cek pembaruan', 'Check for updates'), sub: u.checking ? tr('Mengecek...', 'Checking...') : tr('Versi $appVersion', 'Version $appVersion'), onTap: () async {
             final ok = await u.check(force: true);
             if (!context.mounted) return;
-            toast(context, !ok ? 'Tidak bisa mengecek. Periksa internet.' : u.app != null || u.firmwareFor(d) != null ? 'Ada pembaruan. Lihat di bagian atas halaman ini.' : 'Semua sudah versi terbaru.');
+            toast(context, !ok ? tr('Tidak bisa mengecek. Periksa internet.', 'Could not check. Check your internet.') : u.app != null || u.firmwareFor(d) != null ? tr('Ada pembaruan. Lihat di bagian atas halaman ini.', 'There is an update. See the top of this page.') : tr('Semua sudah versi terbaru.', 'Everything is up to date.'));
           }),
-          MenuRow(Icons.info_rounded, 'Tentang BOTJAH', sub: 'Kode alat, firmware, lisensi', onTap: () => open('Tentang', const [_About()])),
+          MenuRow(Icons.info_rounded, tr('Tentang BOTJAH', 'About BOTJAH'), sub: tr('Kode alat, firmware, lisensi', 'Device code, firmware, licenses'), onTap: () => open(tr('Tentang', 'About'), const [_About()])),
         ]),
       ]),
     );
@@ -108,20 +110,20 @@ class _NotifPanel extends StatelessWidget {
     return Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Expanded(
+          Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Terima saat aplikasi ditutup', style: TextStyle(fontWeight: FontWeight.w900)),
-              Text('Pelukan, pesan, dan suara dari teman dan BOTJAH', style: TextStyle(fontSize: 13, color: AppColors.ink2)),
+              Text(tr('Terima saat aplikasi ditutup', 'Receive when the app is closed'), style: const TextStyle(fontWeight: FontWeight.w900)),
+              Text(tr('Pelukan, pesan, dan suara dari teman dan BOTJAH', 'Hugs, messages, and voice from friends and BOTJAH'), style: const TextStyle(fontSize: 13, color: AppColors.ink2)),
             ]),
           ),
           Switch(key: const ValueKey('notif'), value: n.on, onChanged: n.enable),
         ]),
-        if (n.on && !n.allowed) fix('Izin notifikasi masih mati.', 'Buka', n.openSettings),
-        if (n.on && !n.unlimited) fix('Supaya tidak telat, izinkan berjalan tanpa batas baterai.', 'Izinkan', n.askUnlimited),
+        if (n.on && !n.allowed) fix(tr('Izin notifikasi masih mati.', 'Notification permission is still off.'), tr('Buka', 'Open'), n.openSettings),
+        if (n.on && !n.unlimited) fix(tr('Supaya tidak telat, izinkan berjalan tanpa batas baterai.', 'To avoid delays, allow running without battery limits.'), tr('Izinkan', 'Allow'), n.askUnlimited),
         if (n.on)
-          const Padding(
-            padding: EdgeInsets.only(top: 10),
-            child: Text('Di Xiaomi, Oppo, Vivo, atau Realme, nyalakan juga "Mulai otomatis" untuk BOTJAH di pengaturan HP.', style: TextStyle(fontSize: 13, color: AppColors.ink3)),
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(tr('Di Xiaomi, Oppo, Vivo, atau Realme, nyalakan juga "Mulai otomatis" untuk BOTJAH di pengaturan HP.', 'On Xiaomi, Oppo, Vivo, or Realme, also turn on "Autostart" for BOTJAH in your phone settings.'), style: const TextStyle(fontSize: 13, color: AppColors.ink3)),
           ),
       ]),
     );
@@ -136,11 +138,11 @@ class _StatusTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final on = link.isConnected, code = !link.demo && !on && link.ble.needsCode;
     final (label, action) = link.demo
-        ? ('Pakai alat asli', () => link.forgetDevice())
+        ? (tr('Pakai alat asli', 'Use a real device'), () => link.forgetDevice())
         : (
-            'Lepas alat',
+            tr('Lepas alat', 'Disconnect'),
             () async {
-              if (await confirm(context, title: 'Lepas BOTJAH ini?', body: 'Kamu bisa menghubungkannya lagi, atau memakai BOTJAH lain. Alarm dan temanmu tetap ada.', ok: 'Lepas')) link.forgetDevice();
+              if (await confirm(context, title: tr('Lepas BOTJAH ini?', 'Disconnect this BOTJAH?'), body: tr('Kamu bisa menghubungkannya lagi, atau memakai BOTJAH lain. Alarm dan temanmu tetap ada.', 'You can connect it again or use another BOTJAH. Your alarms and friends stay.'), ok: tr('Lepas', 'Disconnect'))) link.forgetDevice();
             }
           );
     return Container(
@@ -158,9 +160,9 @@ class _StatusTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(link.demo ? 'BOTJAH virtual' : on ? 'BOTJAH terhubung' : link.ble.pairing ? 'Menunggu kode' : code ? 'Perlu kode' : 'Tidak terhubung',
+                Text(link.demo ? tr('BOTJAH virtual', 'Virtual BOTJAH') : on ? tr('BOTJAH terhubung', 'BOTJAH connected') : link.ble.pairing ? tr('Menunggu kode', 'Waiting for code') : code ? tr('Perlu kode', 'Code needed') : tr('Tidak terhubung', 'Not connected'),
                     style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.ink)),
-                Text(link.demo ? 'Berjalan tanpa alat' : on ? 'Tersambung sendiri saat dekat' : link.ble.pairing || code ? 'BOTJAH menampilkan 6 angka di layarnya untuk dimasukkan di HP ini.' : 'Dicari terus. Sentuh telinganya bila sedang tidur.',
+                Text(link.demo ? tr('Berjalan tanpa alat', 'Running without a device') : on ? tr('Tersambung sendiri saat dekat', 'Connects by itself when nearby') : link.ble.pairing || code ? tr('BOTJAH menampilkan 6 angka di layarnya untuk dimasukkan di HP ini.', 'BOTJAH shows 6 digits on its screen to enter on this phone.') : tr('Dicari terus. Sentuh telinganya bila sedang tidur.', 'Still searching. Touch its ear if it is asleep.'),
                     style: const TextStyle(fontSize: 13, color: AppColors.ink3)),
               ],
             ),
@@ -170,7 +172,7 @@ class _StatusTile extends StatelessWidget {
             child: TextButton(onPressed: action, child: Text(label, textAlign: TextAlign.end, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
           ),
         ]),
-        if (code) Padding(padding: const EdgeInsets.only(top: 12), child: FilledButton(onPressed: link.ble.enterCode, child: const Text('Masukkan kode'))),
+        if (code) Padding(padding: const EdgeInsets.only(top: 12), child: FilledButton(onPressed: link.ble.enterCode, child: Text(tr('Masukkan kode', 'Enter code')))),
       ]),
     );
   }
@@ -190,18 +192,18 @@ class _LevelsState extends State<_Levels> {
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Panel(
           child: Column(children: [
-            _SliderRow(label: 'Kecerahan', value: _brightness, onChanged: (v) {
+            _SliderRow(label: tr('Kecerahan', 'Brightness'), value: _brightness, onChanged: (v) {
               setState(() => _brightness = v);
               _link.setLevels(brightness: (v * 100).round());
             }),
             const Divider(height: 16, color: AppColors.line),
-            _SliderRow(label: 'Volume', value: _volume, onChanged: (v) {
+            _SliderRow(label: tr('Volume', 'Volume'), value: _volume, onChanged: (v) {
               setState(() => _volume = v);
               _link.setLevels(volume: (v * 100).round());
             }),
           ]),
         ),
-        const Padding(padding: EdgeInsets.fromLTRB(4, 10, 4, 0), child: Text('Bisa juga diatur dari menu di BOTJAH: ketuk kedua telinga bersamaan.', style: TextStyle(fontSize: 13, color: AppColors.ink2))),
+        Padding(padding: const EdgeInsets.fromLTRB(4, 10, 4, 0), child: Text(tr('Bisa juga diatur dari menu di BOTJAH: ketuk kedua telinga bersamaan.', 'You can also set this from BOTJAH\'s menu: tap both ears together.'), style: const TextStyle(fontSize: 13, color: AppColors.ink2))),
       ]);
 }
 
@@ -236,13 +238,13 @@ class _EarGuide extends StatelessWidget {
   const _EarGuide();
   @override
   Widget build(BuildContext context) => MenuGroup([
-        for (final (i, t, s) in const [
-          (Icons.mic_rounded, 'Tahan telinga kanan', 'Bicara selama ditahan. Suaramu dikirim ke aplikasi.'),
-          (Icons.favorite_rounded, 'Tahan telinga kiri', 'Kirim pelukan. Bila punya pasangan, langsung sampai ke dia.'),
-          (Icons.swipe_rounded, 'Ketuk kanan atau kiri', 'Ganti layar: muka, jam, alarm, status.'),
-          (Icons.menu_rounded, 'Ketuk keduanya', 'Buka menu di BOTJAH. Ketuk keduanya lagi untuk memilih.'),
-          (Icons.home_rounded, 'Tahan keduanya', 'Kembali ke muka.'),
-          (Icons.alarm_off_rounded, 'Saat alarm berbunyi', 'Sentuh telinga mana saja untuk mematikannya.'),
+        for (final (i, t, s) in [
+          (Icons.mic_rounded, tr('Tahan telinga kanan', 'Hold the right ear'), tr('Bicara selama ditahan. Suaramu dikirim ke aplikasi.', 'Talk while holding. Your voice is sent to the app.')),
+          (Icons.favorite_rounded, tr('Tahan telinga kiri', 'Hold the left ear'), tr('Kirim pelukan. Bila punya pasangan, langsung sampai ke dia.', 'Send a hug. If you have a partner, it goes straight to them.')),
+          (Icons.swipe_rounded, tr('Ketuk kanan atau kiri', 'Tap right or left'), tr('Ganti layar: muka, jam, alarm, status.', 'Change screen: face, clock, alarms, status.')),
+          (Icons.menu_rounded, tr('Ketuk keduanya', 'Tap both'), tr('Buka menu di BOTJAH. Ketuk keduanya lagi untuk memilih.', 'Open BOTJAH\'s menu. Tap both again to select.')),
+          (Icons.home_rounded, tr('Tahan keduanya', 'Hold both'), tr('Kembali ke muka.', 'Back to the face.')),
+          (Icons.alarm_off_rounded, tr('Saat alarm berbunyi', 'When an alarm rings'), tr('Sentuh telinga mana saja untuk mematikannya.', 'Touch either ear to stop it.')),
         ])
           MenuRow(i, t, sub: s, trailing: const SizedBox.shrink()),
       ]);
@@ -257,17 +259,17 @@ class _About extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Panel(
         child: Column(children: [
-          const _InfoRow('Versi aplikasi', appVersion),
+          _InfoRow(tr('Versi aplikasi', 'App version'), appVersion),
           gap,
           _InfoRow('Firmware', link.demo ? 'virtual' : i?.firmware ?? '-'),
           gap,
-          _InfoRow('Kode alat', link.demo ? 'virtual' : i?.code ?? '-'),
+          _InfoRow(tr('Kode alat', 'Device code'), link.demo ? 'virtual' : i?.code ?? '-'),
           gap,
           const _InfoRow('Board', 'ESP32-C3 Super Mini'),
         ]),
       ),
       const SizedBox(height: 8),
-      TextButton(onPressed: () => showLicensePage(context: context, applicationName: 'BOTJAH'), child: const Text('Lisensi perangkat lunak')),
+      TextButton(onPressed: () => showLicensePage(context: context, applicationName: 'BOTJAH'), child: Text(tr('Lisensi perangkat lunak', 'Software licenses'))),
     ]);
   }
 }

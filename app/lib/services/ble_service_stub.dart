@@ -50,6 +50,9 @@ class BleService extends ChangeNotifier {
   void sendCoupleAction(int type, [String from = '']) {}
   void sendAi(int step, int seconds) {}
   void sendDrink(int glasses) {}
+  void sendEat(int meals) {}
+  void sendNeeds(int? hungry, int? thirsty) {}
+  void sendLanguage(bool english) {}
   Future<void> sendWater(List<int> payload) async {}
   void sendWalkieCommand(int cmd) {}
   void sendNotification(String title, String message) {}

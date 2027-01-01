@@ -11,9 +11,9 @@
 
 ## Misi (`lib/services/progress.dart`)
 
-- 5 misi harian, satu dari tiap kelompok, dari 33 misi. Tidak mengulang misi kemarin, dan menyesuaikan (punya teman, punya pasangan, BOTJAH virtual).
+- 5 misi harian, satu dari tiap kelompok, dari 34 misi. Tidak mengulang misi kemarin, dan menyesuaikan (punya teman, punya pasangan, BOTJAH virtual).
 - 3 misi mingguan dari 11, mulai Senin. Satu misi harian bisa ditukar per hari. Bonus 25 XP bila kelimanya selesai.
-- XP menaikkan level (10) dan membuka latar. Ada runtutan hari dan 15 lencana. Menambah misi: tambah baris di `questPool`.
+- XP menaikkan level (10) dan membuka latar. Ada runtutan hari dan 16 lencana. Menambah misi: tambah baris di `questPool`.
 
 ## Teman dan pasangan (`lib/services/social.dart`)
 
@@ -25,9 +25,23 @@
 
 Menghapus teman yang sedang luring dicatat 90 hari (`_gone`): begitu dia muncul, kabarnya dikirim lagi supaya kamu juga hilang dari daftarnya.
 
-## Minum (`lib/services/water.dart`)
+## Minum dan makan (`lib/services/water.dart`)
 
-Catatan minum untuk pengguna, target 8 gelas. Tiap gelas dicatat, BOTJAH ikut minum. Pengingatnya mati sampai dinyalakan dari kartu di Beranda, paling banyak 8 jam per hari, dan berhenti setelah target tercapai. Jadwalnya disimpan di dua tempat: alarm Android (`Minum.kt`) dan BOTJAH sendiri (`WaterReminder` di firmware), jadi tetap jalan saat aplikasi ditutup atau HP jauh. Notifikasi HP bisa telat beberapa menit saat HP tidur.
+Catatan minum untuk pengguna, target 8 gelas. Tiap gelas dicatat, BOTJAH ikut minum. Pengingatnya mati sampai dinyalakan dari kartu di Beranda, paling banyak 8 jam per hari, dan berhenti setelah target tercapai. Jadwalnya disimpan di dua tempat: alarm Android (`Pengingat.kt`) dan BOTJAH sendiri (`DailyReminder` di firmware), jadi tetap jalan saat aplikasi ditutup atau HP jauh. Notifikasi HP bisa telat beberapa menit saat HP tidur.
+
+Makan bekerja sama, target 3 kali. Bar lapar habis dalam 6 jam dan bar haus 3 jam, hanya dihitung pukul 06-22 (`Progress.need`). Di bawah 25% BOTJAH ikut berwajah lapar atau haus, juga di alat (firmware 4.7, lewat `...4004` isi `08` dan karakteristik alarm isi `11` dan `12`).
+
+## Rekap bulanan (`lib/screens/recap_screen.dart`)
+
+Ringkasan tiap hari disimpan di HP selama 400 hari (`catatan_harian`): perasaan, minum, makan, dan lainnya.
+
+## Bahasa (`lib/lang.dart`)
+
+Setiap tulisan ditulis `tr('Indonesia', 'English')`. Misi dan lencana berbahasa Inggris ada di `progress_en.dart` menurut id. `coupleQuestionsEn` harus sama urutannya dengan versi Indonesia. Pilihan bahasa juga dikirim ke alat.
+
+## Jaringan (`lib/services/net.dart`)
+
+AI disambungkan lewat jalur biasa dulu. Bila gagal atau lebih dari 2,5 detik, alamatnya ditanyakan lewat DNS terenkripsi (1.1.1.1 dan 8.8.8.8). Uji sungguhan: `flutter test test/jaringan_langsung.dart`.
 
 ## Notifikasi (Android)
 

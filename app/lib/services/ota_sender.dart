@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
+import '../lang.dart';
 
 /// Kode sama dengan OtaReply di firmware (OtaManager.h). 0 = dari sisi aplikasi.
 class OtaError implements Exception {
@@ -8,13 +9,13 @@ class OtaError implements Exception {
   final int code;
 
   String get message => switch (code) {
-        0x81 => 'Berkasnya tidak sah, jadi ditolak BOTJAH.',
-        0x82 => 'BOTJAH sudah memakai versi ini atau yang lebih baru.',
-        0x83 => 'Baterai BOTJAH kurang dari 30%. Isi dulu, lalu coba lagi.',
-        0x84 || 0x86 => 'BOTJAH gagal menyimpan firmware. Versi lama tetap dipakai.',
-        0x85 => 'Berkasnya rusak saat dikirim. Versi lama tetap dipakai, coba lagi.',
-        0x88 => 'Alarm sebentar lagi berbunyi. Coba lagi sesudahnya.',
-        _ => 'Sambungan terputus. Versi lama tetap dipakai. Dekatkan HP, lalu coba lagi.',
+        0x81 => tr('Berkasnya tidak sah, jadi ditolak BOTJAH.', 'The file is not genuine, so BOTJAH rejected it.'),
+        0x82 => tr('BOTJAH sudah memakai versi ini atau yang lebih baru.', 'BOTJAH already has this version or a newer one.'),
+        0x83 => tr('Baterai BOTJAH kurang dari 30%. Isi dulu, lalu coba lagi.', 'BOTJAH\'s battery is below 30%. Charge it first, then try again.'),
+        0x84 || 0x86 => tr('BOTJAH gagal menyimpan firmware. Versi lama tetap dipakai.', 'BOTJAH could not save the firmware. The old version is still in use.'),
+        0x85 => tr('Berkasnya rusak saat dikirim. Versi lama tetap dipakai, coba lagi.', 'The file was damaged while sending. The old version is still in use, try again.'),
+        0x88 => tr('Alarm sebentar lagi berbunyi. Coba lagi sesudahnya.', 'An alarm is about to ring. Try again after it.'),
+        _ => tr('Sambungan terputus. Versi lama tetap dipakai. Dekatkan HP, lalu coba lagi.', 'Connection lost. The old version is still in use. Bring your phone closer, then try again.'),
       };
   @override
   String toString() => 'OtaError($code)';

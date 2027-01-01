@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../lang.dart';
 import '../theme.dart';
 import '../services/ble_service.dart';
 import '../services/botjah_link.dart';
@@ -45,13 +46,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal terhubung: $e')),
+        SnackBar(content: Text(tr('Gagal terhubung: $e', 'Could not connect: $e'))),
       );
     }
   }
 
   Future<String?> _showNameDialog(String deviceName) async {
-    return askText(context, title: 'Beri nama BOTJAH-mu', initial: deviceName.isEmpty || deviceName.startsWith('BOTJAH-') ? 'BOTJAH' : deviceName, ok: 'Lanjut', max: 20);
+    return askText(context, title: tr('Beri nama BOTJAH-mu', 'Name your BOTJAH'), initial: deviceName.isEmpty || deviceName.startsWith('BOTJAH-') ? 'BOTJAH' : deviceName, ok: tr('Lanjut', 'Next'), max: 20);
   }
 
   @override
@@ -65,13 +66,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             padding: const EdgeInsets.all(24),
             child: Column(
               children: [
+                FittedBox(child: Segments(const ['Indonesia', 'English'], Lang.en ? 1 : 0, (i) => Lang.i.set(i == 1 ? 'en' : 'id'))),
                 const Botjah3D(color: 'hitam', mood: MoodType.happy, size: 280),
-                const Text('Halo, aku BOTJAH', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: AppColors.ink)),
+                Text(tr('Halo, aku BOTJAH', 'Hi, I\'m BOTJAH'), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: AppColors.ink)),
                 const SizedBox(height: 8),
-                const Text(
-                  'Belum punya alatnya? Pakai BOTJAH virtual dulu, fiturnya sama.',
+                Text(
+                  tr('Belum punya alatnya? Pakai BOTJAH virtual dulu, fiturnya sama.', 'No device yet? Start with a virtual BOTJAH, it has the same features.'),
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.ink2, fontSize: 15, height: 1.4),
+                  style: const TextStyle(color: AppColors.ink2, fontSize: 15, height: 1.4),
                 ),
                 const SizedBox(height: 28),
                 SizedBox(
@@ -81,17 +83,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       ble.stopScan();
                       context.read<BotjahLink>().startDemo();
                     },
-                    child: const Text('Mulai tanpa alat', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                    child: Text(tr('Mulai tanpa alat', 'Start without a device'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextButton(
                   onPressed: busy ? null : _scan,
                   child: Text(ble.state == BleConnectionState.scanning
-                      ? 'Mencari BOTJAH...'
+                      ? tr('Mencari BOTJAH...', 'Looking for BOTJAH...')
                       : ble.state == BleConnectionState.connecting
-                          ? ble.pairing ? 'Menunggu kode...' : 'Menghubungkan...'
-                          : 'Hubungkan alat BOTJAH'),
+                          ? ble.pairing ? tr('Menunggu kode...', 'Waiting for code...') : tr('Menghubungkan...', 'Connecting...')
+                          : tr('Hubungkan alat BOTJAH', 'Connect a BOTJAH device')),
                 ),
                 if (busy) const Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.teal)),
                 if (ble.pairing) const Padding(padding: EdgeInsets.only(bottom: 12), child: CodeHint()),
@@ -99,8 +101,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 if (_searched && !busy && (ble.scanResults.isEmpty || ble.lastError != null))
                   Text(
                     !BleService.supported
-                        ? 'Bluetooth hanya tersedia di aplikasi ponsel.'
-                        : ble.lastError ?? 'BOTJAH tidak ditemukan. Pastikan alat menyala dan dekat dengan ponsel.',
+                        ? tr('Bluetooth hanya tersedia di aplikasi ponsel.', 'Bluetooth only works in the phone app.')
+                        : ble.lastError ?? tr('BOTJAH tidak ditemukan. Pastikan alat menyala dan dekat dengan ponsel.', 'BOTJAH not found. Make sure it is on and close to your phone.'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: AppColors.amber, fontSize: 13),
                   ),
@@ -121,12 +123,12 @@ class CodeHint extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(color: AppColors.sunBg, borderRadius: BorderRadius.circular(20)),
-        child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(Icons.pin_rounded, color: AppColors.accent),
-          SizedBox(width: 12),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.pin_rounded, color: AppColors.accent),
+          const SizedBox(width: 12),
           Expanded(
-            child: Text('Lihat layar BOTJAH, lalu ketik 6 angkanya di HP ini. Bila kotaknya tidak muncul, buka panel notifikasi HP. Cukup sekali saja.',
-                style: TextStyle(fontSize: 14, height: 1.4, color: AppColors.ink)),
+            child: Text(tr('Lihat layar BOTJAH, lalu ketik 6 angkanya di HP ini. Bila kotaknya tidak muncul, buka panel notifikasi HP. Cukup sekali saja.', 'Look at BOTJAH\'s screen, then type its 6 digits on this phone. If no box appears, open your notification panel. You only do this once.'),
+                style: const TextStyle(fontSize: 14, height: 1.4, color: AppColors.ink)),
           ),
         ]),
       );
@@ -156,7 +158,7 @@ class _DeviceTile extends StatelessWidget {
                   result.device.platformName.isEmpty ? 'BOTJAH' : result.device.platformName,
                   style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.ink),
                 ),
-                const Text('Siap dihubungkan', style: TextStyle(color: AppColors.ok, fontSize: 12)),
+                Text(tr('Siap dihubungkan', 'Ready to connect'), style: const TextStyle(color: AppColors.ok, fontSize: 12)),
               ],
             ),
           ),
@@ -168,7 +170,7 @@ class _DeviceTile extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
-            child: const Text('Hubungkan', style: TextStyle(fontWeight: FontWeight.w600)),
+            child: Text(tr('Hubungkan', 'Connect'), style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
         ],
       ),

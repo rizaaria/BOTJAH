@@ -48,7 +48,7 @@ class _MotifPainter extends CustomPainter {
         case Motif.gelembung:
           c.drawCircle(o, 8 * z, Paint()..color = p.color.withValues(alpha: p.color.a * .3));
           c.drawCircle(o, 8 * z, p..style = PaintingStyle.stroke..strokeWidth = 1.4 * k);
-          c.drawCircle(o + Offset(-2.6, -2.6) * z, 1.6 * z, Paint()..color = Colors.white70);
+          c.drawCircle(o + const Offset(-2.6, -2.6) * z, 1.6 * z, Paint()..color = Colors.white70);
         case Motif.bintang:
           final t = Path();
           for (var j = 0; j < 8; j++) {

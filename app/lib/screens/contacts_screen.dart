@@ -8,6 +8,7 @@ import '../widgets/botjah_3d.dart';
 import '../widgets/ui.dart';
 import 'couple_screen.dart';
 import 'friends_screen.dart';
+import '../lang.dart';
 
 void openProfile(BuildContext context, Friend f) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => FriendProfileScreen(id: f.id)));
 
@@ -15,21 +16,21 @@ void openProfile(BuildContext context, Friend f) => Navigator.push(context, Mate
 Future<bool> askRemoveFriend(BuildContext context, Friend f) async {
   final s = context.read<Social>(), notif = context.read<Notif>(), m = ScaffoldMessenger.of(context), couple = f.couple == CoupleState.active;
   final yes = await confirm(context,
-      title: 'Hapus ${f.name}?',
-      body: '${couple ? 'Kalian tidak lagi berpasangan: level dan jawaban kalian ikut dihapus. ' : ''}Obrolan kalian di HP ini dihapus, dan kamu hilang dari daftar temannya. Untuk berteman lagi, kalian perlu bertukar kode.',
-      ok: 'Hapus');
+      title: tr('Hapus ${f.name}?', 'Remove ${f.name}?'),
+      body: tr('${couple ? 'Kalian tidak lagi berpasangan: level dan jawaban kalian ikut dihapus. ' : ''}Obrolan kalian di HP ini dihapus, dan kamu hilang dari daftar temannya. Untuk berteman lagi, kalian perlu bertukar kode.', '${couple ? 'You will no longer be partners: your level and answers are deleted too. ' : ''}Your chat on this phone is deleted and you disappear from their friend list. To be friends again, you need to exchange codes.'),
+      ok: tr('Hapus', 'Remove'));
   if (!yes) return false;
   s.remove(f);
   notif.clear(f.id);
-  toastOn(m, '${f.name} dihapus dari daftar teman', icon: Icons.person_off_rounded);
+  toastOn(m, tr('${f.name} dihapus dari daftar teman', '${f.name} was removed from your friends'), icon: Icons.person_off_rounded);
   return true;
 }
 
 Future<void> askEndCouple(BuildContext context, Friend f) async {
   final s = context.read<Social>(), m = ScaffoldMessenger.of(context);
-  if (!await confirm(context, title: 'Akhiri status pasangan?', body: 'Level, tanggal jadian, dan jawaban kalian berdua dihapus. Kamu dan ${f.name} tetap berteman.', ok: 'Akhiri')) return;
+  if (!await confirm(context, title: tr('Akhiri status pasangan?', 'End partner status?'), body: tr('Level, tanggal jadian, dan jawaban kalian berdua dihapus. Kamu dan ${f.name} tetap berteman.', 'Your shared level, anniversary, and answers will be deleted. You and ${f.name} stay friends.'), ok: tr('Akhiri', 'End'))) return;
   s.endCouple(f);
-  toastOn(m, 'Kamu dan ${f.name} sekarang berteman biasa');
+  toastOn(m, tr('Kamu dan ${f.name} sekarang berteman biasa', 'You and ${f.name} are now just friends'));
 }
 
 /// Semua teman menurut abjad, termasuk pasangan.
@@ -47,8 +48,8 @@ class _ContactsScreenState extends State<ContactsScreen> {
     final all = context.watch<Social>().friends..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     final shown = all.where((f) => f.name.toLowerCase().contains(_find)).toList();
     return Scaffold(
-      appBar: AppBar(title: Text('Kontak (${all.length})'), actions: [
-        IconButton(tooltip: 'Tambah teman', onPressed: () => showAddFriend(context), icon: const Icon(Icons.person_add_rounded)),
+      appBar: AppBar(title: Text(tr('Kontak (${all.length})', 'Contacts (${all.length})')), actions: [
+        IconButton(tooltip: tr('Tambah teman', 'Add friend'), onPressed: () => showAddFriend(context), icon: const Icon(Icons.person_add_rounded)),
         const SizedBox(width: 4),
       ]),
       body: Column(children: [
@@ -57,12 +58,12 @@ class _ContactsScreenState extends State<ContactsScreen> {
           child: TextField(
             key: const ValueKey('cari-teman'),
             onChanged: (v) => setState(() => _find = v.trim().toLowerCase()),
-            decoration: const InputDecoration(hintText: 'Cari nama', prefixIcon: Icon(Icons.search_rounded), contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+            decoration: InputDecoration(hintText: tr('Cari nama', 'Search by name'), prefixIcon: const Icon(Icons.search_rounded), contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
           ),
         ),
         Expanded(
           child: shown.isEmpty
-              ? Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(all.isEmpty ? 'Belum ada teman.' : 'Tidak ada teman dengan nama itu.', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.ink2))))
+              ? Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(all.isEmpty ? tr('Belum ada teman.', 'No friends yet.') : tr('Tidak ada teman dengan nama itu.', 'No friend with that name.'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.ink2))))
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                   itemCount: shown.length,
@@ -80,10 +81,10 @@ class _ContactsScreenState extends State<ContactsScreen> {
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-                              Text('${f.couple == CoupleState.active ? 'Pasanganmu · ' : ''}${seenLabel(f)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: AppColors.ink2)),
+                              Text('${f.couple == CoupleState.active ? tr('Pasanganmu · ', 'Your partner · ') : ''}${seenLabel(f)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: AppColors.ink2)),
                             ]),
                           ),
-                          IconButton(tooltip: 'Obrolan dengan ${f.name}', icon: const Icon(Icons.chat_bubble_rounded, color: AppColors.accent), onPressed: () => openFriend(context, f)),
+                          IconButton(tooltip: tr('Obrolan dengan ${f.name}', 'Chat with ${f.name}'), icon: const Icon(Icons.chat_bubble_rounded, color: AppColors.accent), onPressed: () => openFriend(context, f)),
                         ]),
                       ),
                     );
@@ -103,10 +104,10 @@ class FriendProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<Social>(), f = s.friends.where((f) => f.id == id).firstOrNull;
-    if (f == null) return Scaffold(appBar: AppBar(), body: const Center(child: Text('Teman ini sudah tidak ada di daftarmu.')));
+    if (f == null) return Scaffold(appBar: AppBar(), body: Center(child: Text(tr('Teman ini sudah tidak ada di daftarmu.', 'This friend is no longer on your list.'))));
     final (lv, v) = f.bondLevel;
     return Scaffold(
-      appBar: AppBar(title: const Text('Profil teman')),
+      appBar: AppBar(title: Text(tr('Profil teman', 'Friend profile'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
         Center(child: IgnorePointer(child: Botjah3D(color: f.color, ears: f.ears, tail: f.tail, mood: MoodType.values[f.mood], size: 180))),
         Text(f.name, textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, height: 1.2, fontWeight: FontWeight.w900)),
@@ -115,7 +116,7 @@ class FriendProfileScreen extends StatelessWidget {
         Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Expanded(child: Text('Kedekatan: ${Friend.bondNames[lv - 1]}', style: const TextStyle(fontWeight: FontWeight.w900))),
+              Expanded(child: Text(tr('Kedekatan: ${Friend.bondNames[lv - 1]}', 'Closeness: ${Friend.bondNames[lv - 1]}'), style: const TextStyle(fontWeight: FontWeight.w900))),
               Text(lv < 5 ? '${f.bond} / ${Friend.bondLevels[lv]}' : '${f.bond}', style: const TextStyle(fontSize: 13, color: AppColors.ink2)),
             ]),
             const SizedBox(height: 6),
@@ -123,8 +124,8 @@ class FriendProfileScreen extends StatelessWidget {
           ]),
         ),
         const SizedBox(height: 10),
-        FilledButton.icon(onPressed: () => openFriend(context, f), icon: const Icon(Icons.chat_bubble_rounded, size: 18), label: const Text('Buka obrolan')),
-        const Heading('Pasangan'),
+        FilledButton.icon(onPressed: () => openFriend(context, f), icon: const Icon(Icons.chat_bubble_rounded, size: 18), label: Text(tr('Buka obrolan', 'Open chat'))),
+        Heading(tr('Pasangan', 'Partner')),
         if (f.couple == CoupleState.asked)
           CoupleAsk(f)
         else
@@ -132,17 +133,17 @@ class FriendProfileScreen extends StatelessWidget {
             color: AppColors.pinkBg,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(switch (f.couple) {
-                CoupleState.active => 'Kalian berpasangan sejak ${dateLabel(f.coupleSince ?? DateTime.now())}.',
-                CoupleState.asking => 'Menunggu ${f.name} menerima ajakanmu.',
-                _ => s.partner == null ? 'Ajak ${f.name} jadi pasanganmu. Berlaku setelah dia menerima.' : 'Kamu masih berpasangan dengan ${s.partner!.name}.',
+                CoupleState.active => tr('Kalian berpasangan sejak ${dateLabel(f.coupleSince ?? DateTime.now())}.', 'You have been partners since ${dateLabel(f.coupleSince ?? DateTime.now())}.'),
+                CoupleState.asking => tr('Menunggu ${f.name} menerima ajakanmu.', 'Waiting for ${f.name} to accept.'),
+                _ => s.partner == null ? tr('Ajak ${f.name} jadi pasanganmu. Berlaku setelah dia menerima.', 'Invite ${f.name} to be your partner. It starts once they accept.') : tr('Kamu masih berpasangan dengan ${s.partner!.name}.', 'You are still partners with ${s.partner!.name}.'),
               }),
               if (f.couple != CoupleState.none || s.partner == null) const SizedBox(height: 10),
               if (f.couple == CoupleState.active)
-                OutlinedButton.icon(onPressed: () => askEndCouple(context, f), icon: const Icon(Icons.heart_broken_rounded, size: 18), label: const Text('Akhiri status pasangan'))
+                OutlinedButton.icon(onPressed: () => askEndCouple(context, f), icon: const Icon(Icons.heart_broken_rounded, size: 18), label: Text(tr('Akhiri status pasangan', 'End partner status')))
               else if (f.couple == CoupleState.asking)
-                OutlinedButton(onPressed: () => s.endCouple(f), child: const Text('Batalkan ajakan'))
+                OutlinedButton(onPressed: () => s.endCouple(f), child: Text(tr('Batalkan ajakan', 'Cancel invitation')))
               else if (s.partner == null)
-                FilledButton(style: FilledButton.styleFrom(backgroundColor: AppColors.pink, foregroundColor: Colors.white), onPressed: () => askToBeCouple(context, f), child: const Text('Ajak jadi pasangan')),
+                FilledButton(style: FilledButton.styleFrom(backgroundColor: AppColors.pink, foregroundColor: Colors.white), onPressed: () => askToBeCouple(context, f), child: Text(tr('Ajak jadi pasangan', 'Invite as partner'))),
             ]),
           ),
         const SizedBox(height: 22),
@@ -153,7 +154,7 @@ class FriendProfileScreen extends StatelessWidget {
             if (await askRemoveFriend(context, f)) nav.popUntil((r) => r.isFirst);
           },
           icon: const Icon(Icons.person_remove_rounded, size: 20),
-          label: const Text('Hapus teman'),
+          label: Text(tr('Hapus teman', 'Remove friend')),
         ),
       ]),
     );

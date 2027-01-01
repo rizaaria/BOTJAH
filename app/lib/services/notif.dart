@@ -19,7 +19,7 @@ class Notif extends ChangeNotifier {
   /// Dinyalakan sistem tanpa layar, misalnya sesudah HP dihidupkan ulang.
   bool headless = false;
 
-  /// Tujuan notifikasi yang diketuk: id teman, 'botjah', atau 'minum'.
+  /// Tujuan notifikasi yang diketuk: id teman, 'botjah', 'minum', atau 'makan'.
   void Function(String target)? _onOpen;
   String? _opened;
   VoidCallback? onBeat;
@@ -88,9 +88,14 @@ class Notif extends ChangeNotifier {
     await refresh();
   }
 
-  /// Jadwal minum (menit sejak tengah malam) untuk alarm Android. Kosong berarti mati.
-  void water(List<int> times, int glasses, String day) {
-    if (supported) _call<void>('minum', {'jam': times, 'gelas': glasses, 'hari': day});
+  /// Jadwal [what] ('minum' atau 'makan'), menit sejak tengah malam, untuk alarm Android. Kosong berarti mati.
+  void remind(String what, List<int> times, int count, String day) {
+    if (supported) _call<void>('ingatkan', {'apa': what, 'jam': times, 'jumlah': count, 'hari': day});
+  }
+
+  /// Bahasa notifikasi yang dibuat tanpa mesin Dart.
+  void language(String code) {
+    if (supported) _call<void>('bahasa', code);
   }
 
   Future<void> openSettings() async => openAppSettings();

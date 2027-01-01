@@ -1,6 +1,6 @@
 """Tanda tangani firmware dan masukkan ke ../pembaruan supaya bisa dikirim aplikasi lewat Bluetooth.
    1. naikkan FIRMWARE_VERSION di include/config.h, lalu: pio run
-   2. python tools/rilis_firmware.py "Catatan singkat untuk pengguna"
+   2. python tools/rilis_firmware.py "Catatan singkat untuk pengguna" "Short note in English"
    3. commit dan push folder pembaruan/
 Pakai Python milik PlatformIO: ~/.platformio/penv/Scripts/python.exe
 
@@ -34,9 +34,10 @@ def main():
     if f'--- BOTJAH {n} ---'.encode() not in isi: sys.exit(f'firmware.bin bukan versi {n}. Jalankan pio run dulu.')
     if publik(k) not in isi: sys.exit('firmware.bin memakai kunci lain. Jalankan pio run dulu.')
     j=P+'/katalog.json'; kat=json.load(open(j,encoding='utf-8')); lama=kat.get('firmware') or {}
-    nama=f'firmware-{n}.bin'; catatan=next((a for a in sys.argv[1:] if not a.startswith('--')), lama.get('catatan','') if lama.get('versi')==n else '')
+    nama=f'firmware-{n}.bin'; teks=[a for a in sys.argv[1:] if not a.startswith('--')]; sama=lama if lama.get('versi')==n else {}
+    catatan,en=(teks+['',''])[:2] if teks else (sama.get('catatan',''),sama.get('catatan_en',''))
     open(f'{P}/{nama}','wb').write(kepala(k,int(v[1]),int(v[2]),isi)+isi)
-    kat['firmware']={'versi':n,'berkas':nama,'catatan':catatan}
+    kat['firmware']={'versi':n,'berkas':nama,'catatan':catatan,**({'catatan_en':en} if en else {})}
     open(j,'w',encoding='utf-8',newline='\n').write(json.dumps(kat,ensure_ascii=False,indent=2)+'\n')
     if lama.get('berkas') not in (None,nama) and os.path.exists(f"{P}/{lama['berkas']}"): print('Berkas lama boleh dihapus:',lama['berkas'])
     print(f'Siap: pembaruan/{nama} ({len(isi)/1024:.0f} KB)')

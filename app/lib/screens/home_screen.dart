@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../lang.dart';
 import '../main.dart';
 import '../models/botjah_device.dart';
 import '../services/botjah_link.dart';
@@ -14,35 +15,40 @@ import '../widgets/botjah_lcd.dart';
 import '../widgets/cat_face.dart';
 import '../widgets/inbox_card.dart';
 import '../widgets/ui.dart';
-import '../widgets/water_card.dart';
+import '../widgets/care_card.dart';
 import 'ai_chats_screen.dart';
 import 'alarm_screen.dart';
 import 'dress_sheet.dart';
 import 'play_screens.dart';
+import 'recap_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => const SafeArea(
+  Widget build(BuildContext context) => SafeArea(
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(16, 12, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _TopRow(),
-            SizedBox(height: 12),
-            _Stage(),
-            SizedBox(height: 12),
-            _ChatBar(),
-            SizedBox(height: 12),
-            _Shortcuts(),
-            Heading('Hari ini'),
-            _MissionSummary(),
-            SizedBox(height: 10),
-            _MoodCheck(),
-            SizedBox(height: 10),
-            WaterCard(),
-            _FromDevice(),
-            _Simulator(),
+            const _TopRow(),
+            const SizedBox(height: 12),
+            const _Stage(),
+            const SizedBox(height: 12),
+            const _ChatBar(),
+            const SizedBox(height: 12),
+            const _Shortcuts(),
+            Heading(tr('Hari ini', 'Today')),
+            const _MissionSummary(),
+            const SizedBox(height: 10),
+            const _MoodCheck(),
+            const SizedBox(height: 10),
+            const MealCard(),
+            const SizedBox(height: 10),
+            const WaterCard(),
+            const SizedBox(height: 10),
+            const _RecapRow(),
+            const _FromDevice(),
+            const _Simulator(),
           ]),
         ),
       );
@@ -57,15 +63,15 @@ class _TopRow extends StatelessWidget {
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 26, height: 1.15, fontWeight: FontWeight.w900)),
-          Text(l.isConnected ? '${d.moodLabel}${l.demo ? ' · virtual' : ''}' : 'Tidak terhubung', style: const TextStyle(color: AppColors.ink2, fontWeight: FontWeight.w700, fontSize: 14)),
+          Text(l.isConnected ? '${d.moodLabel}${l.demo ? ' · virtual' : ''}' : tr('Tidak terhubung', 'Not connected'), style: const TextStyle(color: AppColors.ink2, fontWeight: FontWeight.w700, fontSize: 14)),
         ]),
       ),
       if (p.streak > 0) ...[
-        Semantics(label: 'Runtutan ${p.streak} hari', child: Pill('${p.streak}', icon: Icons.local_fire_department_rounded, color: p.streakSafe ? AppColors.amber : AppColors.ink3)),
+        Semantics(label: tr('Runtutan ${p.streak} hari', '${p.streak} day streak'), child: Pill('${p.streak}', icon: Icons.local_fire_department_rounded, color: p.streakSafe ? AppColors.amber : AppColors.ink3)),
         const SizedBox(width: 6),
       ],
       if (l.isConnected)
-        Semantics(label: 'Baterai ${d.batteryPercent} persen', child: Pill('${d.batteryPercent}%', icon: d.batteryPercent < 15 ? Icons.battery_alert_rounded : Icons.battery_full_rounded, color: d.batteryPercent < 15 ? AppColors.pink : AppColors.ok)),
+        Semantics(label: tr('Baterai ${d.batteryPercent} persen', 'Battery ${d.batteryPercent} percent'), child: Pill('${d.batteryPercent}%', icon: d.batteryPercent < 15 ? Icons.battery_alert_rounded : Icons.battery_full_rounded, color: d.batteryPercent < 15 ? AppColors.pink : AppColors.ok)),
     ]);
   }
 }
@@ -89,11 +95,11 @@ class _Stage extends StatelessWidget {
       radius: 30,
       child: Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 14), child: Column(children: [
         Row(children: [
-          Segments(const ['3D', 'Muka'], d.faceOnly ? 1 : 0, (i) => d.setLook(faceOnly: i == 1)),
+          Segments(['3D', tr('Muka', 'Face')], d.faceOnly ? 1 : 0, (i) => d.setLook(faceOnly: i == 1)),
           const Spacer(),
-          _RoundButton(Icons.checkroom_rounded, 'Dandani', () => showDress(context)),
+          _RoundButton(Icons.checkroom_rounded, tr('Dandani', 'Dress up'), () => showDress(context)),
           const SizedBox(width: 8),
-          _RoundButton(Icons.fullscreen_rounded, 'Mode meja', () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const DeskScreen()))),
+          _RoundButton(Icons.fullscreen_rounded, tr('Mode meja', 'Desk mode'), () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const DeskScreen()))),
         ]),
         LayoutBuilder(builder: (_, c) {
           final s = c.maxWidth.clamp(200.0, 340.0);
@@ -112,7 +118,7 @@ class _Stage extends StatelessWidget {
               : Botjah3D(key: const ValueKey('b3d'), color: d.bodyColor, ears: d.ears, tail: d.tail, mood: d.mood, size: s, virtual: v, floor: b.floor, onPet: pet, onEar: (_) => p.record(Act.earTap));
         }),
         Text(
-          d.faceOnly ? 'Ketuk mukanya untuk mengelus' : 'Geser untuk memutar, ketuk untuk mengelus',
+          d.faceOnly ? tr('Ketuk mukanya untuk mengelus', 'Tap the face to pet') : tr('Geser untuk memutar, ketuk untuk mengelus', 'Drag to turn, tap to pet'),
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: fg),
         ),
@@ -138,9 +144,36 @@ class _LevelBar extends StatelessWidget {
         ]),
         const SizedBox(height: 6),
         Bar(p.levelProgress),
+        const SizedBox(height: 9),
+        Row(children: [
+          for (final (i, (a, icon, c, back, label)) in [
+            (Act.eat, Icons.restaurant_rounded, AppColors.amber, AppColors.amberBg, tr('Kenyang', 'Fullness')),
+            (Act.water, Icons.water_drop_rounded, AppColors.teal, AppColors.tealBg, tr('Segar', 'Hydration')),
+          ].indexed) ...[
+            if (i > 0) const SizedBox(width: 16),
+            Expanded(
+              child: Semantics(
+                label: '$label ${(p.need(a) * 100).round()}%',
+                child: Row(children: [
+                  Icon(icon, size: 17, color: p.isLow(a) ? AppColors.pink : c),
+                  const SizedBox(width: 8),
+                  Expanded(child: Bar(p.need(a), color: p.isLow(a) ? AppColors.pink : c, back: back)),
+                ]),
+              ),
+            ),
+          ],
+        ]),
       ]),
     );
   }
+}
+
+class _RecapRow extends StatelessWidget {
+  const _RecapRow();
+  @override
+  Widget build(BuildContext context) => MenuGroup([
+        MenuRow(Icons.insights_rounded, tr('Rekap bulanan', 'Monthly recap'), sub: tr('Perasaan, minum, makan, dan lainnya', 'Feelings, water, meals, and more'), onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const RecapScreen()))),
+      ]);
 }
 
 class _RoundButton extends StatelessWidget {
@@ -161,7 +194,7 @@ class _ChatBar extends StatelessWidget {
         child: Row(children: [
           const Icon(Icons.chat_bubble_rounded, size: 20),
           const SizedBox(width: 12),
-          Expanded(child: Text('Ngobrol dengan ${context.select<BotjahDevice, String>((d) => d.name)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16))),
+          Expanded(child: Text(tr('Ngobrol dengan ${context.select<BotjahDevice, String>((d) => d.name)}', 'Chat with ${context.select<BotjahDevice, String>((d) => d.name)}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16))),
           const Icon(Icons.arrow_forward_rounded, size: 20),
         ]),
       );
@@ -175,9 +208,9 @@ class _Shortcuts extends StatelessWidget {
     final next = context.select<BotjahDevice, int>((d) => d.alarms.where((a) => a.enabled).length);
     final items = [
       (Icons.alarm_rounded, next == 0 ? 'Alarm' : 'Alarm ($next)', AppColors.amberBg, AppColors.amber, () => open(const AlarmScreen())),
-      (Icons.edit_note_rounded, 'Tulis pesan', AppColors.accentBg, AppColors.accent, () => _message(context)),
-      (Icons.timer_rounded, 'Fokus', AppColors.tealBg, AppColors.teal, () => open(const FocusScreen())),
-      (Icons.extension_rounded, 'Tebak muka', AppColors.pinkBg, AppColors.pink, () => open(const GuessScreen())),
+      (Icons.edit_note_rounded, tr('Tulis pesan', 'Message'), AppColors.accentBg, AppColors.accent, () => _message(context)),
+      (Icons.timer_rounded, tr('Fokus', 'Focus'), AppColors.tealBg, AppColors.teal, () => open(const FocusScreen())),
+      (Icons.extension_rounded, tr('Tebak muka', 'Guess face'), AppColors.pinkBg, AppColors.pink, () => open(const GuessScreen())),
     ];
     Widget tile((IconData, String, Color, Color, VoidCallback) x) {
       final (icon, label, bg, fg, tap) = x;
@@ -200,9 +233,9 @@ class _Shortcuts extends StatelessWidget {
 
   Future<void> _message(BuildContext context) async {
     final link = context.read<BotjahLink>();
-    if (!link.isConnected) return toast(context, 'Hubungkan BOTJAH dulu di Pengaturan.');
-    final t = await askText(context, title: 'Tampilkan di layar BOTJAH', initial: 'Semangat ya!', ok: 'Kirim');
-    if (t != null && t.isNotEmpty) link.notifyMessage('Pesan', t);
+    if (!link.isConnected) return toast(context, tr('Hubungkan BOTJAH dulu di Pengaturan.', 'Connect BOTJAH in Settings first.'));
+    final t = await askText(context, title: tr('Tampilkan di layar BOTJAH', 'Show on BOTJAH\'s screen'), initial: tr('Semangat ya!', 'You can do it!'), ok: tr('Kirim', 'Send'));
+    if (t != null && t.isNotEmpty) link.notifyMessage(tr('Pesan', 'Message'), t);
   }
 }
 
@@ -212,7 +245,7 @@ class _FromDevice extends StatelessWidget {
   @override
   Widget build(BuildContext context) => context.watch<Inbox>().items.isEmpty
       ? const SizedBox.shrink()
-      : const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Heading('Dari BOTJAH'), InboxCard()]);
+      : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Heading(tr('Dari BOTJAH', 'From BOTJAH')), const InboxCard()]);
 }
 
 class _MissionSummary extends StatelessWidget {
@@ -233,8 +266,8 @@ class _MissionSummary extends StatelessWidget {
         const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(gifts > 0 ? '$gifts hadiah menunggu' : left.isEmpty ? 'Semua misi beres' : 'Misi harian', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-            Text(gifts > 0 ? 'Ambil XP-nya di halaman Misi' : left.isEmpty ? 'Misi baru datang besok' : left.first.title, maxLines: 2, style: const TextStyle(color: AppColors.ink2, fontSize: 14)),
+            Text(gifts > 0 ? tr('$gifts hadiah menunggu', '$gifts ${gifts == 1 ? 'reward' : 'rewards'} waiting') : left.isEmpty ? tr('Semua misi beres', 'All missions done') : tr('Misi harian', 'Daily missions'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+            Text(gifts > 0 ? tr('Ambil XP-nya di halaman Misi', 'Collect your XP on the Missions page') : left.isEmpty ? tr('Misi baru datang besok', 'New missions come tomorrow') : left.first.title, maxLines: 2, style: const TextStyle(color: AppColors.ink2, fontSize: 14)),
           ]),
         ),
         const Icon(Icons.chevron_right_rounded, color: AppColors.ink3),
@@ -244,17 +277,16 @@ class _MissionSummary extends StatelessWidget {
 }
 
 /// 0 berat .. 4 senang sekali
-const moodChoices = [(MoodType.sad, 'Berat'), (MoodType.annoyed, 'Kesal'), (MoodType.idle, 'Biasa'), (MoodType.happy, 'Senang'), (MoodType.love, 'Hebat')];
+List<(MoodType, String)> get moodChoices => [(MoodType.sad, tr('Berat', 'Rough')), (MoodType.annoyed, tr('Kesal', 'Annoyed')), (MoodType.idle, tr('Biasa', 'Okay')), (MoodType.happy, tr('Senang', 'Happy')), (MoodType.love, tr('Hebat', 'Great'))];
 
 class _MoodCheck extends StatelessWidget {
   const _MoodCheck();
   @override
   Widget build(BuildContext context) {
     final p = context.watch<Progress>(), now = p.moodToday;
-    const days = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
     return Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(now == null ? 'Bagaimana perasaanmu?' : 'Kamu merasa ${moodChoices[now].$2.toLowerCase()} hari ini', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+        Text(now == null ? tr('Bagaimana perasaanmu?', 'How are you feeling?') : tr('Kamu merasa ${moodChoices[now].$2.toLowerCase()} hari ini', 'You feel ${moodChoices[now].$2.toLowerCase()} today'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
         const SizedBox(height: 12),
         Row(children: [
           for (final (i, (m, t)) in moodChoices.indexed)
@@ -287,7 +319,7 @@ class _MoodCheck extends StatelessWidget {
               Column(children: [
                 m == null ? Container(width: 26, height: 26, decoration: const BoxDecoration(color: AppColors.card2, shape: BoxShape.circle)) : FaceAvatar(mood: moodChoices[m].$1.index, size: 26),
                 const SizedBox(height: 3),
-                Text(days[d.weekday - 1], style: const TextStyle(fontSize: 12, color: AppColors.ink2)),
+                Text(shortDays[d.weekday % 7], style: const TextStyle(fontSize: 12, color: AppColors.ink2)),
               ]),
           ]),
         ],
@@ -306,23 +338,23 @@ class _Simulator extends StatelessWidget {
     final v = link.virtual;
     Widget b(String t, IconData i, VoidCallback f) => OutlinedButton.icon(onPressed: f, icon: Icon(i, size: 18), label: Text(t), style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14)));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Heading('Coba seperti alat asli'),
-      const Text('Tahan telinga kanan: rekam suara. Tahan telinga kiri: kirim pelukan. Ketuk telinga: ganti layar.', style: TextStyle(color: AppColors.ink2, fontSize: 14)),
+      Heading(tr('Coba seperti alat asli', 'Try it like the real device')),
+      Text(tr('Tahan telinga kanan: rekam suara. Tahan telinga kiri: kirim pelukan. Ketuk telinga: ganti layar.', 'Hold right ear: record voice. Hold left ear: send a hug. Tap an ear: change screen.'), style: const TextStyle(color: AppColors.ink2, fontSize: 14)),
       const SizedBox(height: 10),
       Wrap(spacing: 8, runSpacing: 8, children: [
-        b('Dua telinga', Icons.touch_app_rounded, () {
+        b(tr('Dua telinga', 'Both ears'), Icons.touch_app_rounded, () {
           v.tapEar(Ear.both);
           p.record(Act.earTap);
         }),
-        b('Goyang', Icons.vibration_rounded, () {
+        b(tr('Goyang', 'Shake'), Icons.vibration_rounded, () {
           v.shake();
           p.record(Act.shake);
         }),
-        b(v.charging ? 'Cabut charger' : 'Colok charger', Icons.bolt_rounded, () {
+        b(v.charging ? tr('Cabut charger', 'Unplug charger') : tr('Colok charger', 'Plug in charger'), Icons.bolt_rounded, () {
           v.setCharging(!v.charging);
           if (v.charging) p.record(Act.charge);
         }),
-        b('Ekspresi', Icons.mood_rounded, () => _faces(context, v, p)),
+        b(tr('Ekspresi', 'Expressions'), Icons.mood_rounded, () => _faces(context, v, p)),
       ]),
     ]);
   }
@@ -330,6 +362,7 @@ class _Simulator extends StatelessWidget {
   void _faces(BuildContext context, VirtualBotjah v, Progress p) => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
+        useSafeArea: true,
         builder: (c) => SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),

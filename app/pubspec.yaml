@@ -1,7 +1,7 @@
 name: botjah_app
 description: "BOTJAH Companion App - Teman untuk BOTJAH"
 publish_to: 'none'
-version: 1.5.0+9
+version: 1.6.0+10
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -29,6 +29,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/mesh/
+    - assets/fonts/OFL.txt
   fonts:
     - family: Nunito
       fonts:

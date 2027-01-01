@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../lang.dart';
 import '../models/botjah_device.dart';
 import '../services/botjah_link.dart';
 import '../services/progress.dart';
@@ -10,7 +11,13 @@ import '../widgets/botjah_3d.dart';
 import '../widgets/ui.dart';
 
 /// Warna, telinga, ekor, dan latar.
-void showDress(BuildContext context) => showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => const _Dress());
+void showDress(BuildContext context) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true, // tidak naik sampai ke lubang kamera
+      constraints: BoxConstraints(maxWidth: 480, maxHeight: MediaQuery.sizeOf(context).height * .86),
+      builder: (_) => const _Dress(),
+    );
 
 /// Pembeda antara percobaan di aplikasi dan bentuk alat aslinya.
 class _RealLook extends StatefulWidget {
@@ -30,7 +37,7 @@ class _RealLookState extends State<_RealLook> {
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _note = ok ? null : 'Belum tersimpan. Dekatkan BOTJAH, sentuh telinganya, lalu coba lagi.';
+      _note = ok ? null : tr('Belum tersimpan. Dekatkan BOTJAH, sentuh telinganya, lalu coba lagi.', 'Not saved yet. Bring BOTJAH closer, touch its ear, then try again.');
     });
   }
 
@@ -38,12 +45,12 @@ class _RealLookState extends State<_RealLook> {
   Widget build(BuildContext context) {
     final d = widget.d;
     if (!d.experimenting) {
-      return const Padding(
-        padding: EdgeInsets.only(top: 12),
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(Icons.check_circle_rounded, size: 18, color: AppColors.ok),
-          SizedBox(width: 8),
-          Flexible(child: Text('Sama dengan BOTJAH aslimu', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.ink2))),
+          const Icon(Icons.check_circle_rounded, size: 18, color: AppColors.ok),
+          const SizedBox(width: 8),
+          Flexible(child: Text(tr('Sama dengan BOTJAH aslimu', 'Same as your real BOTJAH'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.ink2))),
         ]),
       );
     }
@@ -52,14 +59,14 @@ class _RealLookState extends State<_RealLook> {
       child: Panel(
         color: AppColors.sunBg,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Ini percobaan di aplikasi', style: TextStyle(fontWeight: FontWeight.w900)),
+          Text(tr('Ini percobaan di aplikasi', 'This is a try-out in the app'), style: const TextStyle(fontWeight: FontWeight.w900)),
           const SizedBox(height: 2),
-          Text('Aslinya ${d.real!.label}. Kalau alatnya sudah kamu ganti, simpan supaya ikut berubah.', style: const TextStyle(fontSize: 13, color: AppColors.ink2)),
+          Text(tr('Aslinya ${d.real!.label}. Kalau alatnya sudah kamu ganti, simpan supaya ikut berubah.', 'The real one: ${d.real!.label}. If you have changed the device itself, save to match it.'), style: const TextStyle(fontSize: 13, color: AppColors.ink2)),
           if (_note != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_note!, style: const TextStyle(fontSize: 13, color: AppColors.pink, fontWeight: FontWeight.w700))),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            OutlinedButton(onPressed: _busy ? null : d.backToReal, child: const Text('Seperti aslinya')),
-            FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'Menyimpan...' : 'Simpan ke BOTJAH')),
+            OutlinedButton(onPressed: _busy ? null : d.backToReal, child: Text(tr('Seperti aslinya', 'Back to real look'))),
+            FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? tr('Menyimpan...', 'Saving...') : tr('Simpan ke BOTJAH', 'Save to BOTJAH'))),
           ]),
         ]),
       ),
@@ -97,24 +104,35 @@ class _Dress extends StatelessWidget {
             ),
         ]);
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          BackdropBox(
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
+          child: Row(children: [
+            Expanded(child: Text(tr('Dandani', 'Dress up'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900))),
+            TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Selesai', 'Done'))),
+          ]),
+        ),
+        // BOTJAH-nya tetap terlihat saat pilihan di bawahnya digulir
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: BackdropBox(
             b,
             radius: 26,
-            child: Padding(padding: const EdgeInsets.all(10), child: Center(child: Botjah3D(color: d.bodyColor, ears: d.ears, tail: d.tail, mood: MoodType.happy, size: 210, freeTurn: true, floor: b.floor))),
+            child: Padding(padding: const EdgeInsets.all(8), child: Center(child: Botjah3D(color: d.bodyColor, ears: d.ears, tail: d.tail, mood: MoodType.happy, size: (MediaQuery.sizeOf(context).height * .22).clamp(110, 190), freeTurn: true, floor: b.floor))),
           ),
+        ),
+        Flexible(child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (d.real != null) _RealLook(d),
-          label('Warna badan'),
-          Row(children: [
+          label(tr('Warna badan', 'Body color')),
+          Wrap(spacing: 8, runSpacing: 8, children: [
             for (final c in BotjahDevice.bodyColors)
-              Padding(
-                padding: const EdgeInsets.only(right: 10),
+              SizedBox(
                 child: Semantics(
                   button: true,
                   selected: d.bodyColor == c,
-                  label: 'Warna $c',
+                  label: tr('Warna $c', '${BotjahDevice.colorName(c)} color'),
                   child: GestureDetector(
                     key: ValueKey('color-$c'),
                     onTap: () => did(() => d.setBodyColor(c)),
@@ -129,17 +147,17 @@ class _Dress extends StatelessWidget {
                 ),
               ),
           ]),
-          label('Telinga'),
+          label(tr('Telinga', 'Ears')),
           chips(BotjahDevice.earNames, d.ears, (v) => d.setLook(ears: v)),
-          label('Ekor'),
+          label(tr('Ekor', 'Tail')),
           chips(BotjahDevice.tailNames, d.tail, (v) => d.setLook(tail: v)),
-          label('Latar'),
+          label(tr('Latar', 'Backdrop')),
           Wrap(spacing: 10, runSpacing: 10, children: [
             for (final (i, x) in Backdrop.all.indexed)
               Semantics(
                 button: true,
                 selected: b.id == x.id,
-                label: p.level >= x.level ? 'Latar ${x.name}' : 'Latar ${x.name}, terbuka di level ${x.level}',
+                label: p.level >= x.level ? tr('Latar ${x.name}', '${x.name} backdrop') : tr('Latar ${x.name}, terbuka di level ${x.level}', '${x.name} backdrop, unlocks at level ${x.level}'),
                 excludeSemantics: true,
                 child: GestureDetector(
                   key: ValueKey('latar-$i'),
@@ -166,7 +184,8 @@ class _Dress extends StatelessWidget {
               ),
           ]),
         ]),
-      ),
+      )),
+      ]),
     );
   }
 }

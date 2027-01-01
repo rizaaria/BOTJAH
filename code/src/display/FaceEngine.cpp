@@ -18,8 +18,8 @@ uint32_t FaceEngine::update(uint32_t now) {
     _overlay = 0;
     _dy = 0;
     _ring = -1;
-    _water = _hearts = _dots = 0;
-    if (_expr == EXPR_THINKING) _base = EXPR_IDLE;
+    _water = _hearts = _dots = _food = _drop = 0;
+    if (_expr == EXPR_THINKING || _expr == EXPR_EATING || _expr == EXPR_THIRSTY) _base = EXPR_IDLE;
 
     // Kedip, kadang dua kali berturut-turut
     if ((int32_t)(now - _nextBlink) >= 0) {
@@ -64,10 +64,17 @@ uint32_t FaceEngine::update(uint32_t now) {
             if (!_overlay) _overlay = (t / 1400) % 2 ? FACE_LOOK_RIGHT : FACE_LOOK_LEFT;
             _dots = 1 + (t / 110) % 12;
             break;
+        case EXPR_EATING: {     // mengunyah: mulut buka-tutup, nasi kepalnya habis dalam 4 gigitan
+            const uint32_t bite = min<uint32_t>(t / 700, 4);
+            if (bite < 4 && (t / 175) % 2 == 0) { _base = EXPR_TALKING; _overlay = 0; }
+            _food = 1 + bite;
+            break;
+        }
+        case EXPR_THIRSTY: _drop = 1 + (t / 125) % 16; break;
         default: break;
     }
     if (_overlay && !FACE_IMAGES[_overlay].w) _overlay = 0;
-    return _base | _overlay << 6 | (uint32_t)(uint8_t)(_dy + 16) << 12 | (uint32_t)(_ring + 1) << 20 | (uint32_t)(_water | _hearts | _dots) << 24;   // ketiganya tidak pernah bersamaan
+    return _base | _overlay << 6 | (uint32_t)(uint8_t)(_dy + 16) << 12 | (uint32_t)(_ring + 1) << 20 | (uint32_t)(_water | _hearts | _dots | _food | _drop) << 24;   // kelimanya tidak pernah bersamaan
 }
 
 static void heart(LGFX_Sprite& c, int x, int y, int r, uint16_t color) {
@@ -93,6 +100,29 @@ void FaceEngine::draw() {
             const int step = (_hearts - 1) * 4 + h.phase;
             heart(_display.canvas(), h.x + sway[(step / 16) % 8], 246 - step % 256, h.r, h.r > 4 ? COLOR_PINK : COLOR_RED);
         }
+    }
+    if (_food) {
+        LGFX_Sprite& c = _display.canvas();
+        c.fillRect(154, 170, 34, 32, COLOR_BG);     // garis suara di gambar bicara tidak cocok untuk mengunyah
+        if (_food < 5) {
+            c.fillSmoothCircle(120, 192, 8, COLOR_TEXT);
+            c.fillSmoothCircle(104, 214, 8, COLOR_TEXT);
+            c.fillSmoothCircle(136, 214, 8, COLOR_TEXT);
+            c.fillTriangle(113, 188, 127, 188, 143, 210, COLOR_TEXT);
+            c.fillTriangle(113, 188, 97, 210, 143, 210, COLOR_TEXT);
+            c.fillRect(104, 206, 33, 17, COLOR_TEXT);
+            c.fillRect(111, 208, 19, 15, COLOR_BG);
+            static const uint8_t bite[3][2] = {{140, 194}, {101, 192}, {121, 186}};
+            for (int i = 0; i < _food - 1; i++) c.fillSmoothCircle(bite[i][0], bite[i][1], 15, COLOR_BG);
+        }
+    }
+    if (_drop) {        // tetes air naik turun di atas kepala
+        static const int8_t sway[8] = {0, 1, 2, 3, 3, 2, 1, 0};
+        LGFX_Sprite& c = _display.canvas();
+        const int y = 46 + sway[(_drop - 1) / 2];
+        c.fillSmoothCircle(120, y, 13, 0x6E5F);
+        c.fillTriangle(109, y - 7, 131, y - 7, 120, y - 25, 0x6E5F);
+        c.fillSmoothCircle(115, y + 3, 3, COLOR_TEXT);
     }
     for (int i = 0; _dots && i < 3; i++) {      // tiga titik membesar bergantian
         static const uint8_t size[12] = {5, 6, 8, 9, 8, 6, 5, 5, 5, 5, 5, 5};

@@ -1,13 +1,15 @@
 {
   "aplikasi": {
-    "versi": "1.5.0",
-    "catatan": "Pengaturan lebih rapi, alarm pindah ke Beranda, halaman Teman dan Pasangan terpisah, dan animasi hemat menyala dari awal."
+    "versi": "1.6.0",
+    "catatan": "AI lancar di data seluler, bar lapar dan haus, rekap bulanan, dan pilihan bahasa Inggris.",
+    "catatan_en": "AI works on mobile data, hunger and thirst bars, monthly recap, and English."
   },
   "ai": "https://botjah-ai.botjah.workers.dev",
   "latar": [
     {
       "id": "permen",
       "nama": "Permen",
+      "nama_en": "Candy",
       "level": 1,
       "atas": "#FFC2E2",
       "bawah": "#FFF0D9",
@@ -17,6 +19,7 @@
     {
       "id": "salju",
       "nama": "Salju",
+      "nama_en": "Snow",
       "level": 2,
       "atas": "#8FB8E8",
       "bawah": "#EDF5FF",
@@ -26,6 +29,7 @@
     {
       "id": "galaksi",
       "nama": "Galaksi",
+      "nama_en": "Galaxy",
       "level": 5,
       "atas": "#1A1038",
       "bawah": "#6B3FA0",
@@ -36,6 +40,7 @@
     {
       "id": "akuarium",
       "nama": "Akuarium",
+      "nama_en": "Aquarium",
       "level": 6,
       "atas": "#0E5A8A",
       "bawah": "#4FC3D9",
@@ -45,8 +50,9 @@
     }
   ],
   "firmware": {
-    "versi": "4.6",
-    "berkas": "firmware-4.6.bin",
-    "catatan": "BOTJAH ikut mikir dan bicara saat kamu mengetik ke AI di aplikasi."
+    "versi": "4.7",
+    "berkas": "firmware-4.7.bin",
+    "catatan": "BOTJAH ikut makan, bisa lapar dan haus, mengingatkanmu makan, dan bisa berbahasa Inggris.",
+    "catatan_en": "BOTJAH eats with you, gets hungry and thirsty, reminds you to eat, and speaks English on screen."
   }
 }

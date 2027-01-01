@@ -10,6 +10,7 @@ import '../services/virtual_botjah.dart';
 import 'botjah_lcd.dart';
 import 'cat_face.dart';
 import 'still_paint.dart';
+import '../lang.dart';
 
 /// Potongan 3D dari bentuk cetak asli (3D Design/BOTJAH_Cangkang/buat_mesh_app.py).
 class Mesh {
@@ -425,12 +426,12 @@ class Botjah3DState extends State<Botjah3D> with SingleTickerProviderStateMixin 
     final hop = MediaQuery.of(context).disableAnimations ? 0.0 : math.sin(_hop * math.pi) * s * .035;
     final touch = v != null || widget.onPet != null;
     return Semantics(
-      label: 'BOTJAH ${widget.color}, ${BotjahDevice.moodName(widget.mood)}. Geser untuk memutar.',
+      label: tr('BOTJAH ${widget.color}, ${BotjahDevice.moodName(widget.mood)}. Geser untuk memutar.', 'BOTJAH in ${BotjahDevice.colorName(widget.color)}, ${BotjahDevice.moodName(widget.mood)}. Drag to turn.'),
       button: touch,
       customSemanticsActions: {
         if (v != null) ...{
-          const CustomSemanticsAction(label: 'Ketuk telinga kiri'): () => v.tapEar(Ear.left),
-          const CustomSemanticsAction(label: 'Ketuk telinga kanan'): () => v.tapEar(Ear.right),
+          CustomSemanticsAction(label: tr('Ketuk telinga kiri', 'Tap left ear')): () => v.tapEar(Ear.left),
+          CustomSemanticsAction(label: tr('Ketuk telinga kanan', 'Tap right ear')): () => v.tapEar(Ear.right),
         }
       },
       child: GestureDetector(

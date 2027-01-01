@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../lang.dart';
 import '../models/alarm_model.dart';
 import '../models/botjah_device.dart';
 import 'ble_types.dart';
@@ -22,7 +23,7 @@ class VirtualBotjah extends ChangeNotifier {
     now = _lastActivity = _clock();
   }
 
-  static const menuItems = ['Kecerahan', 'Volume', 'Bluetooth', 'Lupakan HP', 'Senyap', 'Tentang'];
+  static List<String> get menuItems => [tr('Kecerahan', 'Brightness'), tr('Volume', 'Volume'), tr('Bluetooth', 'Bluetooth'), tr('Lupakan HP', 'Forget phone'), tr('Senyap', 'Mute'), tr('Tentang', 'About')];
   static const _scroll = [LcdScreen.face, LcdScreen.clock, LcdScreen.alarms, LcdScreen.status];
 
   // Dipercepat dibanding alat asli (30 menit / 1 jam) agar mudah dilihat.
@@ -60,8 +61,9 @@ class VirtualBotjah extends ChangeNotifier {
 
   List<AlarmModel> alarms = const [];
   AlarmModel? ringing;
-  String? _lastRing, _lastWater;
-  List<int> _water = const [];
+  String? _lastRing, _lastRemind;
+  List<int> _water = const [], _meals = const [];
+  DateTime? _hungryAt, _thirstyAt;
 
   late DateTime now;
   late DateTime _lastActivity;
@@ -103,10 +105,10 @@ class VirtualBotjah extends ChangeNotifier {
     } else if (battery < 15 && !charging) {
       _base = MoodType.hungry;
     } else {
-      _base = MoodType.idle;
+      _base = _wanting ?? MoodType.idle;
     }
     _checkAlarms();
-    _checkWater();
+    _checkReminders();
     final now_ = (screen, mood, popup, ringing, battery, charging, now.hour * 60 + now.minute);
     if (now_ == _shown) return;
     _changed();
@@ -126,15 +128,34 @@ class VirtualBotjah extends ChangeNotifier {
     }
   }
 
-  /// Pengingat minum, aturannya sama dengan WaterReminder di firmware.
-  void _checkWater() {
-    final key = '${now.day} ${now.hour}:${now.minute}', w = _water;
-    if (_lastWater == key || ringing != null) return;
-    _lastWater = key;
-    if (w.length < 4 || w[1] == 0 || w[2] >= 8) return;
-    for (var i = 4; i + 1 < w.length; i += 2) {
-      if (w[i] == now.hour && w[i + 1] == now.minute) return notifyMessage('Waktunya minum', w[2] == 0 ? 'Yuk, gelas pertamamu!' : 'Kamu sudah ${w[2]} dari 8 gelas');
+  /// Lapar dan haus bergantian bila dua-duanya, sama dengan wanting() di firmware.
+  MoodType? get _wanting {
+    final h = _hungryAt != null && !now.isBefore(_hungryAt!), t = _thirstyAt != null && !now.isBefore(_thirstyAt!);
+    return h && (!t || now.second ~/ 10 % 2 == 0) ? MoodType.hungry : t ? MoodType.thirsty : null;
+  }
+
+  /// Menit dari sekarang sampai lapar dan haus. null: tidak pernah.
+  void setNeeds(int? hungry, int? thirsty) {
+    DateTime? at(int? m) => m == null ? null : _clock().add(Duration(minutes: m));
+    _hungryAt = at(hungry);
+    _thirstyAt = at(thirsty);
+  }
+
+  /// Pengingat makan dan minum, aturannya sama dengan DailyReminder di firmware.
+  void _checkReminders() {
+    final key = '${now.day} ${now.hour}:${now.minute}';
+    if (_lastRemind == key || ringing != null) return;
+    _lastRemind = key;
+    bool due(List<int> w, int goal) {
+      if (w.length < 4 || w[1] == 0 || w[2] >= goal) return false;
+      for (var i = 4; i + 1 < w.length; i += 2) {
+        if (w[i] == now.hour && w[i + 1] == now.minute) return true;
+      }
+      return false;
     }
+
+    if (due(_meals, 3)) return notifyMessage(tr('Waktunya makan', 'Time to eat'), _meals[2] == 0 ? tr('Yuk, makan dulu!', 'Let\'s eat!') : tr('Kamu sudah makan ${_meals[2]} dari 3 kali', 'You had ${_meals[2]} of 3 meals'));
+    if (due(_water, 8)) notifyMessage(tr('Waktunya minum', 'Time to drink'), _water[2] == 0 ? tr('Yuk, gelas pertamamu!', 'Your first glass!') : tr('Kamu sudah ${_water[2]} dari 8 gelas', 'You had ${_water[2]} of 8 glasses'));
   }
 
   // ── Sentuhan telinga ────────────────────────────────────────
@@ -259,6 +280,7 @@ class VirtualBotjah extends ChangeNotifier {
   }
 
   void setWater(List<int> payload) => _water = payload;
+  void setMeals(List<int> payload) => _meals = payload;
 
   /// Chat AI, aturannya sama dengan onAi di firmware.
   void ai(int step, int seconds) {
@@ -275,16 +297,19 @@ class VirtualBotjah extends ChangeNotifier {
     }
   }
 
-  void drink() {
+  void drink() => _consume(MoodType.drinking);
+  void eat() => _consume(MoodType.eating);
+
+  void _consume(MoodType m) {
     _touch();
     _closePopup();
-    force(MoodType.drinking, const Duration(milliseconds: 3500));
+    force(m, const Duration(milliseconds: 3500));
     _next = (MoodType.happy, const Duration(seconds: 2));
   }
 
   void coupleAction(int type, String from) {
     _touch();
-    const did = ['memelukmu', 'mencubitmu', 'kangen kamu'];
+    final did = [tr('memelukmu', 'hugged you'), tr('mencubitmu', 'pinched you'), tr('kangen kamu', 'misses you')];
     if (type < 0 || type >= did.length) return;
     _show(from, did[type]);
     final (first, ms, then) = const [(MoodType.love, 5000, null), (MoodType.surprised, 800, MoodType.shy), (MoodType.shy, 1800, MoodType.love)][type];
@@ -294,7 +319,7 @@ class VirtualBotjah extends ChangeNotifier {
 
   void walkieIncoming(String from) {
     _touch();
-    _show('Walkie', 'Pesan suara dari $from');
+    _show(tr('Walkie', 'Walkie'), tr('Pesan suara dari $from', 'Voice message from $from'));
     force(MoodType.walkieRecv, const Duration(seconds: 5));
   }
 

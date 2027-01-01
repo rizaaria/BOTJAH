@@ -1,6 +1,7 @@
 #ifndef MENU_SYSTEM_H
 #define MENU_SYSTEM_H
 #include <stdint.h>
+#include "Lang.h"
 
 enum MenuItem : uint8_t { MENU_BRIGHTNESS = 0, MENU_VOLUME, MENU_BLE, MENU_PHONES, MENU_MUTE, MENU_ABOUT, MENU_COUNT };   // sama dengan aplikasi
 
@@ -15,7 +16,8 @@ public:
     bool asking() const { return _sure; }
     static const char* label(int i) {
         static const char* L[MENU_COUNT] = {"Kecerahan", "Volume", "Bluetooth", "Lupakan HP", "Senyap", "Tentang"};
-        return L[(i + MENU_COUNT) % MENU_COUNT];
+        static const char* E[MENU_COUNT] = {"Brightness", "Volume", "Bluetooth", "Forget phone", "Mute", "About"};
+        return (g_english ? E : L)[(i + MENU_COUNT) % MENU_COUNT];
     }
 private:
     uint8_t _i = 0;

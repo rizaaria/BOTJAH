@@ -6,7 +6,7 @@
 // BOTJAH V4 - ESP32-C3 Super Mini, LCD bulat GC9A01 1,28" 240x240
 // Diagram kabel lengkap: WIRING.md
 // ============================================================
-#define FIRMWARE_VERSION    "4.6"
+#define FIRMWARE_VERSION    "4.7"
 
 // ===================== BENTUK ALAT INI =====================
 // Dibaca aplikasi saat pairing, supaya tampilannya langsung sama dengan alatnya.
@@ -59,6 +59,9 @@ enum LookTail  : uint8_t { TAIL_KUCING = 0, TAIL_BERUANG, TAIL_KELINCI, TAIL_TAN
 // ===================== WAKTU & DAYA =====================
 #define WATER_GOAL          8           // gelas per hari, sama dengan aplikasi
 #define WATER_SYNC          0x10        // jadwal minum, lewat karakteristik alarm (nomor slot alarm hanya 0-4)
+#define MEAL_GOAL           3           // kali makan per hari, sama dengan aplikasi
+#define MEAL_SYNC           0x11        // jadwal makan, bentuknya sama dengan minum
+#define NEEDS_SYNC          0x12        // [menit sampai lapar (2 byte), menit sampai haus (2 byte)], 0xFFFF = tidak pernah
 #define DRINK_MS            3500
 #define THINK_MAX_MS        125000UL    // menunggu jawaban AI, sedikit lebih lama dari batas di aplikasi
 #define REMINDER_AWAKE_MS   60000UL     // terbangun hanya untuk mengingatkan: tidur lagi sesudah 1 menit
@@ -98,6 +101,7 @@ enum FaceExpressionType : uint8_t {
     EXPR_LISTENING, EXPR_TALKING, EXPR_WINK, EXPR_SHY, EXPR_SURPRISED, EXPR_HUNGRY,
     EXPR_DRINKING,
     EXPR_THINKING,      // digambar dari wajah santai + titik-titik, tidak punya gambar sendiri
+    EXPR_EATING, EXPR_THIRSTY,      // sama, ditambah nasi kepal atau tetes air
     EXPR_COUNT
 };
 
@@ -105,6 +109,7 @@ enum FaceExpressionType : uint8_t {
 #define AI_THINKING         5
 #define AI_ANSWER           6           // [6, lama bicara dalam detik]
 #define AI_FAILED           7
+#define PET_EAT             8           // [8, kali makan hari ini]: pemiliknya makan, BOTJAH ikut makan
 
 #define MAX_ALARMS          5
 

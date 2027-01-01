@@ -5,7 +5,7 @@
 
 class MoodEngine {
 public:
-    void update(uint32_t now, uint32_t idleMs, uint8_t battery, int hour);   // hour < 0 = jam belum disetel
+    void update(uint32_t now, uint32_t idleMs, uint8_t battery, int hour, FaceExpressionType want = EXPR_COUNT);   // hour < 0 = jam belum disetel, want = lapar atau haus
     /// then: ekspresi lanjutan sesudahnya
     void force(FaceExpressionType e, uint32_t ms, FaceExpressionType then = EXPR_COUNT, uint32_t thenMs = 0);
     bool forced() const { return _forced; }

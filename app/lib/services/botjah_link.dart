@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../lang.dart';
 import '../models/botjah_device.dart';
 import 'ble_service.dart';
 import 'inbox.dart';
@@ -47,7 +48,8 @@ class BotjahLink extends ChangeNotifier {
     _apply();
   }
 
-  List<int>? _water;
+  List<int>? _water, _meals;
+  (int?, int?) Function()? needs; // menit sampai lapar dan haus
 
   /// Jadwal minum untuk BOTJAH. Diingat dan dikirim lagi tiap tersambung.
   void setWater(List<int> payload) {
@@ -55,6 +57,28 @@ class BotjahLink extends ChangeNotifier {
     if (demo) return virtual.setWater(payload);
     if (ble.isConnected) ble.sendWater(payload);
   }
+
+  void setMeals(List<int> payload) {
+    _meals = payload;
+    if (demo) return virtual.setMeals(payload);
+    if (ble.isConnected) ble.sendWater(payload);
+  }
+
+  /// Kapan BOTJAH mulai terlihat lapar atau haus.
+  void syncNeeds() {
+    final n = needs?.call();
+    if (n == null) return;
+    if (demo) return virtual.setNeeds(n.$1, n.$2);
+    if (ble.isConnected) ble.sendNeeds(n.$1, n.$2);
+  }
+
+  /// Bahasa tulisan di layar alat.
+  void syncLanguage() {
+    if (!demo && ble.isConnected) ble.sendLanguage(Lang.en);
+  }
+
+  /// Pengguna makan: BOTJAH ikut makan.
+  void eat(int meals) => demo ? virtual.eat() : ble.sendEat(meals);
 
   /// Pengguna minum segelas: BOTJAH ikut minum.
   void drink(int glasses) => demo ? virtual.drink() : ble.sendDrink(glasses);
@@ -80,6 +104,8 @@ class BotjahLink extends ChangeNotifier {
       virtual.start();
       virtual.setAlarms(device.alarms);
       if (_water != null) virtual.setWater(_water!);
+      if (_meals != null) virtual.setMeals(_meals!);
+      syncNeeds();
     } else if (!demo && virtual.running) {
       virtual.stop();
     }
@@ -96,6 +122,9 @@ class BotjahLink extends ChangeNotifier {
   Future<void> _sync() async {
     await syncAlarms();
     if (_water != null && ble.isConnected) await ble.sendWater(_water!);
+    if (_meals != null && ble.isConnected) await ble.sendWater(_meals!);
+    syncNeeds();
+    syncLanguage();
   }
 
   Future<void> startDemo() async {

@@ -20,7 +20,7 @@ class JagaService : Service() {
     override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
         Otak.mesin(this) // membuat saluran notifikasi lebih dulu
         val n = Otak.dasar(this, Otak.JAGA, null)
-            .setContentTitle("BOTJAH siap menerima kiriman")
+            .setContentTitle(Otak.kata(this, "BOTJAH siap menerima kiriman", "BOTJAH is ready to receive"))
             .setOngoing(true)
             .setShowWhen(false)
             .build()
@@ -56,8 +56,8 @@ class JagaService : Service() {
 /** Menyala lagi sesudah HP dihidupkan ulang atau aplikasi diperbarui, dan denyut berkala. */
 class Bangun : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
-        if (i.action == Minum.AKSI) return Minum.ingatkan(c)
-        if (i.action != "denyut") Minum.jadwal(c) // HP menyala ulang, aplikasi diperbarui, atau jam HP diubah
+        Pengingat.dari(i.action)?.let { return it.ingatkan(c) }
+        if (i.action != "denyut") Pengingat.jadwalSemua(c) // HP menyala ulang, aplikasi diperbarui, atau jam HP diubah
         if (i.action == Intent.ACTION_TIME_CHANGED || i.action == Intent.ACTION_TIMEZONE_CHANGED) return
         if (!Otak.harusJaga(c)) return
         if (i.action == "denyut") {
