@@ -608,7 +608,8 @@ class Social extends ChangeNotifier {
 
   /// Jumlah minum hanya ikut ke pasangan.
   Map<String, Object?> _card([Friend? to]) => {
-        'n': nickname, 'c': device.bodyColor, 'e': device.ears, 'w': device.tail, 'l': progress.level, 'm': device.mood.index,
+        'n': nickname, 'c': device.bodyColor, 'e': device.ears, 'w': device.tail, 'l': progress.level, 'm': (device.mood == MoodType.thinking ? MoodType.idle : device.mood).index, // aplikasi sebelum 1.5 belum kenal wajah mikir
+       
         if (to?.couple == CoupleState.active) ...{'g': progress.count(Act.water), 'gd': progress.today},
       };
 

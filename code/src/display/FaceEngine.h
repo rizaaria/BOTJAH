@@ -20,6 +20,7 @@ private:
     int8_t _dy = 0;
     uint8_t _water = 0;       // tinggi air di gelas saat minum
     uint8_t _hearts = 0;      // langkah hati yang melayang, 0 = tidak ada
+    uint8_t _dots = 0;        // langkah titik-titik saat berpikir, 0 = tidak ada
     int8_t _ring = -1;        // cincin merah saat merekam
     bool _look = false;
 };

@@ -260,6 +260,21 @@ class VirtualBotjah extends ChangeNotifier {
 
   void setWater(List<int> payload) => _water = payload;
 
+  /// Chat AI, aturannya sama dengan onAi di firmware.
+  void ai(int step, int seconds) {
+    if (ringing != null || screen == LcdScreen.menu || _forced == MoodType.listening) return;
+    _touch();
+    switch (step) {
+      case aiThinking:
+        force(MoodType.thinking, const Duration(seconds: 125));
+      case aiAnswer:
+        force(MoodType.talking, Duration(seconds: seconds));
+        _next = (MoodType.happy, const Duration(milliseconds: 1500));
+      default:
+        force(MoodType.confused, const Duration(seconds: 3));
+    }
+  }
+
   void drink() {
     _touch();
     _closePopup();

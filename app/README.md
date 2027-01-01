@@ -7,7 +7,7 @@
 
 - Wajah (`cat_face.dart`) memakai timer 8-30 gambar per detik, bukan ticker 60-120. Jangan kembalikan ke `AnimationController..repeat()`: satu ticker saja membuat seluruh layar digambar terus.
 - Badan 3D dan motif latar disimpan sebagai gambar jadi selama diam (`still_paint.dart`). Titik 3D yang sama digabung saat dimuat.
-- `Performa.light` (Animasi hemat) menyala sendiri di HP ber-RAM 3 GB ke bawah. Dijaga oleh `test/ringan_test.dart`.
+- `Performa.light` (animasi hemat) menyala dari awal di semua HP. "Animasi halus" di Pengaturan mematikannya. Dijaga oleh `test/ringan_test.dart`.
 
 ## Misi (`lib/services/progress.dart`)
 
@@ -41,6 +41,10 @@ Warna, telinga, dan ekor bawaan ada di `code/include/config.h` (`DEFAULT_COLOR`,
 
 Dibaca dari `...400c` (9 byte: versi 1, MAC 6 byte, versi firmware mayor dan minor) lewat `DeviceInfo`.
 
+## Wajah saat chat AI
+
+Firmware 4.6, lewat karakteristik pasangan `...4004`: `05` berpikir, `06` + detik = bicara, `07` gagal. Firmware lama mengabaikannya.
+
 ## Kode pairing
 
 Firmware 4.5 ke atas meminta kode. `BleService` membaca `...400c` dulu; bila alat meminta kode, kotak bawaan Android dibuka, dan baru sesudah itu aplikasi mengirim jam dan mendengarkan alat. Bila dibatalkan, aplikasi tidak bertanya lagi sampai "Masukkan kode" di Pengaturan ditekan. Bila alat sudah melupakan HP ini, kunci lama di HP dihapus pada kegagalan kedua. Alurnya diuji di `test/pairing_test.dart` memakai alat tiruan.
@@ -59,7 +63,7 @@ Kunci tanda tangan ada di `android/botjah-rilis.jks` dan `android/key.properties
 
 ## AI
 
-Pengaturan > AI. Pilihan: jawaban bawaan, Groq (GPT-OSS, gratis dengan kunci sendiri), atau laptop (Ollama/llama.cpp).
+Pengaturan > AI. Pilihan: AI BOTJAH (perantara bersama, tanpa kunci, lihat [`../server/ai`](../server/ai)), Groq dengan kunci sendiri, laptop (Ollama/llama.cpp), atau jawaban bawaan. AI BOTJAH muncul dan dipakai dari awal bila `"ai"` di katalog berisi alamatnya.
 Kunci tidak pernah ditulis di kode. Di Android disimpan terenkripsi, di browser hanya di memori.
 Menguji model laptop: `flutter test test/ai_langsung.dart --dart-define=MODEL=gemma4:e2b`.
 

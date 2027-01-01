@@ -5,6 +5,7 @@ import 'package:botjah_app/services/ai_chat.dart';
 import 'package:botjah_app/services/ai_service.dart';
 import 'package:botjah_app/services/social.dart';
 import 'package:botjah_app/widgets/botjah_3d.dart';
+import 'package:botjah_app/widgets/ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -126,6 +127,8 @@ void main() {
     await t.pump(const Duration(seconds: 4));
     await settle(t);
     expect(s.partner, isNotNull);
+    await t.tap(find.descendant(of: find.byType(Segments), matching: find.text('Teman')));
+    await settle(t);
     await reveal(t, find.text('Kontak teman (1)'));
     await t.tap(find.text('Kontak teman (1)'));
     await settle(t);

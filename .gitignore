@@ -19,6 +19,8 @@ build/
 
 # Rahasia dan pengaturan komputer
 .env*
+.dev.vars*
+.wrangler/
 *.jks
 *.keystore
 key.properties

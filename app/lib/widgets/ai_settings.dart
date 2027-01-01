@@ -44,7 +44,7 @@ class _AiSettingsState extends State<AiSettings> {
       if (_provider == AiProvider.off) {
         msg = 'Tersimpan. BOTJAH memakai jawaban bawaan.';
       } else if (!_ai.ready) {
-        throw const AiException('Isi kunci API Groq dulu.');
+        throw AiException(_provider == AiProvider.groq ? 'Isi kunci API Groq dulu.' : 'AI BOTJAH sedang tidak tersedia.');
       } else {
         msg = 'Berhasil! Jawaban AI: "${await _ai.test()}"';
       }
@@ -65,21 +65,27 @@ class _AiSettingsState extends State<AiSettings> {
 
   @override
   Widget build(BuildContext context) {
-    final hasKey = context.watch<AiService>().hasKey;
+    final ai = context.watch<AiService>(), hasKey = ai.hasKey;
     const note = TextStyle(fontSize: 13, height: 1.4, color: AppColors.ink3);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(24)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (final (p, title, sub) in const [
-          (AiProvider.off, 'Jawaban bawaan', 'Tanpa internet, berdasarkan kata kunci'),
-          (AiProvider.groq, 'AI gratis (Groq)', 'Model sumber terbuka GPT-OSS, butuh kunci gratis'),
+          (AiProvider.bersama, 'AI BOTJAH', 'Gratis, langsung bisa dipakai. Jatahnya dibagi dengan pengguna lain'),
+          (AiProvider.groq, 'Groq dengan kunci sendiri', 'Jatah gratis untukmu sendiri, perlu membuat kunci'),
           (AiProvider.laptop, 'AI di laptop', 'Paling privat, lewat Ollama di Wi-Fi yang sama'),
+          (AiProvider.off, 'Jawaban bawaan', 'Tanpa internet, berdasarkan kata kunci'),
         ])
+          if (p != AiProvider.bersama || ai.sharedUrl != null || _provider == p)
           _Option(key: ValueKey('ai-${p.name}'), title: title, sub: sub, selected: _provider == p, onTap: () => setState(() {
                 _provider = p;
                 _result = null;
               })),
+        if (_provider == AiProvider.bersama) ...[
+          const SizedBox(height: 8),
+          const Text('Isi chat dan suara yang kamu kirim ke AI dijawab oleh Groq (AS) lewat perantara BOTJAH, yang tidak menyimpannya. Jangan menulis data pribadi.', style: note),
+        ],
         if (_provider == AiProvider.groq) ...[
           const SizedBox(height: 8),
           TextField(
@@ -109,7 +115,7 @@ class _AiSettingsState extends State<AiSettings> {
           Text(
             'Buat kunci gratis di console.groq.com, menu API Keys. '
             '${kIsWeb ? 'Di browser, kunci tidak disimpan dan perlu diisi lagi setelah halaman dimuat ulang. ' : 'Kunci disimpan terenkripsi di HP ini. '}'
-            'Isi chat dan suara yang Anda kirim ke AI diproses di server Groq (AS). Jangan menulis data pribadi.',
+            'Isi chat dan suara yang kamu kirim ke AI diproses di server Groq (AS). Jangan menulis data pribadi.',
             style: note,
           ),
         ],

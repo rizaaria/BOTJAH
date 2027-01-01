@@ -1,8 +1,9 @@
 {
   "aplikasi": {
-    "versi": "1.4.0",
-    "catatan": "Riwayat obrolan dengan BOTJAH, daftar kontak teman, dan cara mudah menghapus teman atau mengakhiri pasangan."
+    "versi": "1.5.0",
+    "catatan": "Pengaturan lebih rapi, alarm pindah ke Beranda, halaman Teman dan Pasangan terpisah, dan animasi hemat menyala dari awal."
   },
+  "ai": "https://botjah-ai.botjah.workers.dev",
   "latar": [
     {
       "id": "permen",
@@ -44,8 +45,8 @@
     }
   ],
   "firmware": {
-    "versi": "4.5",
-    "berkas": "firmware-4.5.bin",
-    "catatan": "Sambungan Bluetooth memakai kode 6 angka yang tampil di layar BOTJAH, dan HP lama bisa dilupakan dari menu."
+    "versi": "4.6",
+    "berkas": "firmware-4.6.bin",
+    "catatan": "BOTJAH ikut mikir dan bicara saat kamu mengetik ke AI di aplikasi."
   }
 }

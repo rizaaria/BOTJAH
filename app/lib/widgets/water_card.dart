@@ -82,17 +82,7 @@ class _ReminderSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = context.watch<Water>(), n = context.watch<Notif>(), name = context.select<BotjahDevice, String>((d) => d.name);
     Future<void> add() async {
-      final t = await showTimePicker(
-        context: context,
-        initialTime: const TimeOfDay(hour: 10, minute: 0),
-        helpText: 'Jam pengingat',
-        cancelText: 'Batal',
-        confirmText: 'Simpan',
-        hourLabelText: 'Jam',
-        minuteLabelText: 'Menit',
-        errorInvalidText: 'Jam tidak valid',
-        builder: (c, child) => MediaQuery(data: MediaQuery.of(c).copyWith(alwaysUse24HourFormat: true), child: child!),
-      );
+      final t = await pickTime(context, const TimeOfDay(hour: 10, minute: 0), title: 'Jam pengingat');
       if (t != null) await w.add(t.hour * 60 + t.minute);
     }
 

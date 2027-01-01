@@ -10,7 +10,7 @@ import 'ota_sender.dart';
 import 'progress.dart';
 
 /// Sama dengan `version` di pubspec.yaml (dijaga test/updates_test.dart).
-const appVersion = '1.4.0';
+const appVersion = '1.5.0';
 
 class Release {
   const Release(this.version, this.note, [this.file = '']);
@@ -27,6 +27,9 @@ class Updates extends ChangeNotifier {
   final http.Client _http;
 
   Release? _app, _firmware;
+
+  /// Alamat perantara AI bersama (server/ai), "ai" di katalog. null: belum dipasang.
+  String? ai;
   DateTime? _checked;
   String _told = '';
   bool checking = false;
@@ -97,6 +100,8 @@ class Updates extends ChangeNotifier {
       final j = jsonDecode(s) as Map<String, dynamic>;
       _app = _release(j['aplikasi']);
       _firmware = _release(j['firmware'], file: true);
+      final u = Uri.tryParse('${j['ai'] ?? ''}');
+      ai = u != null && u.isScheme('https') && u.host.isNotEmpty && !u.hasQuery && u.userInfo.isEmpty ? '$u'.replaceAll(RegExp(r'/+$'), '') : null;
       Backdrop.extra = [for (final x in j['latar'] as List? ?? const []) _backdrop(x)].nonNulls.toList();
       return true;
     } catch (_) {

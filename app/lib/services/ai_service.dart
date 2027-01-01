@@ -7,9 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'ai_chat.dart';
 import 'voice_clip.dart';
 
-/// off = jawaban bawaan. groq = model sumber terbuka di awan, kunci milik pengguna.
+/// off = jawaban bawaan. bersama = perantara milik BOTJAH (server/ai), tanpa kunci di HP. groq = model sumber terbuka di awan, kunci milik pengguna.
 /// laptop = Ollama atau llama.cpp di jaringan rumah.
-enum AiProvider { off, groq, laptop }
+enum AiProvider { off, bersama, groq, laptop }
 
 class AiException implements Exception {
   final String message;
@@ -64,10 +64,25 @@ class AiService extends ChangeNotifier {
   String? _key;
   bool get hasKey => _key != null;
 
-  bool get ready => switch (provider) { AiProvider.off => false, AiProvider.groq => hasKey, AiProvider.laptop => true };
-  bool get canHear => provider == AiProvider.groq && hasKey;
+  /// Alamat AI bersama dari katalog pembaruan. Dipakai dari awal oleh yang belum memilih AI sendiri.
+  String? get sharedUrl => _shared;
+  String? _shared;
+  bool _chosen = false;
+  set sharedUrl(String? v) {
+    if (v == _shared) return;
+    _shared = v;
+    if (!_chosen) provider = v == null ? AiProvider.off : AiProvider.bersama;
+    _notify();
+  }
+
+  bool get ready => switch (provider) { AiProvider.off => false, AiProvider.bersama => _shared != null, AiProvider.groq => hasKey, AiProvider.laptop => true };
+  bool get canHear => ready && (provider == AiProvider.groq || provider == AiProvider.bersama);
+
+  /// Isi chat keluar dari HP ke Groq.
+  bool get cloud => canHear;
   String get label => switch (provider) {
         AiProvider.off => 'Jawaban bawaan',
+        AiProvider.bersama => _shared == null ? 'AI BOTJAH belum tersedia' : 'AI BOTJAH',
         AiProvider.groq => hasKey ? groqModels[groqModel]! : 'Kunci Groq belum diisi',
         AiProvider.laptop => '$laptopModel di laptop',
       };
@@ -152,7 +167,9 @@ class AiService extends ChangeNotifier {
 
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
-    provider = AiProvider.values.asNameMap()[p.getString('ai_provider')] ?? AiProvider.off;
+    final saved = AiProvider.values.asNameMap()[p.getString('ai_provider')];
+    _chosen = saved != null;
+    provider = saved ?? (_shared == null ? AiProvider.off : AiProvider.bersama);
     final m = p.getString('ai_groq_model');
     if (groqModels.containsKey(m)) groqModel = m!;
     laptopUrl = p.getString('ai_laptop_url') ?? defaultLaptopUrl;
@@ -176,6 +193,7 @@ class AiService extends ChangeNotifier {
       _key = k;
     }
     this.provider = provider;
+    _chosen = true;
     this.groqModel = groqModel ?? this.groqModel;
     this.laptopUrl = laptopUrl ?? this.laptopUrl;
     this.laptopModel = laptopModel?.trim() ?? this.laptopModel;
@@ -212,7 +230,7 @@ class AiService extends ChangeNotifier {
 
   Future<String> ask(String text, {AiChat? chat}) async {
     final memory = (chat ?? this.chat).context;
-    if (!ready) throw const AiException('AI belum diatur. Buka Pengaturan, bagian AI.');
+    if (!ready) throw AiException(provider == AiProvider.bersama ? 'AI BOTJAH sedang tidak tersedia. Coba lagi nanti.' : 'AI belum diatur. Buka Pengaturan, bagian AI.');
     final user = {'role': 'user', 'content': text.length > 2000 ? text.substring(0, 2000) : text};
     final reply = await _chat([...memory, user], 700);
     memory
@@ -228,8 +246,8 @@ class AiService extends ChangeNotifier {
       ], 400);
 
   Future<String> _chat(List<Map<String, String>> messages, int maxTokens) async {
-    final groq = provider == AiProvider.groq;
-    final body = {
+    final groq = provider == AiProvider.groq, shared = provider == AiProvider.bersama;
+    final body = shared ? {'messages': messages} : { // aturan dan model AI bersama ditentukan perantaranya
       'model': groq ? groqModel : laptopModel,
       'messages': [
         {'role': 'system', 'content': systemPrompt},
@@ -241,10 +259,10 @@ class AiService extends ChangeNotifier {
       else ...{'max_tokens': maxTokens, 'reasoning_effort': 'none', 'chat_template_kwargs': {'enable_thinking': false}},
     };
     final r = await _guard(() => _http.post(
-          Uri.parse('${groq ? groqUrl : laptopUrl}/chat/completions'),
+          Uri.parse('${shared ? _shared : groq ? groqUrl : laptopUrl}/chat/completions'),
           headers: {'Content-Type': 'application/json', if (groq) 'Authorization': 'Bearer $_key'},
           body: jsonEncode(body),
-        ).timeout(Duration(seconds: groq ? 30 : 120)));
+        ).timeout(Duration(seconds: groq || shared ? 30 : 120)));
     String? out;
     try {
       out = ((jsonDecode(utf8.decode(r.bodyBytes)) as Map)['choices'] as List).first['message']['content'] as String?;
@@ -256,12 +274,13 @@ class AiService extends ChangeNotifier {
 
   /// Suara dari BOTJAH menjadi teks (Whisper, sumber terbuka).
   Future<String> transcribe(VoiceClip clip) async {
-    if (!canHear) throw const AiException('Mengubah suara ke teks butuh Groq. Atur di Pengaturan, bagian AI.');
+    if (!canHear) throw const AiException('Mengubah suara ke teks butuh AI gratis. Atur di Pengaturan, bagian AI.');
     final r = await _guard(() async {
-      final q = http.MultipartRequest('POST', Uri.parse('$groqUrl/audio/transcriptions'))
-        ..headers['Authorization'] = 'Bearer $_key'
+      final shared = provider == AiProvider.bersama;
+      final q = http.MultipartRequest('POST', Uri.parse('${shared ? _shared : groqUrl}/audio/transcriptions'))
         ..fields.addAll({'model': groqVoiceModel, 'language': 'id', 'response_format': 'json'})
         ..files.add(http.MultipartFile.fromBytes('file', clip.toWav(), filename: 'suara.wav'));
+      if (!shared) q.headers['Authorization'] = 'Bearer $_key';
       return http.Response.fromStream(await _http.send(q).timeout(const Duration(seconds: 30)));
     });
     String text = '';
@@ -274,16 +293,17 @@ class AiService extends ChangeNotifier {
 
   /// Ubah semua kegagalan jadi pesan yang bisa ditindaklanjuti. Kunci tidak pernah ikut tampil atau tercatat.
   Future<http.Response> _guard(Future<http.Response> Function() run) async {
-    final groq = provider == AiProvider.groq;
+    final groq = provider == AiProvider.groq, shared = provider == AiProvider.bersama;
     final http.Response r;
     try {
       r = await run();
     } on TimeoutException {
       throw const AiException('AI terlalu lama menjawab. Coba lagi.');
     } catch (_) {
-      throw AiException(groq ? 'Tidak bisa menghubungi Groq. Periksa internet.' : 'AI di laptop tidak ditemukan di $laptopUrl. Pastikan Ollama menyala dan satu Wi-Fi.');
+      throw AiException(shared ? 'Tidak bisa menghubungi AI. Periksa internet.' : groq ? 'Tidak bisa menghubungi Groq. Periksa internet.' : 'AI di laptop tidak ditemukan di $laptopUrl. Pastikan Ollama menyala dan satu Wi-Fi.');
     }
     if (r.statusCode == 200) return r;
+    if (shared) throw AiException(r.statusCode == 429 ? 'AI sedang ramai atau jatah hari ini habis. Coba sebentar lagi, atau besok.' : 'AI sedang bermasalah. Coba lagi nanti.');
     throw AiException(switch (r.statusCode) {
       401 || 403 => 'Kunci API ditolak. Periksa kuncinya di Pengaturan.',
       404 => groq ? 'Model tidak tersedia di Groq. Pilih model lain.' : 'Model $laptopModel belum ada di laptop. Jalankan: ollama pull $laptopModel',
@@ -320,7 +340,7 @@ Kamu adalah BOTJAH (dari kata Jawa "bocah" = anak kecil yang penuh energi), sebu
 - **Pasangan:** satu teman bisa jadi pasangan; ada pertanyaan baru tiap hari untuk dijawab berdua, riwayat jawaban, tanggal jadian, dan saling mengajak minum
 - **Misi:** 5 misi harian dan 3 misi mingguan di menu Misi, memberi XP dan level
 - **Kegiatan:** catat perasaan, catat berapa gelas air yang diminum pengguna (kamu ikut minum dan bisa mengingatkan), sesi fokus, dan tebak ekspresi di Beranda
-- **Alarm** diatur di menu Pengaturan. Kamu sendiri tidak bisa menyetel alarm atau mengirim pesan dari obrolan ini
+- **Alarm** diatur dari tombol Alarm di Beranda. Kamu sendiri tidak bisa menyetel alarm atau mengirim pesan dari obrolan ini
 
 ## Cara Kamu Berbicara
 - Bahasa Indonesia santai, natural, hangat — seperti teman sebaya

@@ -20,7 +20,8 @@ Future<double> frames(WidgetTester t) async {
 }
 
 void main() {
-  tearDown(() => Performa.light = false);
+  setUp(() => Performa.light = false);
+  tearDown(() => Performa.light = true);
   Widget app(Widget c, {bool still = false}) => MaterialApp(home: Builder(builder: (x) => MediaQuery(data: MediaQuery.of(x).copyWith(disableAnimations: still), child: Center(child: c))));
 
   testWidgets('diam: jarang menggambar, badan 3D tersimpan sebagai gambar', (t) async {

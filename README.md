@@ -18,6 +18,7 @@ Robot kecil berbentuk kucing untuk meja, bisa juga jadi gantungan kunci. Wajahny
 | [`Ekspresi/lcd_kucing`](Ekspresi/lcd_kucing) | Gambar 19 ekspresi wajah |
 | [`DAFTAR_BELANJA.md`](DAFTAR_BELANJA.md) | Komponen dan kisaran harga |
 | [`pembaruan`](pembaruan) | Latar tambahan, versi aplikasi, dan firmware yang dibaca aplikasi |
+| [`server/ai`](server/ai) | Perantara AI gratis di Cloudflare, supaya kunci Groq tidak ada di aplikasi |
 | [`KEPERLUAN.md`](KEPERLUAN.md) | Yang masih kurang sampai siap dipakai penuh |
 
 ## Coba langsung
@@ -52,4 +53,4 @@ cd code && pio run -t upload
 | Bluetooth | 4.0 (BLE), hanya untuk menyambung ke alat | 5.0 |
 | Internet | Untuk teman, AI, dan pembaruan | |
 
-Tanpa alat pun aplikasi bisa dipakai lewat BOTJAH virtual. Di HP dengan RAM 3 GB ke bawah, **Animasi hemat** menyala sendiri dan bisa diubah di Pengaturan > Tampilan. Android 11 ke bawah perlu izin lokasi untuk mencari alat lewat Bluetooth. Angka RAM dan ruang adalah perkiraan, belum diuji di banyak HP.
+Tanpa alat pun aplikasi bisa dipakai lewat BOTJAH virtual. Animasinya hemat dari awal supaya ringan di semua HP. Yang ingin lebih mulus bisa menyalakan **Animasi halus** di Pengaturan. Android 11 ke bawah perlu izin lokasi untuk mencari alat lewat Bluetooth. Angka RAM dan ruang adalah perkiraan, belum diuji di banyak HP.

@@ -30,6 +30,9 @@ void main() async {
   });
   final botjah = BotjahDevice(), ai = AiService(), progress = Progress(), notif = Notif(), updates = Updates(), water = Water(), performa = Performa();
   await Future.wait([botjah.load(), ai.load(), progress.load(), notif.load(), updates.load(), water.load(), performa.load()]);
+  void shareAi() => ai.sharedUrl = updates.ai;
+  shareAi();
+  updates.addListener(shareAi);
   final social = Social(device: botjah, progress: progress);
   if (notif.headless) social.setForeground(false);
   notif.onBeat = () {

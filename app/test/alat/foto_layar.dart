@@ -2,6 +2,7 @@
 import 'package:botjah_app/main.dart';
 import 'package:botjah_app/models/botjah_device.dart';
 import 'package:botjah_app/screens/ai_chat_screen.dart';
+import 'package:botjah_app/screens/alarm_screen.dart';
 import 'package:botjah_app/screens/play_screens.dart';
 import 'package:botjah_app/services/ai_chat.dart';
 import 'package:botjah_app/services/ai_service.dart';
@@ -11,10 +12,11 @@ import 'package:botjah_app/services/progress.dart' hide Badge;
 import 'package:botjah_app/services/notif.dart';
 import 'package:botjah_app/services/social.dart';
 import 'package:botjah_app/widgets/botjah_3d.dart';
+import 'package:botjah_app/widgets/ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import '../widget_test.dart' show open, settle, close, read;
+import '../widget_test.dart' show open, settle, close, read, reveal;
 
 void main() {
   setUpAll(() async {
@@ -59,6 +61,9 @@ void main() {
     await t.pump(const Duration(seconds: 4));
     await settle(t);
     await foto(t, 'teman');
+    await t.tap(find.descendant(of: find.byType(Segments), matching: find.text('Teman')));
+    await settle(t);
+    await foto(t, 'teman_lain');
     s.sendText(s.partner!, 'Udah makan belum?');
     s.sendAction(s.partner!, 'hug');
     await t.tap(find.text('Pengaturan'));
@@ -69,6 +74,8 @@ void main() {
     t.view.physicalSize = const Size(780, 1688);
     await t.tap(find.text('Teman').last);
     await settle(t);
+    await t.tap(find.text('Pasangan').first);
+    await settle(t);
     await t.ensureVisible(find.textContaining('Buka obrolan'));
     await settle(t);
     await t.tap(find.textContaining('Buka obrolan'));
@@ -76,6 +83,10 @@ void main() {
     await foto(t, 'obrolan');
     final nav = Navigator.of(t.element(find.byType(AppRoot, skipOffstage: false)));
     nav.pop();
+    await settle(t);
+    await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, 2000));
+    await settle(t);
+    await t.tap(find.descendant(of: find.byType(Segments), matching: find.textContaining('Teman')));
     await settle(t);
     await t.tap(find.text('Tambah'));
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
@@ -102,7 +113,8 @@ void main() {
     lama.at = DateTime(2026, 12, 20);
     await ai.add(ai.chat, const AiMsg('Aku lagi capek, temani ya', me: true));
     await ai.add(ai.chat, const AiMsg('Sini duduk dulu. Hari ini panjang banget ya? Cerita pelan-pelan, aku dengerin.'));
-    for (final (n, w) in [('chat', const AiChatScreen()), ('riwayat', const AiChatsScreen()), ('kontak', const ContactsScreen()), ('profil', FriendProfileScreen(id: s.friends.first.id)), ('fokus', const FocusScreen()), ('tebak', const GuessScreen(seed: 4)), ('meja', const DeskScreen())]) {
+    read<AiService>(t).sharedUrl = 'https://contoh.workers.dev';
+    for (final (n, w) in [('alarm', const AlarmScreen()), ('chat', const AiChatScreen()), ('riwayat', const AiChatsScreen()), ('kontak', const ContactsScreen()), ('profil', FriendProfileScreen(id: s.friends.first.id)), ('fokus', const FocusScreen()), ('tebak', const GuessScreen(seed: 4)), ('meja', const DeskScreen())]) {
       nav.push(MaterialPageRoute<void>(builder: (_) => w));
       await settle(t);
       await foto(t, n);
@@ -121,7 +133,19 @@ void main() {
         await settle(t);
       }
     }
-    for (final (n, w) in [('riwayat', const AiChatsScreen()), ('kontak', const ContactsScreen()), ('profil', FriendProfileScreen(id: s.friends.first.id))]) {
+    await t.tap(find.text('Pengaturan').last);
+    await settle(t);
+    for (final (n, label) in [('ai', 'AI'), ('notif', 'Notifikasi'), ('layar', 'Layar dan suara'), ('telinga', 'Panduan telinga'), ('tentang', 'Tentang BOTJAH')]) {
+      await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, 3000));
+      await settle(t);
+      await reveal(t, find.text(label));
+      await t.tap(find.text(label));
+      await settle(t);
+      await foto(t, 'kecil_$n');
+      nav.pop();
+      await settle(t);
+    }
+    for (final (n, w) in [('alarm', const AlarmScreen()), ('riwayat', const AiChatsScreen()), ('kontak', const ContactsScreen()), ('profil', FriendProfileScreen(id: s.friends.first.id))]) {
       nav.push(MaterialPageRoute<void>(builder: (_) => w));
       await settle(t);
       await foto(t, 'kecil_$n');

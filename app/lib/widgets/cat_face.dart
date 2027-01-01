@@ -545,6 +545,17 @@ class CatFacePainter extends CustomPainter {
         _f('M${120 - h} ${top}H${120 + h}L136 217H104Z', _blue);
         _s(glass, w: 3.5);
         _s('M120 161V215', c: _pinkSoft, w: 5);
+      case MoodType.thinking: // lirikan dan titiknya sama dengan FaceEngine.cpp
+        final t = (_t - start) % 60;
+        _whiskers();
+        _eyes(dx: (t / 1.4).floor().isEven ? -9 : 9);
+        for (var i = 0; i < 3; i++) {
+          final p = anim == null ? (i == 1 ? 1.0 : 0.0) : math.max(0.0, math.sin((t / 1.32 - i * .25) * 2 * math.pi));
+          _el(94 + i * 26, 35, 5 + 4 * p, 5 + 4 * p, p > .1 ? _yellow : const Color(0xFFADB2C4));
+        }
+        _blush();
+        _nose();
+        _omega();
     }
   }
 

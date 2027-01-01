@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../theme.dart';
 import '../models/botjah_device.dart';
+import '../services/ble_types.dart';
 import '../services/botjah_link.dart';
 import '../services/ai_chat.dart';
 import '../services/ai_service.dart';
@@ -10,7 +11,6 @@ import '../services/inbox.dart';
 import '../services/progress.dart';
 import '../services/voice_clip.dart';
 import '../widgets/cat_face.dart';
-import '../widgets/ui.dart';
 
 const chatIdeas = [
   'Ceritakan dongeng pendek', 'Kasih aku tebak-tebakan', 'Aku lagi capek, temani ya', 'Hibur aku dong', 'Kasih fakta unik', 'Bantu aku pilih makan siang',
@@ -35,6 +35,8 @@ class _AiChatScreenState extends State<AiChatScreen> {
     _inbox.onVoiceForChat = _onVoice;
   }
 
+  late final _link = context.read<BotjahLink>();
+
   @override
   void dispose() {
     _text.dispose();
@@ -56,8 +58,9 @@ class _AiChatScreenState extends State<AiChatScreen> {
     final c = _ai.chat;
     if (!mounted || c.busy) return;
     if (context.read<BotjahLink>().demo) return _note(c, 'Itu contoh suara dari BOTJAH virtual, jadi tidak dikirim ke AI.');
-    if (!_ai.canHear) return _note(c, 'Suaramu tersimpan di Beranda. Supaya aku bisa menjawab suara, pilih AI gratis (Groq) di Pengaturan.');
+    if (!_ai.canHear) return _note(c, 'Suaramu tersimpan di Beranda. Supaya aku bisa menjawab suara, pilih AI gratis di Pengaturan.');
     _ai.setBusy(c, true);
+    _link.aiFace(aiThinking);
     try {
       final text = await _ai.transcribe(clip);
       mounted ? await _reply(c, text, toDevice: true) : _ai.setBusy(c, false);
@@ -68,11 +71,11 @@ class _AiChatScreenState extends State<AiChatScreen> {
 
   /// Jawaban selalu masuk ke obrolan asalnya, walau layarnya sudah ditutup atau pindah obrolan.
   Future<void> _reply(AiChat c, String text, {bool toDevice = false}) async {
-    final link = context.read<BotjahLink>(), device = context.read<BotjahDevice>();
+    final link = _link, device = context.read<BotjahDevice>();
     context.read<Progress>().record(Act.chat);
     c.busy = true;
     _ai.add(c, AiMsg(text, me: true));
-    if (link.demo) link.virtual.force(MoodType.listening, const Duration(seconds: 30));
+    link.aiFace(aiThinking);
 
     final String answer;
     if (_ai.provider == AiProvider.off) {
@@ -82,18 +85,17 @@ class _AiChatScreenState extends State<AiChatScreen> {
       try {
         answer = await _ai.ask(text, chat: c);
       } on AiException catch (e) {
-        if (link.demo) link.virtual.force(MoodType.confused, const Duration(seconds: 3));
         return _fail(c, e.message);
       }
     }
-    if (link.demo) link.virtual.force(MoodType.talking, const Duration(seconds: 3));
-    if (toDevice) link.notifyMessage(device.name, answer);
+    toDevice ? link.notifyMessage(device.name, answer) : link.aiFace(aiAnswer, answer);
     c.busy = false;
     _ai.add(c, AiMsg(answer));
   }
 
   void _fail(AiChat c, String msg) {
     c.busy = false;
+    _link.aiFace(aiFailed);
     _note(c, msg);
   }
 
@@ -104,7 +106,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
       appBar: AppBar(
         titleSpacing: 0,
         title: Row(children: [
-          ClipOval(child: CatFace(mood: c.busy ? MoodType.listening : d.mood, size: 42)),
+          ClipOval(child: CatFace(mood: c.busy ? MoodType.thinking : d.mood, size: 42)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -120,6 +122,11 @@ class _AiChatScreenState extends State<AiChatScreen> {
           child: ListView(reverse: true, padding: const EdgeInsets.fromLTRB(16, 12, 16, 12), children: [
             if (c.busy) const _Typing(),
             for (final m in log.reversed) _Bubble(m.text, m.me),
+            if (log.isEmpty && ai.cloud)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
+                child: Text('Pesanmu dikirim ke AI Groq untuk dijawab. Jangan tulis data pribadi seperti alamat atau kata sandi.', style: TextStyle(fontSize: 13, color: AppColors.ink2)),
+              ),
             if (log.isEmpty) _Bubble('Hai! Aku ${d.name}. Mau cerita apa hari ini?', false),
           ]),
         ),
@@ -188,6 +195,6 @@ class _Typing extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const Align(
         alignment: Alignment.centerLeft,
-        child: Padding(padding: EdgeInsets.symmetric(vertical: 8, horizontal: 4), child: Row(mainAxisSize: MainAxisSize.min, children: [FaceAvatar(mood: 12, size: 30), SizedBox(width: 10), Text('Lagi mikir...', style: TextStyle(color: AppColors.ink2, fontWeight: FontWeight.w700))])),
+        child: Padding(padding: EdgeInsets.symmetric(vertical: 8, horizontal: 4), child: Row(mainAxisSize: MainAxisSize.min, children: [ClipOval(child: CatFace(mood: MoodType.thinking, size: 30)), SizedBox(width: 10), Text('Lagi mikir...', style: TextStyle(color: AppColors.ink2, fontWeight: FontWeight.w700))])),
       );
 }

@@ -1,28 +1,20 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'notif.dart';
 
-/// Animasi hemat untuk HP lemah. Tampilannya sama, hanya gerakannya lebih jarang digambar.
+/// Animasi hemat menyala dari awal supaya ringan di semua HP. Tampilannya sama, hanya gerakannya
+/// lebih jarang digambar. Yang ingin lebih halus menyalakannya di Pengaturan.
 class Performa extends ChangeNotifier {
-  static bool light = false; // dibaca langsung oleh animasi
-  bool get on => light;
+  static bool light = true; // dibaca langsung oleh animasi
+  bool get smooth => !light;
 
-  /// Menyala sendiri di HP ber-RAM 3 GB ke bawah, sampai pengguna memilih sendiri.
   Future<void> load() async {
-    final p = await SharedPreferences.getInstance();
-    var v = p.getBool('animasi_hemat');
-    if (v == null && !kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      try {
-        v = await Notif.channel.invokeMethod<bool>('hpLemah');
-      } catch (_) {}
-    }
-    light = v ?? false;
+    light = (await SharedPreferences.getInstance()).getBool('animasi_hemat') ?? true;
     notifyListeners();
   }
 
-  Future<void> set(bool v) async {
-    light = v;
+  Future<void> setSmooth(bool v) async {
+    light = !v;
     notifyListeners();
-    await (await SharedPreferences.getInstance()).setBool('animasi_hemat', v);
+    await (await SharedPreferences.getInstance()).setBool('animasi_hemat', light);
   }
 }

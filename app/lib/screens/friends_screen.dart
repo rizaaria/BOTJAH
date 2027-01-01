@@ -115,16 +115,29 @@ class _PrivacyNote extends StatelessWidget {
       ]);
 }
 
-class _FriendsBody extends StatelessWidget {
+/// Yang punya pasangan melihat dua bagian: Pasangan dan Teman.
+class _FriendsBody extends StatefulWidget {
   const _FriendsBody();
+  @override
+  State<_FriendsBody> createState() => _FriendsBodyState();
+}
+
+class _FriendsBodyState extends State<_FriendsBody> {
+  int _part = 0;
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<Social>(), partner = s.partner, others = s.friends.where((f) => f != partner).toList();
+    final couple = partner != null && _part == 0, news = others.fold(0, (n, f) => n + f.unread);
     return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
       for (final f in s.requests) Padding(padding: const EdgeInsets.only(bottom: 10), child: _Request(f)),
       for (final f in s.friends.where((f) => f.couple == CoupleState.asked)) Padding(padding: const EdgeInsets.only(bottom: 10), child: CoupleAsk(f)),
-      if (partner != null) CoupleCard(partner),
+      if (partner != null) ...[
+        Segments(['Pasangan', news == 0 ? 'Teman' : 'Teman ($news baru)'], _part, (i) => setState(() => _part = i), wide: true),
+        const SizedBox(height: 12),
+      ],
+      if (couple) CoupleCard(partner),
+      if (!couple) ...[
       Heading(partner == null ? 'Temanmu' : 'Teman lain', trailing: FilledButton.icon(onPressed: () => showAddFriend(context), icon: const Icon(Icons.person_add_rounded, size: 18), label: const Text('Tambah'))),
       if (s.friends.isNotEmpty)
         Padding(
@@ -174,8 +187,7 @@ class _FriendsBody extends StatelessWidget {
           ]),
         ),
       ],
-      const Heading('Di sekitarmu'),
-      const _Nearby(),
+      ],
       const SizedBox(height: 18),
       const _PrivacyNote(),
     ]);
@@ -511,6 +523,10 @@ class _AddFriendState extends State<_AddFriend> {
           ),
           const SizedBox(height: 10),
           OutlinedButton(onPressed: _busy ? null : _join, child: Text(_busy ? 'Mengirim...' : 'Kirim permintaan')),
+          const Padding(padding: EdgeInsets.symmetric(vertical: 20), child: Divider()),
+          const Text('BOTJAH di sekitarmu', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          const _Nearby(),
         ]),
       ),
     );
@@ -545,8 +561,7 @@ class _NearbyState extends State<_Nearby> {
   }
 
   @override
-  Widget build(BuildContext context) => Panel(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(
             !BleService.supported
                 ? 'Mencari BOTJAH di sekitar butuh Bluetooth, jadi hanya ada di aplikasi HP.'
@@ -569,6 +584,5 @@ class _NearbyState extends State<_Nearby> {
               ]),
             ),
           if (BleService.supported) ...[const SizedBox(height: 10), OutlinedButton(onPressed: _busy ? null : _scan, child: Text(_busy ? 'Mencari...' : 'Cari'))],
-        ]),
-      );
+        ]);
 }

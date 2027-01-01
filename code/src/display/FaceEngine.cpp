@@ -18,14 +18,15 @@ uint32_t FaceEngine::update(uint32_t now) {
     _overlay = 0;
     _dy = 0;
     _ring = -1;
-    _water = _hearts = 0;
+    _water = _hearts = _dots = 0;
+    if (_expr == EXPR_THINKING) _base = EXPR_IDLE;
 
     // Kedip, kadang dua kali berturut-turut
     if ((int32_t)(now - _nextBlink) >= 0) {
         _blinkEnd = now + 130;
         _nextBlink = now + (random(5) == 0 ? 320 : random(2500, 6000));
     }
-    if (_blinkEnd && (int32_t)(_blinkEnd - now) > 0) _overlay = FACE_BLINK_FIRST + _expr;
+    if (_blinkEnd && (int32_t)(_blinkEnd - now) > 0) _overlay = FACE_BLINK_FIRST + _base;
 
     switch (_expr) {
         case EXPR_IDLE:     // sesekali melirik
@@ -59,10 +60,14 @@ uint32_t FaceEngine::update(uint32_t now) {
             _water = 34 - min<uint32_t>(t, 2800) * 30 / 2800;
             break;
         }
+        case EXPR_THINKING:     // melirik ke kiri dan kanan
+            if (!_overlay) _overlay = (t / 1400) % 2 ? FACE_LOOK_RIGHT : FACE_LOOK_LEFT;
+            _dots = 1 + (t / 110) % 12;
+            break;
         default: break;
     }
     if (_overlay && !FACE_IMAGES[_overlay].w) _overlay = 0;
-    return _base | _overlay << 6 | (uint32_t)(uint8_t)(_dy + 16) << 12 | (uint32_t)(_ring + 1) << 20 | (uint32_t)(_water | _hearts) << 24;   // keduanya tidak pernah bersamaan
+    return _base | _overlay << 6 | (uint32_t)(uint8_t)(_dy + 16) << 12 | (uint32_t)(_ring + 1) << 20 | (uint32_t)(_water | _hearts | _dots) << 24;   // ketiganya tidak pernah bersamaan
 }
 
 static void heart(LGFX_Sprite& c, int x, int y, int r, uint16_t color) {
@@ -88,6 +93,11 @@ void FaceEngine::draw() {
             const int step = (_hearts - 1) * 4 + h.phase;
             heart(_display.canvas(), h.x + sway[(step / 16) % 8], 246 - step % 256, h.r, h.r > 4 ? COLOR_PINK : COLOR_RED);
         }
+    }
+    for (int i = 0; _dots && i < 3; i++) {      // tiga titik membesar bergantian
+        static const uint8_t size[12] = {5, 6, 8, 9, 8, 6, 5, 5, 5, 5, 5, 5};
+        const int r = size[(_dots - 1 + 12 - i * 3) % 12];
+        _display.canvas().fillSmoothCircle(94 + i * 26, 42, r, r > 5 ? COLOR_YELLOW : COLOR_MUTED);
     }
     if (_ring >= 0) {
         LGFX_Sprite& c = _display.canvas();

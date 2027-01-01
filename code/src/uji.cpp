@@ -264,6 +264,14 @@ void loop() {
     onBle(ev(BLE_EV_COUPLE, {2, 'A', 'n', 'a'})); run(300); cek(mood.mood() == EXPR_SHY && notif.message() == "kangen kamu", "kangen: malu dulu"); run(1900); cek(mood.mood() == EXPR_LOVE, "kangen: lalu jatuh cinta"); foto("kangen"); notif.dismiss();
     onBle(ev(BLE_EV_COUPLE, {4})); run(100); cek(mood.mood() == EXPR_SHY && !notif.active(), "dielus dari aplikasi: malu, tanpa pesan");
     onBle(ev(BLE_EV_COUPLE, {9})); run(100); cek(mood.mood() == EXPR_SHY && !notif.active(), "perintah tak dikenal diabaikan");
+    // Chat AI di aplikasi
+    onBle(ev(BLE_EV_COUPLE, {AI_THINKING})); run(700); cek(mood.mood() == EXPR_THINKING && !notif.active(), "AI ditanya: berpikir, tanpa pesan"); foto("ai_mikir"); run(1500); foto("ai_mikir2");
+    onBle(ev(BLE_EV_COUPLE, {AI_ANSWER, 2})); run(1700); cek(mood.mood() == EXPR_TALKING, "AI menjawab: bicara"); foto("ai_bicara"); run(600); cek(mood.mood() == EXPR_HAPPY, "sesudah bicara terlihat senang");
+    onBle(ev(BLE_EV_COUPLE, {AI_THINKING})); onBle(ev(BLE_EV_COUPLE, {AI_FAILED})); run(100); cek(mood.mood() == EXPR_CONFUSED, "AI gagal: bingung");
+    onBle(ev(BLE_EV_COUPLE, {AI_THINKING})); onBle(ev(BLE_EV_DISCONNECTED, {})); run(100); cek(mood.mood() == EXPR_CONFUSED, "HP putus: berhenti berpikir");
+    onBle(ev(BLE_EV_COUPLE, {AI_THINKING})); onBle(pesan("Ibu", "Halo")); run(100); cek(mood.mood() == EXPR_VERY_HAPPY && notif.active(), "pesan teman tetap tampil saat berpikir"); notif.dismiss();
+    onEar(EAR_CLICK_BOTH); onBle(ev(BLE_EV_COUPLE, {AI_ANSWER, 3})); cek(state == STATE_MENU, "menu tidak tertutup oleh AI"); onEar(EAR_HOLD_BOTH);
+    onBle(ev(BLE_EV_COUPLE, {4})); run(100);
     {   // beban gambar; angkanya berarti bila emulator dijalankan dengan -icount
         const FaceExpressionType x[] = {EXPR_IDLE, EXPR_DRINKING, EXPR_LOVE}; const char* nm[] = {"santai", "minum", "hati"};
         for (int i = 0; i < 4; i++) { if (i < 3) face.setExpression(x[i]); else notif.push("Ana", "Jangan lupa makan siang ya, nanti sore ibu jemput"); face.update(millis() + 500);

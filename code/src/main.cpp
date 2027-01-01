@@ -181,6 +181,18 @@ static void startUpdate(const BleEvent& e) {
     state = STATE_FACE;
 }
 
+/// Chat AI di aplikasi: berpikir selama menunggu, lalu bicara. Alarm, rekaman, kode HP, dan menu tidak diganggu.
+static void onAi(const BleEvent& e) {
+    if (state == STATE_ALARM_ACTIVE || state == STATE_MENU || recordStart || pairCode >= 0) return;
+    touchActivity();
+    state = STATE_FACE;
+    switch (e.data[0]) {
+        case AI_THINKING: mood.force(EXPR_THINKING, THINK_MAX_MS); break;
+        case AI_ANSWER:   mood.force(EXPR_TALKING, constrain(e.len > 1 ? (int)e.data[1] : 3, 1, 10) * 1000UL, EXPR_HAPPY, 1500); break;
+        default:          mood.force(EXPR_CONFUSED, 3000); break;
+    }
+}
+
 void onBle(const BleEvent& e) {
     const bool ringing = state == STATE_ALARM_ACTIVE;
     untouched = false;
@@ -206,6 +218,7 @@ void onBle(const BleEvent& e) {
         case BLE_EV_DISCONNECTED:
             pairCode = -1;
             stopRecording();
+            if (mood.mood() == EXPR_THINKING) mood.force(EXPR_CONFUSED, 2000);    // jawabannya tidak akan datang
             ota.cancel();
             break;
         case BLE_EV_OTA:
@@ -224,7 +237,8 @@ void onBle(const BleEvent& e) {
             if (!ringing) { state = STATE_FACE; audio.play(SOUND_NOTIF); }
             break;
         case BLE_EV_COUPLE: {
-            if (!e.len || e.data[0] > 4) break;
+            if (!e.len || e.data[0] > AI_FAILED) break;
+            if (e.data[0] >= AI_THINKING) { onAi(e); break; }
             touchActivity();
             if (e.data[0] == 3) {       // [3, gelas hari ini]: pemiliknya minum, BOTJAH ikut minum
                 if (e.len > 1) water.setGlasses(e.data[1], rtc.now());

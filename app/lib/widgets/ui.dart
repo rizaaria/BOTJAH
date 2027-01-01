@@ -37,6 +37,84 @@ class Heading extends StatelessWidget {
       );
 }
 
+/// Satu baris menu. Dikumpulkan dalam [MenuGroup].
+class MenuRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? sub;
+  final VoidCallback? onTap;
+  final Widget? trailing;
+  final Color color;
+  const MenuRow(this.icon, this.title, {super.key, this.sub, this.onTap, this.trailing, this.color = AppColors.accent});
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+            child: Row(children: [
+              Icon(icon, color: color, size: 24),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+                  if (sub != null) Text(sub!, style: const TextStyle(fontSize: 13, color: AppColors.ink2)),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              trailing ?? const Icon(Icons.chevron_right_rounded, color: AppColors.ink3),
+            ]),
+          ),
+        ),
+      );
+}
+
+class MenuGroup extends StatelessWidget {
+  final List<Widget> rows;
+  const MenuGroup(this.rows, {super.key});
+  @override
+  Widget build(BuildContext context) => Panel(
+        padding: EdgeInsets.zero,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (i, r) in rows.indexed) ...[if (i > 0) const Divider(height: 1, indent: 54, color: AppColors.line), r],
+        ]),
+      );
+}
+
+/// Pilihan berdampingan, misalnya 3D/Muka.
+class Segments extends StatelessWidget {
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onChanged;
+  final bool wide;
+  const Segments(this.labels, this.selected, this.onChanged, {super.key, this.wide = false});
+  @override
+  Widget build(BuildContext context) {
+    Widget item(int i) => Semantics(
+          button: true,
+          selected: i == selected,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onChanged(i),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              alignment: Alignment.center,
+              height: wide ? 44 : 38,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: ShapeDecoration(color: i == selected ? AppColors.ink : Colors.transparent, shape: const StadiumBorder()),
+              child: Text(labels[i], maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: wide ? 15 : 13, fontWeight: FontWeight.w900, color: i == selected ? Colors.white : AppColors.ink)),
+            ),
+          ),
+        );
+    return Container(
+      decoration: const ShapeDecoration(color: AppColors.card, shape: StadiumBorder()),
+      padding: const EdgeInsets.all(3),
+      child: Row(mainAxisSize: wide ? MainAxisSize.max : MainAxisSize.min, children: [for (var i = 0; i < labels.length; i++) wide ? Expanded(child: item(i)) : item(i)]),
+    );
+  }
+}
+
 class Bar extends StatelessWidget {
   final double value;
   final Color color, back;
@@ -134,3 +212,16 @@ Future<bool> confirm(BuildContext context, {required String title, required Stri
       ),
     ) ??
     false;
+
+/// Pemilih jam 24 jam berbahasa Indonesia.
+Future<TimeOfDay?> pickTime(BuildContext context, TimeOfDay initial, {required String title}) => showTimePicker(
+      context: context,
+      initialTime: initial,
+      helpText: title,
+      cancelText: 'Batal',
+      confirmText: 'Simpan',
+      hourLabelText: 'Jam',
+      minuteLabelText: 'Menit',
+      errorInvalidText: 'Jam tidak valid',
+      builder: (c, child) => MediaQuery(data: MediaQuery.of(c).copyWith(alwaysUse24HourFormat: true), child: child!),
+    );

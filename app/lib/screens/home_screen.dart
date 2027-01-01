@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../main.dart';
 import '../models/botjah_device.dart';
 import '../services/botjah_link.dart';
+import '../services/inbox.dart';
 import '../services/progress.dart';
 import '../services/virtual_botjah.dart';
 import '../services/updates.dart';
@@ -15,6 +16,7 @@ import '../widgets/inbox_card.dart';
 import '../widgets/ui.dart';
 import '../widgets/water_card.dart';
 import 'ai_chats_screen.dart';
+import 'alarm_screen.dart';
 import 'dress_sheet.dart';
 import 'play_screens.dart';
 
@@ -39,8 +41,7 @@ class HomeScreen extends StatelessWidget {
             _MoodCheck(),
             SizedBox(height: 10),
             WaterCard(),
-            Heading('Dari BOTJAH'),
-            InboxCard(),
+            _FromDevice(),
             _Simulator(),
           ]),
         ),
@@ -88,7 +89,7 @@ class _Stage extends StatelessWidget {
       radius: 30,
       child: Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 14), child: Column(children: [
         Row(children: [
-          _Toggle(faceOnly: d.faceOnly, onChanged: (x) => d.setLook(faceOnly: x)),
+          Segments(const ['3D', 'Muka'], d.faceOnly ? 1 : 0, (i) => d.setLook(faceOnly: i == 1)),
           const Spacer(),
           _RoundButton(Icons.checkroom_rounded, 'Dandani', () => showDress(context)),
           const SizedBox(width: 8),
@@ -142,36 +143,6 @@ class _LevelBar extends StatelessWidget {
   }
 }
 
-class _Toggle extends StatelessWidget {
-  final bool faceOnly;
-  final ValueChanged<bool> onChanged;
-  const _Toggle({required this.faceOnly, required this.onChanged});
-  @override
-  Widget build(BuildContext context) => Container(
-        decoration: const ShapeDecoration(color: AppColors.card, shape: StadiumBorder()),
-        padding: const EdgeInsets.all(3),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          for (final (v, t) in const [(false, '3D'), (true, 'Muka')])
-            Semantics(
-              button: true,
-              selected: v == faceOnly,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onChanged(v),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  alignment: Alignment.center,
-                  height: 38,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  decoration: ShapeDecoration(color: v == faceOnly ? AppColors.ink : Colors.transparent, shape: const StadiumBorder()),
-                  child: Text(t, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: v == faceOnly ? Colors.white : AppColors.ink)),
-                ),
-              ),
-            ),
-        ]),
-      );
-}
-
 class _RoundButton extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -201,23 +172,29 @@ class _Shortcuts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     void open(Widget w) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => w));
+    final next = context.select<BotjahDevice, int>((d) => d.alarms.where((a) => a.enabled).length);
     final items = [
+      (Icons.alarm_rounded, next == 0 ? 'Alarm' : 'Alarm ($next)', AppColors.amberBg, AppColors.amber, () => open(const AlarmScreen())),
       (Icons.edit_note_rounded, 'Tulis pesan', AppColors.accentBg, AppColors.accent, () => _message(context)),
       (Icons.timer_rounded, 'Fokus', AppColors.tealBg, AppColors.teal, () => open(const FocusScreen())),
       (Icons.extension_rounded, 'Tebak muka', AppColors.pinkBg, AppColors.pink, () => open(const GuessScreen())),
     ];
-    return Row(children: [
-      for (final (i, (icon, label, bg, fg, tap)) in items.indexed) ...[
-        if (i > 0) const SizedBox(width: 10),
-        Expanded(
-          child: Panel(
-            color: bg,
-            onTap: tap,
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-            child: Column(children: [Icon(icon, color: fg, size: 26), const SizedBox(height: 4), Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: fg))]),
-          ),
+    Widget tile((IconData, String, Color, Color, VoidCallback) x) {
+      final (icon, label, bg, fg, tap) = x;
+      return Expanded(
+        child: Panel(
+          color: bg,
+          onTap: tap,
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
+          child: Row(children: [Icon(icon, color: fg, size: 24), const SizedBox(width: 10), Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: fg)))]),
         ),
-      ],
+      );
+    }
+
+    return Column(children: [
+      Row(children: [tile(items[0]), const SizedBox(width: 10), tile(items[1])]),
+      const SizedBox(height: 10),
+      Row(children: [tile(items[2]), const SizedBox(width: 10), tile(items[3])]),
     ]);
   }
 
@@ -227,6 +204,15 @@ class _Shortcuts extends StatelessWidget {
     final t = await askText(context, title: 'Tampilkan di layar BOTJAH', initial: 'Semangat ya!', ok: 'Kirim');
     if (t != null && t.isNotEmpty) link.notifyMessage('Pesan', t);
   }
+}
+
+/// Hanya muncul bila ada kiriman. Caranya dijelaskan di Pengaturan > Panduan telinga.
+class _FromDevice extends StatelessWidget {
+  const _FromDevice();
+  @override
+  Widget build(BuildContext context) => context.watch<Inbox>().items.isEmpty
+      ? const SizedBox.shrink()
+      : const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Heading('Dari BOTJAH'), InboxCard()]);
 }
 
 class _MissionSummary extends StatelessWidget {

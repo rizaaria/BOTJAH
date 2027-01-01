@@ -7,6 +7,7 @@ import 'package:botjah_app/services/virtual_botjah.dart';
 import 'package:botjah_app/services/ai_service.dart';
 import 'package:botjah_app/services/inbox.dart';
 import 'package:botjah_app/services/voice_clip.dart';
+import 'package:botjah_app/services/performa.dart';
 import 'package:botjah_app/services/progress.dart' hide Badge;
 import 'package:botjah_app/services/notif.dart';
 import 'package:botjah_app/services/social.dart';
@@ -309,14 +310,13 @@ void main() {
 
   testWidgets('pengaturan: warna dan alarm tersimpan, kembali ke alat asli', (t) async {
     final link = await open(t, prefs: {'device_mac': 'DEMO'});
-    await t.tap(find.text('Pengaturan'));
+    await reveal(t, find.text('Alarm (1)'));
+    await t.tap(find.text('Alarm (1)'));
     await settle(t);
-    await reveal(t, find.byIcon(Icons.delete_outline_rounded));
     await t.tap(find.byIcon(Icons.delete_outline_rounded));
     await settle(t);
     expect(link.virtual.alarms, isEmpty);
-    await reveal(t, find.text('Tambah Alarm'));
-    await t.tap(find.text('Tambah Alarm'));
+    await t.tap(find.text('Tambah alarm'));
     await settle(t);
     await t.tap(find.text('Simpan').last);
     await settle(t);
@@ -326,7 +326,33 @@ void main() {
     await again.load();
     expect(again.alarms.single.hour, 7);
 
-    await t.drag(find.text('Tambah Alarm'), const Offset(0, 1500));
+    // Ubah: ketuk alarmnya. Tanpa hari tidak bisa disimpan
+    await t.tap(find.text('07:00'));
+    await settle(t);
+    for (final d in ['Sen', 'Sel', 'Rab', 'Kam', 'Jum']) {
+      await t.tap(find.widgetWithText(FilterChip, d));
+      await t.pump();
+    }
+    expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Simpan')).onPressed, isNull);
+    await t.tap(find.widgetWithText(FilterChip, 'Min'));
+    await t.pump();
+    await t.tap(find.text('Simpan').last);
+    await settle(t);
+    expect(link.virtual.alarms.single.daysMask, 1);
+    await t.pageBack();
+    await settle(t);
+    await t.tap(find.text('Pengaturan'));
+    await settle(t);
+    // Animasi halus: mati dari awal, pilihannya diingat
+    expect(Performa.light, isTrue);
+    await reveal(t, find.byKey(const ValueKey('halus')));
+    await t.tap(find.byKey(const ValueKey('halus')));
+    await settle(t);
+    expect(Performa.light, isFalse);
+    await Performa().load();
+    expect(Performa.light, isFalse);
+    Performa.light = true;
+    await t.drag(find.byKey(const ValueKey('halus')), const Offset(0, 1500));
     await settle(t);
     await reveal(t, find.text('Pakai alat asli'));
     await t.tap(find.text('Pakai alat asli'));
@@ -379,7 +405,10 @@ void main() {
     await open(t, prefs: {'device_mac': 'DEMO'}, ai: ai);
     await t.tap(find.text('Pengaturan'));
     await settle(t);
-    await reveal(t, find.byKey(const ValueKey('ai-groq')));
+    await reveal(t, find.text('AI'));
+    await t.tap(find.text('AI'));
+    await settle(t);
+    expect(find.byKey(const ValueKey('ai-bersama')), findsNothing, reason: 'belum dipasang');
     await t.tap(find.byKey(const ValueKey('ai-groq')));
     await settle(t);
     await t.enterText(find.byKey(const ValueKey('ai-key')), 'gsk_rahasia123');
@@ -390,6 +419,8 @@ void main() {
     expect(keys.v, 'gsk_rahasia123');
     expect((await SharedPreferences.getInstance()).getKeys().any((k) => k.contains('key')), isFalse);
 
+    await t.pageBack();
+    await settle(t);
     await t.tap(find.text('Beranda'));
     await settle(t);
     await reveal(t, find.textContaining('Ngobrol dengan'));

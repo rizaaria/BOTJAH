@@ -12,3 +12,6 @@ class DeviceStatus {
   final int mood;
   const DeviceStatus({required this.batteryPercent, required this.mood});
 }
+
+/// Chat AI, lewat karakteristik pasangan: [5], [6, detik bicara], [7]. Firmware 4.5 ke bawah mengabaikannya.
+const aiThinking = 5, aiAnswer = 6, aiFailed = 7;

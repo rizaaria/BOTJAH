@@ -115,6 +115,12 @@ class BotjahLink extends ChangeNotifier {
     return true;
   }
 
+  /// Wajah BOTJAH selama chat AI: berpikir, bicara (makin panjang jawabannya makin lama), atau bingung.
+  void aiFace(int step, [String answer = '']) {
+    final s = (answer.length / 25).ceil().clamp(2, 8);
+    demo ? virtual.ai(step, s) : ble.sendAi(step, s);
+  }
+
   void pet() => demo ? virtual.pet() : ble.sendCoupleAction(4);
 
   /// 0 peluk, 1 cubit, 2 kangen.
@@ -133,7 +139,14 @@ class BotjahLink extends ChangeNotifier {
     if (ble.isConnected) await ble.syncAlarms(device.alarmPayloads());
   }
 
+  /// Nilai di alat asli belum bisa dibaca; yang diingat adalah kiriman terakhir dari sini.
+  int _brightness = 100, _volume = 60;
+  int get brightness => demo ? virtual.brightness : _brightness;
+  int get volume => demo ? virtual.volume : _volume;
+
   void setLevels({int? brightness, int? volume}) {
+    _brightness = brightness ?? _brightness;
+    _volume = volume ?? _volume;
     if (demo) return virtual.setLevels(brightness: brightness, volume: volume);
     ble.sendSettings(brightness: brightness, volume: volume);
   }
