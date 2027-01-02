@@ -55,7 +55,7 @@ Kiriman berbunyi dan masuk bilah notifikasi, tetapi tidak melayang di atas layar
 
 ## Akun (`account.dart`, `sync.dart`)
 
-Login Google wajib, sekali saja. `android/app/google-services.json` tidak masuk git; tanpa berkas itu, dan di browser, aplikasi berjalan tanpa login. Login dan Firestore memakai REST, bukan pustaka Firebase, supaya APK tetap kecil.
+Kebijakan privasi tampil di aplikasi dari `assets/teks/PRIVASI.md`, salinan `PRIVASI.md`: ubah keduanya. Login Google wajib, sekali saja. `android/app/google-services.json` tidak masuk git; tanpa berkas itu, dan di browser, aplikasi berjalan tanpa login. Login dan Firestore memakai REST, bukan pustaka Firebase, supaya APK tetap kecil.
 
 - Tersimpan di `users/{uid}` dan `users/{uid}/data/*`: satu dokumen untuk profil, kemajuan, catatan, teman, tiap obrolan AI (`c_`), dan pesan tiap teman (`p_`). Hanya yang berubah yang ditulis, tiap 5 menit dan saat aplikasi ditutup. Setelan baru yang harus ikut pindah HP: tambahkan kuncinya di `Sync._profile`.
 - Keluar, pindah HP, dan hapus akun menutup semua layanan lalu membangunnya lagi (`start` di `main.dart`).
@@ -74,7 +74,7 @@ Sejak firmware 4.9 hanya satu radio yang menyala. Bawaannya Wi-Fi bila ada yang 
 
 ## Suara dan obrolan dari alat (`speech.dart`, `talk.dart`)
 
-Jawaban AI diubah jadi suara oleh text-to-speech HP (`Suara.kt`), lalu dikirim ke speaker alat sebagai 8 kHz 8-bit. Yang dibicarakan lewat telinga kanan dijawab dan masuk riwayat walau halaman chat tertutup. Bila obrolan terakhir lebih dari 30 menit lalu, dibuat obrolan baru.
+Jawaban AI diubah jadi suara oleh text-to-speech HP (`Suara.kt`; semua mesin suara yang terpasang dicoba, bila tidak ada yang bisa bahasa Indonesia pemasangannya dibuka dari aplikasi), lalu dikirim ke speaker alat sebagai 8 kHz 8-bit. Yang dibicarakan lewat telinga kanan dijawab dan masuk riwayat walau halaman chat tertutup. Bila obrolan terakhir lebih dari 30 menit lalu, dibuat obrolan baru.
 
 ## Janji dua telinga (`vow_sheet.dart`, firmware 4.8)
 

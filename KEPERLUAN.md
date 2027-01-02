@@ -58,8 +58,9 @@ Tiga fitur pertama **sudah dibuat**, tanpa server (cara pakainya di [`pembaruan/
 | Tambah latar belakang | **sudah**: `pembaruan/katalog.json`, dibaca aplikasi | tidak |
 | Pemberitahuan aplikasi versi baru | **sudah**: nomor versi di katalog yang sama, APK di GitHub Release | tidak |
 | Update firmware (OTA) | **sudah**, baru diuji di emulator: berkas di `pembaruan/`, dikirim aplikasi lewat Bluetooth | tidak |
+| Daftar pengguna | **sudah** sejak 1.9.0: Firebase > Authentication dan Firestore `users` | tidak |
 | Jumlah alat yang tersebar | alat didaftarkan memakai kode MAC saat pertama dipasangkan | ya |
-| Alat yang online | alat tidak memakai WiFi, jadi yang terlihat adalah kapan aplikasinya terakhir aktif | ya |
+| Alat yang online | yang sudah tercatat baru kapan aplikasinya terakhir dipakai (`terakhir` di Firestore) | ya |
 | Pembayaran fitur lanjutan | lihat di bawah | ya |
 | Login admin dan catatan perubahan | hanya akun Anda, dengan verifikasi dua langkah | ya |
 

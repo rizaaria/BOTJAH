@@ -38,6 +38,11 @@ void main() {
       await t.tap(find.text('ana@x.id'));
       await settle(t);
       await foto('panel');
+      await reveal(t, find.text(kecil ? 'Privacy policy' : 'Kebijakan privasi'));
+      await t.tap(find.text(kecil ? 'Privacy policy' : 'Kebijakan privasi'));
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await settle(t);
+      await foto('privasi');
       await close(t);
       if (kecil) await t.runAsync(() => Lang.i.set('id'));
     });

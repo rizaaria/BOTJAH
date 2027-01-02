@@ -74,7 +74,7 @@ object Suara {
         }
         if (t.synthesizeToFile(teks, Bundle(), f, id) != TextToSpeech.SUCCESS) selesai(id, false)
         // Mesin yang diam saja tidak boleh menahan giliran mesin berikutnya
-        utama.postDelayed({ selesai(id, false) }, 12_000)
+        utama.postDelayed({ selesai(id, false) }, 20_000)
     }
 
     /** null bila tidak ada satu pun mesin di HP ini yang bisa bahasa itu. */
