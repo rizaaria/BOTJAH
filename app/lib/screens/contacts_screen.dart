@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../models/botjah_device.dart';
 import '../services/notif.dart';
 import '../services/social.dart';
+import 'vow_sheet.dart';
 import '../theme.dart';
 import '../widgets/botjah_3d.dart';
 import '../widgets/ui.dart';
@@ -143,7 +144,7 @@ class FriendProfileScreen extends StatelessWidget {
               else if (f.couple == CoupleState.asking)
                 OutlinedButton(onPressed: () => s.endCouple(f), child: Text(tr('Batalkan ajakan', 'Cancel invitation')))
               else if (s.partner == null)
-                FilledButton(style: FilledButton.styleFrom(backgroundColor: AppColors.pink, foregroundColor: Colors.white), onPressed: () => askToBeCouple(context, f), child: Text(tr('Ajak jadi pasangan', 'Invite as partner'))),
+                FilledButton(style: FilledButton.styleFrom(backgroundColor: AppColors.pink, foregroundColor: Colors.white), onPressed: () => showVow(context, f), child: Text(tr('Ajak jadi pasangan', 'Invite as partner'))),
             ]),
           ),
         const SizedBox(height: 22),

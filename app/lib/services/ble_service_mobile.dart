@@ -26,6 +26,7 @@ const _settingsUuid     = 'b07a400a-1234-4321-abcd-000000000000'; // [kecerahan 
 const _lookUuid         = 'b07a400b-1234-4321-abcd-000000000000'; // [1, warna, telinga, ekor]
 const _infoUuid         = 'b07a400c-1234-4321-abcd-000000000000'; // [1, MAC 6 byte, firmware mayor, minor]
 const _otaUuid          = 'b07a400d-1234-4321-abcd-000000000000'; // perintah dan jawaban update, lihat ota_sender.dart
+const _wifiUuid         = 'b07a400f-1234-4321-abcd-000000000000'; // lihat WifiLink.h
 const _otaDataUuid      = 'b07a400e-1234-4321-abcd-000000000000'; // [posisi 4 byte][isi]
 
 /// HP belum terdaftar di BOTJAH: kode salah, dibatalkan, atau tidak dimasukkan.
@@ -73,7 +74,11 @@ class BleService extends ChangeNotifier {
   BluetoothCharacteristic? _settingsChar;
   BluetoothCharacteristic? _lookChar;
   BluetoothCharacteristic? _infoChar, _statusChar;
-  BluetoothCharacteristic? _otaChar, _otaDataChar;
+  BluetoothCharacteristic? _otaChar, _otaDataChar, _wifiChar;
+
+  /// Jalur internet dicoba dulu; true bila terkirim. Jenisnya = angka akhir UUID karakteristik.
+  bool Function(int kind, List<int> data)? viaNet;
+  void Function(List<int>)? onWifi;
 
   BleConnectionState _state = BleConnectionState.disconnected;
   BleConnectionState get state => _state;
@@ -239,6 +244,7 @@ class BleService extends ChangeNotifier {
       _setState(BleConnectionState.connected);
       onInfo?.call(info);
       await _readLook();
+      await readWifi();
     } catch (e) {
       debugPrint('[BLE] Prepare error: $e');
       if (!_auto) rethrow;
@@ -338,6 +344,30 @@ class BleService extends ChangeNotifier {
     }
   }
 
+  // ── Wi-Fi alat ───────────────────────────────────────────────
+  bool get hasWifi => isConnected && _wifiChar != null;
+
+  Future<void> readWifi() async {
+    try {
+      final c = _wifiChar;
+      if (c != null) onWifi?.call(await c.read());
+    } catch (e) {
+      debugPrint('[BLE] Wi-Fi: $e');
+    }
+  }
+
+  /// Selalu lewat Bluetooth, yang sudah terenkripsi dan lolos kode.
+  Future<bool> sendWifi(List<int> d) async {
+    try {
+      if (!hasWifi) return false;
+      await _wifiChar!.write(d, withoutResponse: false);
+      return true;
+    } catch (e) {
+      debugPrint('[BLE] Wi-Fi: $e');
+      return false;
+    }
+  }
+
   /// true bila alat menerima dan menyimpannya.
   Future<bool> sendLook(List<int> look) async {
     try {
@@ -353,7 +383,7 @@ class BleService extends ChangeNotifier {
   }
 
   void _clearChars() {
-    _timeSyncChar = _notifChar = _coupleChar = _settingsChar = _lookChar = _infoChar = _otaChar = _otaDataChar = null;
+    _timeSyncChar = _notifChar = _coupleChar = _settingsChar = _lookChar = _infoChar = _otaChar = _otaDataChar = _wifiChar = null;
     _audioChar = _walkieChar = _quickActionChar = _alarmChar = _statusChar = null;
   }
 
@@ -377,6 +407,7 @@ class BleService extends ChangeNotifier {
         if (uuid == _lookUuid)         _lookChar     = c;
         if (uuid == _infoUuid)         _infoChar     = c;
         if (uuid == _otaDataUuid)      _otaDataChar  = c;
+        if (uuid == _wifiUuid)         _wifiChar     = c;
         if (uuid == _otaUuid)          _otaChar      = c;
       }
     }
@@ -387,6 +418,7 @@ class BleService extends ChangeNotifier {
     await _listen(_audioChar, (d) => onVoiceData?.call(d));
     await _listen(_quickActionChar, _onEvent);
     await _listen(_otaChar, _otaReplies.add);
+    await _listen(_wifiChar, (d) => onWifi?.call(d));
   }
 
   // ── Update firmware ──────────────────────────────────────────
@@ -453,18 +485,20 @@ class BleService extends ChangeNotifier {
   // ── Time sync ────────────────────────────────────────────────
   Future<void> _syncTime() async {
     if (_timeSyncChar == null) return;
+    await _timeSyncChar!.write(_nowBytes(), withoutResponse: false);
+  }
+
+  static List<int> _nowBytes() {
     final now = DateTime.now();
-    final payload = [
-      now.year >> 8, now.year & 0xFF,
-      now.month, now.day,
-      now.hour, now.minute, now.second,
-      now.weekday % 7,
-    ];
-    await _timeSyncChar!.write(payload, withoutResponse: false);
+    return [now.year >> 8, now.year & 0xFF, now.month, now.day, now.hour, now.minute, now.second, now.weekday % 7];
   }
 
   // ── Write helpers ────────────────────────────────────────────
-  Future<void> _write(BluetoothCharacteristic? c, List<int> data) async {
+  BluetoothCharacteristic? _charOf(int kind) => switch (kind) { 0x02 => _timeSyncChar, 0x03 => _notifChar, 0x04 => _coupleChar, 0x07 => _walkieChar, 0x08 => _quickActionChar, 0x09 => _alarmChar, 0x0A => _settingsChar, _ => null };
+
+  Future<void> _write(int kind, List<int> data) async {
+    if (viaNet?.call(kind, data) ?? false) return;
+    final c = _charOf(kind);
     if (c == null || !isConnected) return;
     try {
       await c.write(data, withoutResponse: true);
@@ -474,36 +508,58 @@ class BleService extends ChangeNotifier {
   }
 
   // ── Public API ───────────────────────────────────────────────
-  void sendCoupleAction(int type, [String from = '']) => _write(_coupleChar, [type, ...utf8.encode(from).take(60)]);
-  void sendAi(int step, int seconds) => _write(_coupleChar, step == aiAnswer ? [step, seconds] : [step]);
-  void sendDrink(int glasses) => _write(_coupleChar, [3, glasses.clamp(0, 255)]);
+  void sendCoupleAction(int type, [String from = '']) => _write(0x04, [type, ...utf8.encode(from).take(60)]);
+  void sendAi(int step, int seconds, [int mood = 1]) => _write(0x04, step == aiAnswer ? [step, seconds, mood] : [step]);
+  void sendDrink(int glasses) => _write(0x04, [3, glasses.clamp(0, 255)]);
   // Firmware 4.6 ke bawah mengabaikan tiga perintah ini
-  void sendEat(int meals) => _write(_coupleChar, [8, meals.clamp(0, 255)]);
+  void sendEat(int meals) => _write(0x04, [8, meals.clamp(0, 255)]);
   void sendNeeds(int? hungry, int? thirsty) {
     int m(int? v) => v == null ? 0xFFFF : v.clamp(0, 0xFFFE);
-    _write(_alarmChar, [0x12, m(hungry) >> 8, m(hungry) & 255, m(thirsty) >> 8, m(thirsty) & 255]);
+    _write(0x09, [0x12, m(hungry) >> 8, m(hungry) & 255, m(thirsty) >> 8, m(thirsty) & 255]);
   }
-  void sendLanguage(bool english) => _write(_settingsChar, [255, 255, english ? 1 : 0]);
-  Future<void> sendWater(List<int> payload) => _write(_alarmChar, payload);
-  void sendWalkieCommand(int cmd)  => _write(_walkieChar, [cmd]);
+  void sendLanguage(bool english) => _write(0x0A, [255, 255, english ? 1 : 0]);
+  Future<void> sendWater(List<int> payload) => _write(0x09, payload);
+  void sendWalkieCommand(int cmd)  => _write(0x07, [cmd]);
 
   /// Format firmware: [panjang judul][judul][pesan], maks 200 byte.
   void sendNotification(String title, String message) {
     final t = utf8.encode(title).take(40).toList();
-    _write(_notifChar, [t.length, ...t, ...utf8.encode(message).take(150)]);
+    _write(0x03, [t.length, ...t, ...utf8.encode(message).take(150)]);
   }
 
   /// Diabaikan bila firmware belum punya karakteristik pengaturan.
   void sendSettings({int? brightness, int? volume}) =>
-      _write(_settingsChar, [brightness ?? 255, volume ?? 255]);
-  void sendQuickAction(int type)   => _write(_quickActionChar, [type]);
-  void sendAlarmSync(List<int> data) => _write(_alarmChar, data);
-  void sendAudioChunk(List<int> data) => _write(_audioChar, data);
+      _write(0x0A, [brightness ?? 255, volume ?? 255]);
+  void sendQuickAction(int type)   => _write(0x08, [type]);
+  void sendAlarmSync(List<int> data) => _write(0x09, data);
+
+  /// Jam lewat internet; lewat Bluetooth jam dikirim saat tersambung.
+  void sendTime() => viaNet?.call(0x02, _nowBytes());
+
+  /// Ajakan jadi pasangan: 0 mengajak, 1 diajak, 2 batal. Firmware 4.8 ke atas.
+  void sendVow(int step, [String name = '']) => _write(0x04, [9, step, ...utf8.encode(name).take(60)]);
+  void sendVowDone(String name) => _write(0x04, [10, ...utf8.encode(name).take(60)]);
+
+  /// Suara ke speaker alat, 8 kHz 8-bit.
+  int get audioChunk => ((_device?.mtuNow ?? 23) - 3).clamp(20, 240);
+  Future<bool> sendAudio(List<int> data) async {
+    final c = _audioChar;
+    if (c == null || !isConnected) return false;
+    try {
+      await c.write(data, withoutResponse: true);
+      return true;
+    } catch (e) {
+      debugPrint('[BLE] Suara: $e');
+      return false;
+    }
+  }
+
+  Future<void> setFast(bool on) => _setFast(on);
 
   // Sync all alarms: list of 6-byte payloads [slot, h, m, mask, tone, enabled]
   Future<void> syncAlarms(List<List<int>> payloads) async {
     for (final p in payloads) {
-      await _write(_alarmChar, p);
+      await _write(0x09, p);
       await Future.delayed(const Duration(milliseconds: 50));
     }
   }

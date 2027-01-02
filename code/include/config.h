@@ -6,7 +6,7 @@
 // BOTJAH V4 - ESP32-C3 Super Mini, LCD bulat GC9A01 1,28" 240x240
 // Diagram kabel lengkap: WIRING.md
 // ============================================================
-#define FIRMWARE_VERSION    "4.7"
+#define FIRMWARE_VERSION    "4.8"
 
 // ===================== BENTUK ALAT INI =====================
 // Dibaca aplikasi saat pairing, supaya tampilannya langsung sama dengan alatnya.
@@ -107,8 +107,12 @@ enum FaceExpressionType : uint8_t {
 
 // Chat AI di aplikasi, lewat karakteristik pasangan
 #define AI_THINKING         5
-#define AI_ANSWER           6           // [6, lama bicara dalam detik]
+#define AI_ANSWER           6           // [6, lama bicara dalam detik, wajah sesudahnya (boleh tidak ada)]
 #define AI_FAILED           7
+#define VOW                 9           // [9, 0 mengajak | 1 diajak | 2 batal, nama]: janji dua telinga
+#define VOW_DONE            10          // [10, nama]: resmi berpasangan
+#define VOW_HOLD_MS         3000        // lama menahan kedua telinga
+#define VOW_WAIT_MS         60000UL
 #define PET_EAT             8           // [8, kali makan hari ini]: pemiliknya makan, BOTJAH ikut makan
 
 #define MAX_ALARMS          5
@@ -141,7 +145,13 @@ enum FaceExpressionType : uint8_t {
 #define BLE_CHAR_LOOK_UUID          "b07a400b-1234-4321-abcd-000000000000"   // [versi 1, warna, telinga, ekor]
 #define BLE_CHAR_INFO_UUID          "b07a400c-1234-4321-abcd-000000000000"   // [versi 1, MAC 6 byte, firmware mayor, minor]
 #define BLE_CHAR_OTA_UUID           "b07a400d-1234-4321-abcd-000000000000"   // perintah dan jawaban update, lihat OtaManager.h
+#define BLE_CHAR_WIFI_UUID          "b07a400f-1234-4321-abcd-000000000000"   // Wi-Fi alat, lihat WifiLink.h
 #define BLE_CHAR_OTA_DATA_UUID      "b07a400e-1234-4321-abcd-000000000000"   // [posisi 4 byte][isi maks 240 byte]
+
+// ===================== INTERNET =====================
+// Perantara umum untuk uji coba, sama dengan aplikasi (Social.brokerUrl). Ganti dengan server sendiri sebelum dijual.
+#define LINK_BROKER         "mqtt://broker.emqx.io:1883"
+#define LINK_MIN_BATTERY    30          // persen; di atas ini alat tidak tidur nyenyak selama tersambung Wi-Fi
 
 // ===================== SUARA =====================
 // Suara lewat BLE: PCM 8-bit unsigned, 8000 Hz, mono (dua arah)

@@ -15,7 +15,7 @@ Yang perlu diuji di alat asli: kait telinga dan ekor, sentuh lewat lakban tembag
 
 ## 2. Server penghubung
 
-Sekarang memakai server umum EMQX untuk uji coba: gratis, tetapi tanpa jaminan dan bisa berhenti kapan saja. Isi kiriman tetap terenkripsi.
+Sekarang memakai server umum EMQX untuk uji coba: gratis, tetapi tanpa jaminan dan bisa berhenti kapan saja. Isi kiriman tetap terenkripsi. Sejak firmware 4.8, BOTJAH yang memakai Wi-Fi juga lewat server ini, jadi bila servernya mati alat kembali memakai Bluetooth.
 
 | Pilihan | Biaya | Cukup untuk |
 |---|---|---|
@@ -27,7 +27,7 @@ Saran: saat mulai dipakai beberapa orang, pindah dulu ke paket gratis EMQX Serve
 
 ## 3. Notifikasi
 
-Sudah berjalan di Android tanpa server, dengan menjaga aplikasi tetap hidup. Kelemahannya: ada ikon tetap di bilah notifikasi, sedikit menambah pemakaian baterai, dan sebagian merek HP mematikannya bila "Mulai otomatis" tidak diizinkan. Versi yang lebih andal memakai Firebase Cloud Messaging; Firebase-nya gratis, tetapi butuh server dari bagian 2 untuk memicunya.
+Sudah berjalan di Android tanpa server. Bawaannya mengecek kira-kira tiap 15 menit tanpa notifikasi tetap; "Terima seketika" lebih cepat tetapi memakai satu notifikasi tetap. Supaya seketika tanpa notifikasi tetap, perlu Firebase Cloud Messaging (gratis, tetapi butuh akun Firebase milikmu dan server kecil untuk mengirim).
 
 ## 4. Sebelum aplikasi disebar
 

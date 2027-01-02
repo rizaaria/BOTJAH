@@ -13,16 +13,18 @@ static const Step SOUNDS[][8] = {
     /* DIZZY   */ {{900, 500, 150}, {500, 900, 150}, {900, 500, 150}, {500, 300, 260}},
     /* DRINK   */ {{260, 520, 90}, {0, 0, 420}, {260, 520, 90}, {0, 0, 420}, {260, 520, 90}, {0, 0, 420}, {300, 640, 130}},
     /* EAT     */ {{420, 300, 60}, {0, 0, 290}, {440, 300, 60}, {0, 0, 290}, {420, 300, 60}, {0, 0, 290}, {880, 1320, 160}},
+    /* COUPLE  */ {{784, 784, 150}, {988, 988, 150}, {1175, 1175, 150}, {1568, 1568, 300}, {0, 0, 60}, {1319, 1319, 150}, {1568, 1976, 200}, {1976, 1976, 420}},
     /* ALARM 1 */ {{800, 800, 180}, {0, 0, 60}, {1000, 1000, 180}, {0, 0, 60}, {1200, 1200, 260}, {0, 0, 700}},
     /* ALARM 2 */ {{1000, 1000, 200}, {1500, 1500, 200}, {1000, 1000, 200}, {1500, 1500, 200}, {0, 0, 600}},
     /* ALARM 3 */ {{560, 980, 130}, {980, 520, 330}, {0, 0, 200}, {560, 1100, 130}, {1100, 520, 380}, {0, 0, 800}},
 };
 
 static const uint32_t RATE = 16000;
-static const size_t RING = 4096;                 // 0,5 detik suara
+static const size_t RING = 8192;                 // 1 detik suara
 static int8_t s_sine[256];
 static uint8_t s_ring[RING];
 static volatile uint32_t s_in = 0, s_out = 0;    // satu penulis (BLE), satu pembaca (timer)
+static volatile uint32_t s_skip = 0;             // waktu potongan terakhir yang diabaikan, 0 = terima
 static volatile bool s_running = false, s_voice = false;
 static volatile uint8_t s_gain = 60;
 static const Step* s_steps = nullptr;
@@ -114,14 +116,24 @@ void AudioManager::stop() {
 
 void AudioManager::pushVoice(const uint8_t* d, size_t n) {
     if (_muted) return;
+    if (s_skip) {       // pendengar sudah menyentuh telinga: buang sampai kirimannya berhenti
+        if (millis() - s_skip < 500) { s_skip = millis() | 1; return; }
+        s_skip = 0;
+    }
     uint32_t in = s_in;
     for (size_t i = 0; i < n && in - s_out < RING; i++, in++) s_ring[in % RING] = d[i];
     s_in = in;
 }
 
-void AudioManager::update() {
-    // tunggu 100 ms data terkumpul agar tidak putus-putus
-    if (!s_timer || s_voice || (s_running && s_loop) || s_in - s_out < VOICE_RATE / 10) return;
+void AudioManager::skipVoice() { s_skip = millis() | 1; stop(); }
+
+void AudioManager::update(bool farAway) {
+    // tunggu 100 ms data terkumpul agar tidak putus-putus; jeda 300 ms tanpa data = kiriman pendek sudah lengkap
+    static uint32_t seen = 0, since = 0;
+    if (s_in != seen) { seen = s_in; since = millis(); }
+    const uint32_t got = s_in - s_out;
+    if (!s_timer || s_voice || (s_running && s_loop) || !got) return;
+    if (got < (farAway ? VOICE_RATE / 2 : VOICE_RATE / 10) && millis() - since < 300) return;
     s_running = false;
     s_gain = _volume;
     s_empty = 0;

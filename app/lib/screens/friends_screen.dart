@@ -11,6 +11,7 @@ import '../widgets/botjah_3d.dart';
 import '../widgets/ui.dart';
 import 'contacts_screen.dart';
 import 'couple_screen.dart';
+import 'vow_sheet.dart';
 import 'friend_chat_screen.dart';
 import '../lang.dart';
 
@@ -212,16 +213,7 @@ class _FriendsBodyState extends State<_FriendsBody> {
         ]),
       ),
     );
-    if (f != null && context.mounted) askToBeCouple(context, f);
-  }
-}
-
-void askToBeCouple(BuildContext context, Friend f) {
-  try {
-    context.read<Social>().askCouple(f);
-    toast(context, tr('Permintaan dikirim ke ${f.name}. Berlaku setelah dia menerima.', 'Request sent to ${f.name}. It starts once they accept.'), icon: Icons.favorite_rounded);
-  } on SocialException catch (e) {
-    toast(context, e.message);
+    if (f != null && context.mounted) showVow(context, f);
   }
 }
 
@@ -279,13 +271,7 @@ class CoupleAsk extends StatelessWidget {
           Expanded(
             child: FilledButton(
               style: FilledButton.styleFrom(backgroundColor: AppColors.pink, foregroundColor: Colors.white),
-              onPressed: () {
-                try {
-                  s.acceptCouple(f);
-                } on SocialException catch (e) {
-                  toast(context, e.message);
-                }
-              },
+              onPressed: () => showVow(context, f),
               child: Text(tr('Terima', 'Accept')),
             ),
           ),

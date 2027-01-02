@@ -6,6 +6,7 @@ import '../services/notif.dart';
 import '../services/social.dart';
 import '../services/virtual_botjah.dart';
 import '../models/botjah_device.dart';
+import 'vow_sheet.dart';
 import '../theme.dart';
 import '../widgets/ui.dart';
 import 'contacts_screen.dart';
@@ -82,7 +83,7 @@ class _FriendChatScreenState extends State<FriendChatScreen> {
             color: AppColors.card,
             onSelected: (x) async {
               if (x == 'profile') return openProfile(context, f);
-              if (x == 'couple') return askToBeCouple(context, f);
+              if (x == 'couple') return showVow(context, f);
               if (x == 'end') return askEndCouple(context, f);
               final nav = Navigator.of(context);
               if (await askRemoveFriend(context, f)) nav.popUntil((r) => r.isFirst);

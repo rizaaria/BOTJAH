@@ -45,7 +45,29 @@ AI disambungkan lewat jalur biasa dulu. Bila gagal atau lebih dari 2,5 detik, al
 
 ## Notifikasi (Android)
 
-`lib/services/notif.dart`, `Otak.kt`, `JagaService.kt`. Tanpa server: layanan latar depan menjaga aplikasi tetap hidup, jadi sambungan ke teman dan BOTJAH tidak putus saat aplikasi ditutup. Sambungan dicek tiap +-9 menit saat HP tidur, dan menyala lagi sesudah HP dihidupkan ulang. "Paksa berhenti" mematikannya sampai aplikasi dibuka lagi.
+`lib/services/notif.dart`, `Otak.kt`, tanpa server. Dua cara, di Pengaturan > Notifikasi:
+
+- Bawaan (`CekService.kt`): dicek kira-kira tiap 15 menit, tanpa notifikasi tetap. Saat HP tidur Android bisa menundanya lebih lama. BOTJAH lewat Bluetooth tidak dijaga saat aplikasi ditutup.
+- "Terima seketika" (`JagaService.kt`, pilihan): aplikasi dijaga tetap hidup, kiriman langsung masuk. Android mewajibkan satu notifikasi tetap selama menyala.
+
+Kiriman berbunyi dan masuk bilah notifikasi, tetapi tidak melayang di atas layar. Seketika tanpa notifikasi tetap baru bisa dengan Firebase. Pengingat makan dan minum memakai alarm HP (`Pengingat.kt`), jadi tidak bergantung pada keduanya.
+
+## BOTJAH lewat internet (`lib/services/net_link.dart`, firmware 4.8)
+
+Wi-Fi didaftarkan dari Pengaturan > Wi-Fi BOTJAH, dikirim lewat Bluetooth, paling banyak 3, hanya 2,4 GHz. Saat alat online, perintah lewat internet didahulukan; selain itu lewat Bluetooth. Daftar Wi-Fi dan pembaruan firmware selalu lewat Bluetooth; suara memakai Bluetooth bila dekat.
+
+- Kunci AES-256 dibuat alat dan hanya bisa dibaca HP yang sudah memasukkan kode pairing. Perantara umum hanya melihat byte acak. Kiriman yang direkam lalu diputar ulang ditolak (nomor sesi dan nomor urut).
+- HP tetap jadi otaknya: pesan teman dan jawaban AI sampai ke alat lewat aplikasi.
+- "Lupakan HP" di alat menghapus Wi-Fi dan mengganti kuncinya. Sandi Wi-Fi disimpan di memori alat tanpa enkripsi.
+- Uji lewat perantara sungguhan: `flutter test test/internet_langsung.dart`.
+
+## Suara dan obrolan dari alat (`speech.dart`, `talk.dart`)
+
+Jawaban AI diubah jadi suara oleh text-to-speech HP (`Suara.kt`), lalu dikirim ke speaker alat sebagai 8 kHz 8-bit. Yang dibicarakan lewat telinga kanan dijawab dan masuk riwayat walau halaman chat tertutup. Bila obrolan terakhir lebih dari 30 menit lalu, dibuat obrolan baru.
+
+## Janji dua telinga (`vow_sheet.dart`, firmware 4.8)
+
+Mengajak atau menerima pasangan dengan menahan kedua telinga BOTJAH 3 detik. Karakteristik `...4004`: `09` + langkah (0 mengajak, 1 diajak, 2 batal) + nama, `0A` + nama saat resmi. Tanpa alat, telinganya ditahan di layar HP.
 
 ## Bentuk alat
 

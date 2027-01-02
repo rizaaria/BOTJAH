@@ -167,6 +167,64 @@ static void lanjutUpdate() {
     for (;;) delay(1000);
 }
 
+// ── Internet ─────────────────────────────────────────────────
+/// Kiriman dari HP ke alat, dibuat seperti aplikasi
+static size_t dariHp(uint32_t hp, uint64_t no, uint8_t jenis, std::initializer_list<int> isi, uint8_t* out, const uint8_t* kunci = nullptr) {
+    uint8_t p[64]; memcpy(p, net.seal.session(), 8);
+    for (int i = 0; i < 4; i++) p[8 + i] = hp >> (24 - i * 8);
+    for (int i = 0; i < 8; i++) p[12 + i] = no >> (56 - i * 8);
+    p[20] = jenis; size_t n = 21; for (int v : isi) p[n++] = v;
+    return Seal::encrypt(kunci ? kunci : net.seal.key(), 'a', p, n, out);
+}
+
+static void ujiInternet() {
+    { uint8_t k[32]; for (int i = 0; i < 32; i++) k[i] = i;      // contoh yang sama ada di test/internet_test.dart
+      uint8_t p[] = {0x01, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x6B, 0x6C, 0x6D, 0x6E, 0x6F, 0x48, 0x1B, 0xDE, 0x66, 0x79, 0xE9, 0x56, 0x9E, 0x3F, 0x60, 0x5C, 0xEC, 0xDA, 0x65, 0x6A, 0xFD, 0x42, 0xC2, 0x06, 0x0F, 0x8A, 0x65, 0xFB, 0x75, 0xA1, 0xD4, 0xA8, 0x4B, 0xF9, 0x12, 0xD5, 0x47, 0x76, 0x3E, 0x5A, 0x48, 0x5F, 0x46, 0x8E, 0x54, 0x44, 0xB9, 0x25, 0x0E, 0xE0};
+      Seal a; a.setKey(k); uint8_t j; const uint8_t* d; size_t n;
+      cek(a.topic('a') == "botjah1/d/8a485487b6d5aeaea7dcb67ca30401a5/a", "alamat internet dari kunci, sama dengan aplikasi");
+      cek(a.open(p, sizeof(p), j, d, n) && j == LINK_PING && n == 8 && d[0] == 9 && d[7] == 2, "amplop dari aplikasi terbuka"); }
+    uint8_t b[128], c[128], f[72]; size_t n = net.info(f); cek(n == 36 && f[1] == WIFI_NONE && !f[2], "belum ada Wi-Fi terdaftar");
+    uint8_t lama[32]; memcpy(lama, net.seal.key(), 32);
+    onBle(ev(BLE_EV_WIFI, {1, 4, 'R', 'u', 'm', 'a', 3, 'a', 'b', 'c'})); cek(!net.saved(), "sandi terlalu pendek ditolak");
+    onBle(ev(BLE_EV_WIFI, {1, 9, 'R'})); cek(!net.saved(), "kiriman Wi-Fi terpotong ditolak");
+    for (int i = 0; i < 4; i++) onBle(ev(BLE_EV_WIFI, {1, 2, 'R', 'a' + i, 8, '1', '2', '3', '4', '5', '6', '7', '8'}));
+    n = net.info(f); cek(net.saved() == 3 && n == 38 && f[37] == 'd', "paling banyak 3 Wi-Fi, yang terlama diganti");
+    { WifiLink w; w.begin(nullptr, nullptr); cek(w.saved() == 3 && !memcmp(w.seal.key(), lama, 32), "Wi-Fi dan kunci tersimpan di alat"); }
+
+    ble.ujiSambung(false); net.ujiOnline(true); cek(!net.live(), "tersambung internet, tetapi belum ada HP");
+    n = dariHp(1, 0, LINK_PING, {1, 2, 3, 4, 5, 6, 7, 8}, b); net.ujiLen = 0; net.receive(b, n); tick();
+    cek(net.ujiLen == 11 + Seal::TO_PHONE + Seal::EXTRA && Seal::decrypt(net.seal.key(), 'h', net.ujiOut, net.ujiLen) && !memcmp(net.ujiOut + 13, net.seal.session(), 8) && net.ujiOut[13 + 13] == 1, "ping dibalas dengan nomor sesi");
+    cek(!net.live(), "ping saja belum membuktikan HP-nya ada");
+    n = dariHp(1, 10, LINK_KEEP, {12}, b); memcpy(c, b, n); net.receive(b, n); cek(net.live(), "HP hadir lewat internet");
+    net.receive(c, n); n = dariHp(1, 9, 0x04, {0, 'A'}, b); notif.dismiss(); net.receive(b, n); tick(); cek(!notif.active(), "nomor lama (rekaman diulang) ditolak");
+    n = dariHp(1, 11, 0x04, {0, 'A', 'n', 'a'}, b); net.receive(b, n); tick(); cek(notif.active() && notif.title() == "Ana", "pelukan lewat internet"); notif.dismiss();
+    n = dariHp(1, 12, 0x04, {0, 'B'}, b); b[20] ^= 1; net.receive(b, n); tick(); cek(!notif.active(), "kiriman yang diubah ditolak");
+    { uint8_t k[32] = {}; n = dariHp(1, 13, 0x04, {0, 'B'}, b, k); net.receive(b, n); tick(); cek(!notif.active(), "kunci lain ditolak"); }
+    n = dariHp(1, 14, 0x0D, {1}, b); ble.ujiOta = 99; net.receive(b, n); tick(); cek(ble.ujiOta == 99, "update firmware tidak bisa lewat internet");
+    n = dariHp(1, 15, 0x0F, {12}, b); memcpy(c, b, n); net.ujiOnline(false); net.ujiOnline(true); net.receive(c, n); cek(!net.live(), "rekaman dari sesi sebelumnya ditolak");
+    n = dariHp(1, 1, LINK_KEEP, {12}, b); net.receive(b, n);
+    net.ujiLen = 0; onEar(EAR_HOLD_LEFT); cek(net.ujiLen && Seal::decrypt(net.seal.key(), 'h', net.ujiOut, net.ujiLen) && net.ujiOut[13 + 12] == 0x08 && net.ujiOut[13 + 13] == 0, "pelukan ke HP lewat internet tanpa Bluetooth"); run(3200);
+    onEar(EAR_HOLD_RIGHT); net.ujiCount = 0; { static uint8_t suara[160]; for (int i = 0; i < 50; i++) ble.sendVoice(suara, 160); } cek(net.ujiCount == 10, "suara dikirim per 0,1 detik");
+    onEar(EAR_RELEASE_RIGHT); cek(net.ujiCount >= 11, "rekaman ditutup lewat internet"); run(2200);
+    ble.ujiSambung(true); ble.ujiEvent[0] = 99; onEar(EAR_HOLD_LEFT); cek(ble.ujiEvent[0] == 99, "internet didahulukan walau Bluetooth tersambung");
+    onEar(EAR_HOLD_RIGHT); cek(ble.ujiEvent[0] == DEV_EV_VOICE_START, "suara lewat Bluetooth selama HP dekat"); onEar(EAR_RELEASE_RIGHT);
+    net.ujiOnline(false); onEar(EAR_HOLD_LEFT); cek(ble.ujiEvent[0] == 0, "Wi-Fi hilang: kembali ke Bluetooth");
+    ble.ujiHp = 1; onEar(EAR_CLICK_BOTH); for (int i = 0; i < 3; i++) onEar(EAR_CLICK_RIGHT); onEar(EAR_CLICK_BOTH); onEar(EAR_CLICK_BOTH); onEar(EAR_HOLD_BOTH);
+    cek(!net.saved() && memcmp(net.seal.key(), lama, 32), "lupakan HP: Wi-Fi terhapus, kunci diganti"); ble.ujiSambung(false); run(3200);
+}
+
+static void ujiJanji() {
+    ble.ujiSambung(true); ble.ujiEvent[0] = 99;
+    onBle(ev(BLE_EV_COUPLE, {VOW, 1, 'A', 'n', 'a'})); run(100); foto("janji_diajak");
+    onEar(EAR_HOLD_BOTH); run(1500); foto("janji_tahan"); onEar(EAR_RELEASE_BOTH); run(100); cek(ble.ujiEvent[0] == 99, "dilepas sebelum 3 detik: belum jadi");
+    onEar(EAR_HOLD_BOTH); run(VOW_HOLD_MS + 100); cek(ble.ujiEvent[0] == DEV_EV_VOW && mood.mood() == EXPR_LOVE, "kedua telinga ditahan 3 detik: diterima"); onEar(EAR_RELEASE_BOTH);
+    onBle(ev(BLE_EV_COUPLE, {VOW_DONE, 'A', 'n', 'a'})); run(1200); cek(notif.title() == "Ana" && mood.mood() == EXPR_LOVE, "perayaan pasangan baru"); foto("janji_jadi"); notif.dismiss();
+    onBle(ev(BLE_EV_COUPLE, {VOW, 0, 'A', 'n', 'a'})); run(100); foto("janji_mengajak"); ble.ujiEvent[0] = 99; onEar(EAR_CLICK_LEFT); onEar(EAR_HOLD_BOTH); run(VOW_HOLD_MS + 100); cek(ble.ujiEvent[0] == 99, "ketuk = nanti");
+    onBle(ev(BLE_EV_COUPLE, {VOW, 1, 'A'})); onBle(ev(BLE_EV_COUPLE, {VOW, 2})); onEar(EAR_HOLD_BOTH); run(VOW_HOLD_MS + 100); cek(ble.ujiEvent[0] == 99, "ajakan dibatalkan dari aplikasi");
+    onBle(ev(BLE_EV_COUPLE, {VOW})); onBle(ev(BLE_EV_COUPLE, {VOW, 7, 'A'})); onEar(EAR_HOLD_BOTH); run(VOW_HOLD_MS + 100); cek(ble.ujiEvent[0] == 99, "ajakan rusak diabaikan");
+    ble.ujiSambung(false);
+}
+
 void loop() {
     lanjutUpdate();
     // uji_qemu.py menaruh tanda di ujung flash: 1 = semua selain update, 2 = hanya update (dua emulator berjalan bersamaan)
@@ -279,10 +337,11 @@ void loop() {
     onBle(ev(BLE_EV_COUPLE, {1, 'A', 'n', 'a'})); run(300); cek(mood.mood() == EXPR_SURPRISED && notif.message() == "mencubitmu", "cubitan: kaget dulu"); foto("cubitan"); run(900); cek(mood.mood() == EXPR_SHY, "cubitan: lalu malu"); notif.dismiss();
     onBle(ev(BLE_EV_COUPLE, {2, 'A', 'n', 'a'})); run(300); cek(mood.mood() == EXPR_SHY && notif.message() == "kangen kamu", "kangen: malu dulu"); run(1900); cek(mood.mood() == EXPR_LOVE, "kangen: lalu jatuh cinta"); foto("kangen"); notif.dismiss();
     onBle(ev(BLE_EV_COUPLE, {4})); run(100); cek(mood.mood() == EXPR_SHY && !notif.active(), "dielus dari aplikasi: malu, tanpa pesan");
-    onBle(ev(BLE_EV_COUPLE, {9})); run(100); cek(mood.mood() == EXPR_SHY && !notif.active(), "perintah tak dikenal diabaikan");
+    onBle(ev(BLE_EV_COUPLE, {11})); run(100); cek(mood.mood() == EXPR_SHY && !notif.active(), "perintah tak dikenal diabaikan");
     // Chat AI di aplikasi
     onBle(ev(BLE_EV_COUPLE, {AI_THINKING})); run(700); cek(mood.mood() == EXPR_THINKING && !notif.active(), "AI ditanya: berpikir, tanpa pesan"); foto("ai_mikir"); run(1500); foto("ai_mikir2");
     onBle(ev(BLE_EV_COUPLE, {AI_ANSWER, 2})); run(1700); cek(mood.mood() == EXPR_TALKING, "AI menjawab: bicara"); foto("ai_bicara"); run(600); cek(mood.mood() == EXPR_HAPPY, "sesudah bicara terlihat senang");
+    onBle(ev(BLE_EV_COUPLE, {AI_ANSWER, 1, EXPR_SAD})); run(1200); cek(mood.mood() == EXPR_SAD, "wajah mengikuti isi jawaban"); onBle(ev(BLE_EV_COUPLE, {AI_ANSWER, 1, 200})); run(1200); cek(mood.mood() == EXPR_HAPPY, "wajah tak dikenal = senang");
     onBle(ev(BLE_EV_COUPLE, {AI_THINKING})); onBle(ev(BLE_EV_COUPLE, {AI_FAILED})); run(100); cek(mood.mood() == EXPR_CONFUSED, "AI gagal: bingung");
     onBle(ev(BLE_EV_COUPLE, {AI_THINKING})); onBle(ev(BLE_EV_DISCONNECTED, {})); run(100); cek(mood.mood() == EXPR_CONFUSED, "HP putus: berhenti berpikir");
     onBle(ev(BLE_EV_COUPLE, {AI_THINKING})); onBle(pesan("Ibu", "Halo")); run(100); cek(mood.mood() == EXPR_VERY_HAPPY && notif.active(), "pesan teman tetap tampil saat berpikir"); notif.dismiss();
@@ -303,6 +362,8 @@ void loop() {
     onEar(EAR_RELEASE_RIGHT); cek(ble.ujiEvent[0] == DEV_EV_VOICE_END && ble.ujiEvent[1] == 0x80 && ble.ujiEvent[2] == 0x38 && ble.ujiEvent[3] == 1, "lepas kanan menutup rekaman, jumlah byte benar");
     onEar(EAR_HOLD_RIGHT); ble.ujiEvent[0] = 0; run(RECORD_MAX_MS + 200); cek(ble.ujiEvent[0] == DEV_EV_VOICE_END, "rekaman berhenti sendiri di batas waktu");
     ble.ujiSambung(false);
+    ujiInternet();
+    ujiJanji();
     onShake(); run(100); cek(mood.mood() == EXPR_DIZZY, "digoyang = pusing");
     run(3300); Serial.printf("(suasana sesudah pusing: %d)\n", mood.mood()); cek(mood.mood() != EXPR_DIZZY, "pusing berakhir");   // bisa santai atau ekspresi acak
     cek(BatteryMonitor::percentFor(3.2f) == 0 && BatteryMonitor::percentFor(3.8f) == 50 && BatteryMonitor::percentFor(4.2f) == 100, "persen baterai");

@@ -1,0 +1,219 @@
+import 'dart:async';
+import 'dart:math';
+import 'dart:typed_data';
+import 'package:botjah_app/models/botjah_device.dart';
+import 'package:botjah_app/services/ai_service.dart';
+import 'package:botjah_app/services/inbox.dart';
+import 'package:botjah_app/services/notif.dart';
+import 'package:botjah_app/services/social.dart';
+import 'package:botjah_app/services/speech.dart';
+import 'package:botjah_app/services/talk.dart';
+import 'package:botjah_app/services/voice_clip.dart';
+import 'package:botjah_app/widgets/botjah_3d.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'widget_test.dart' show FakeKeys, open, settle, close, reveal, jawab, isi, read, played;
+
+Uint8List wav({int rate = 24000, int ch = 1, int bits = 16, double hz = 400, int ms = 500, int amp = 8000, bool sizeZero = false}) {
+  final n = rate * ms ~/ 1000, b = ByteData(44 + n * ch * 2);
+  void s(int at, String t) {
+    for (var i = 0; i < 4; i++) {
+      b.setUint8(at + i, t.codeUnitAt(i));
+    }
+  }
+
+  s(0, 'RIFF');
+  s(8, 'WAVE');
+  s(12, 'fmt ');
+  b
+    ..setUint32(16, 16, Endian.little)
+    ..setUint16(20, 1, Endian.little)
+    ..setUint16(22, ch, Endian.little)
+    ..setUint32(24, rate, Endian.little)
+    ..setUint16(34, bits, Endian.little);
+  s(36, 'data');
+  b.setUint32(40, sizeZero ? 0 : n * ch * 2, Endian.little);
+  for (var i = 0; i < n; i++) {
+    for (var c = 0; c < ch; c++) {
+      b.setInt16(44 + (i * ch + c) * 2, (sin(2 * pi * hz * i / rate) * amp).round(), Endian.little);
+    }
+  }
+  return b.buffer.asUint8List();
+}
+
+void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await Mesh.load('klasik', 'kucing');
+  });
+
+  test('WAV dari HP menjadi 8 kHz, keras, dan nadanya tetap', () {
+    for (final (rate, ch, zero) in [(24000, 1, false), (22050, 1, true), (16000, 2, false), (8000, 1, false), (44100, 2, false)]) {
+      final c = Speech.fromWav(wav(rate: rate, ch: ch, sizeZero: zero))!;
+      expect(c.pcm.length, closeTo(4000, 2), reason: '$rate');
+      expect(c.pcm.reduce(max), inInclusiveRange(225, 255), reason: '$rate');
+      var naik = 0;
+      for (var i = 1; i < c.pcm.length; i++) {
+        if (c.pcm[i - 1] < 128 && c.pcm[i] >= 128) naik++;
+      }
+      expect(naik, closeTo(200, 3), reason: '$rate'); // 400 Hz selama 0,5 detik
+    }
+    for (final bad in [Uint8List(0), Uint8List(100), wav(bits: 8), wav(ms: 0), wav(rate: 96000, ms: 5)]) {
+      expect(Speech.fromWav(bad), isNull);
+    }
+  });
+
+  test('yang diucapkan: tanpa emoji, tautan, dan tanda format', () {
+    expect(Speech.speakable('**Halo!** 😸 Cek https://a.b/c ya\n- satu\n- dua ❤️'), 'Halo! Cek ya. - satu. - dua');
+    expect(Speech.speakable('😸❤️ ...'), '');
+    final panjang = Speech.speakable('Ini kalimat biasa. ' * 60);
+    expect((panjang.length <= 600, panjang.endsWith('.')), (true, true));
+  });
+
+  test('wajah mengikuti isi jawaban', () {
+    for (final (t, m) in [('Aku ikut sedih 😢', MoodType.sad), ('Sayang kamu!', MoodType.love), ('Selamat ya, hebat banget!', MoodType.veryHappy), ('Selamat tidur', MoodType.sleepy), ('Besok hari Senin.', MoodType.happy)]) {
+      expect(moodOf(t), m, reason: t);
+    }
+  });
+
+  testWidgets('suara dari alat saat chat tertutup: dijawab, diucapkan, tersimpan; lama berselang mulai baru', (t) async {
+    final ucapan = <String>[];
+    final ai = AiService(keys: FakeKeys('gsk_x'), client: MockClient((r) async => r.url.path.endsWith('transcriptions') ? jawab({'text': 'kamu lagi apa'}) : jawab(isi('Lagi tiduran, hehe'))));
+    SharedPreferences.setMockInitialValues({});
+    await t.runAsync(() async {
+      await ai.load();
+      await ai.configure(provider: AiProvider.groq);
+    });
+    final link = await open(t, prefs: {'device_mac': 'DEMO', 'ai_provider': 'groq'}, ai: ai, speech: Speech(engine: (s, l) async {
+      ucapan.add('$l:$s');
+      return wav();
+    }));
+    final talk = read<Talk>(t);
+    expect(talk.voice, isFalse); // BOTJAH virtual diam kecuali dinyalakan
+    await talk.setVoice(true);
+    played.clear();
+    Future<void> tunggu() async {
+      for (var i = 0; i < 6; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    link.inbox.add(InboxItem.voice(VoiceClip.meow()));
+    await tunggu();
+    expect(ai.chat.msgs.map((m) => m.text), ['kamu lagi apa', 'Lagi tiduran, hehe']);
+    expect(ucapan, ['id:Lagi tiduran, hehe']);
+    expect((played.length, link.virtual.mood), (1, MoodType.talking));
+
+    final lama = ai.chat;
+    link.inbox.add(InboxItem.voice(VoiceClip.meow()));
+    await tunggu();
+    expect((ai.chat, ai.chat.msgs.length), (lama, 4)); // masih obrolan yang sama
+    lama.at = DateTime.now().subtract(const Duration(hours: 1));
+    link.inbox.add(InboxItem.voice(VoiceClip.meow()));
+    await tunggu();
+    expect((identical(ai.chat, lama), ai.chat.msgs.length), (false, 2));
+
+    await talk.setHears(false);
+    link.inbox.add(InboxItem.voice(VoiceClip.meow()));
+    await tunggu();
+    expect(ai.chat.msgs.length, 2);
+    await t.pump(const Duration(seconds: 10));
+    await close(t);
+  });
+
+  testWidgets('janji dua telinga: satu telinga tidak cukup, dua telinga 3 detik mengirim', (t) async {
+    final link = await open(t, prefs: {'device_mac': 'DEMO'});
+    final s = read<Social>(t);
+    await t.runAsync(() => s.enable('Riko'));
+    s.addPractice();
+    final f = s.friends.single;
+    await t.tap(find.text('Teman'));
+    await settle(t);
+    await t.tap(find.byKey(const ValueKey('teman-Piko')));
+    await settle(t);
+    await t.tap(find.byTooltip('Lainnya'));
+    await settle(t);
+    await t.tap(find.text('Ajak jadi pasangan'));
+    await settle(t);
+    final kiri = await t.startGesture(t.getCenter(find.byKey(const ValueKey('telinga-kiri'))), pointer: 11);
+    await t.pump(const Duration(seconds: 4));
+    expect(f.couple, CoupleState.none);
+    final kanan = await t.startGesture(t.getCenter(find.byKey(const ValueKey('telinga-kanan'))), pointer: 12);
+    await t.pump();
+    await t.pump(const Duration(seconds: 2));
+    await kanan.up(); // dilepas terlalu cepat
+    await t.pump();
+    await t.pump(const Duration(seconds: 2));
+    expect(f.couple, CoupleState.none);
+    final lagi = await t.startGesture(t.getCenter(find.byKey(const ValueKey('telinga-kanan'))), pointer: 13);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 3100));
+    expect(f.couple, isNot(CoupleState.none));
+    await kiri.up();
+    await lagi.up();
+    await t.pump(const Duration(seconds: 2));
+    await settle(t);
+    expect(s.partner, f);
+    expect(find.text('Ajak Piko jadi pasangan'), findsNothing);
+    expect(link.virtual.popup?.message, 'Resmi jadi pasanganmu!');
+    await t.pump(const Duration(seconds: 12));
+    await close(t);
+  });
+
+  testWidgets('Wi-Fi: cari, sandi pendek ditolak, tersambung, hapus; pengaturan suara', (t) async {
+    await open(t, prefs: {'device_mac': 'DEMO'}, speech: Speech(engine: (_, __) async => wav()));
+    await t.tap(find.text('Pengaturan'));
+    await settle(t);
+    await reveal(t, find.text('Wi-Fi BOTJAH'));
+    expect(find.text('Belum diatur'), findsOneWidget);
+    await t.tap(find.text('Wi-Fi BOTJAH'));
+    await settle(t);
+    await t.tap(find.text('Cari Wi-Fi'));
+    await t.pump(const Duration(seconds: 2));
+    await t.tap(find.text('Wi-Fi contoh'));
+    await settle(t);
+    await t.enterText(find.byKey(const ValueKey('sandi-wifi')), 'pendek');
+    await t.pump();
+    await t.tap(find.text('Sambungkan'));
+    await settle(t);
+    expect(find.text('Sambungkan'), findsOneWidget);
+    await t.enterText(find.byKey(const ValueKey('sandi-wifi')), 'rahasia123');
+    await t.pump();
+    await t.tap(find.text('Sambungkan'));
+    await settle(t);
+    await t.pump(const Duration(seconds: 3));
+    await settle(t);
+    expect(find.text('Online lewat Wi-Fi contoh'), findsOneWidget);
+    await reveal(t, find.textContaining('Hapus semua Wi-Fi'));
+    await t.tap(find.textContaining('Hapus semua Wi-Fi'));
+    await settle(t);
+    await t.tap(find.text('Hapus'));
+    await settle(t);
+    expect(find.text('Belum diatur'), findsOneWidget);
+    await close(t);
+  });
+
+  test('notifikasi: tenang sebagai bawaan, seketika bila dipilih', () async {
+    SharedPreferences.setMockInitialValues({'notif_on': true}); // pengguna lama
+    final calls = <String>[];
+    final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    m.setMockMethodCallHandler(Notif.channel, (c) async {
+      calls.add('${c.method} ${c.arguments}');
+      return c.method == 'siap' ? {'tanpaLayar': false} : null;
+    });
+    final n = Notif(supported: true);
+    await n.load();
+    expect(calls, containsAllInOrder(['berkala true', 'jaga false']));
+    calls.clear();
+    await n.setInstant(true);
+    expect(calls, ['berkala false', 'jaga true']);
+    calls.clear();
+    await n.enable(false);
+    expect(calls, containsAllInOrder(['berkala false', 'jaga false']));
+    m.setMockMethodCallHandler(Notif.channel, null);
+  });
+}

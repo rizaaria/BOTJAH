@@ -13,6 +13,8 @@ import 'services/notif.dart';
 import 'services/performa.dart';
 import 'services/progress.dart' hide Badge;
 import 'services/social.dart';
+import 'services/speech.dart';
+import 'services/talk.dart';
 import 'services/updates.dart';
 import 'services/water.dart';
 import 'models/botjah_device.dart';
@@ -38,24 +40,32 @@ void main() async {
   if (notif.headless) social.setForeground(false);
   notif.onBeat = () {
     social.beat();
+    onBeat?.call();
     updates.check(); // paling sering tiap 12 jam
   };
   await social.load();
   runApp(botjahProviders(botjah, ai: ai, progress: progress, social: social, notif: notif, updates: updates, water: water, meals: meals, performa: performa, child: const BotjahApp()));
 }
 
+/// Denyut untuk jalur internet ke alat, yang baru ada sesudah botjahProviders.
+VoidCallback? onBeat;
+
 /// Service dibuat di sini, bukan di dalam `create`, karena BotjahLink langsung
 /// mengirim status dan itu tidak boleh terjadi saat widget sedang dibangun.
-Widget botjahProviders(BotjahDevice device, {required Widget child, AiService? ai, Inbox? inbox, Progress? progress, Social? social, Notif? notif, Updates? updates, Water? water, Meals? meals, Performa? performa}) {
+Widget botjahProviders(BotjahDevice device, {required Widget child, AiService? ai, Inbox? inbox, Progress? progress, Social? social, Notif? notif, Updates? updates, Water? water, Meals? meals, Performa? performa, Speech? speech}) {
   final ble = BleService();
-  final link = BotjahLink(ble: ble, device: device, inbox: inbox);
-  final p = progress ?? Progress();
+  final link = BotjahLink(ble: ble, device: device, inbox: inbox)..loadNet();
+  onBeat = () => link.net?.beat();
+  link.playOnPhone = link.inbox.play;
+  final p = progress ?? Progress(), a = ai ?? AiService();
+  final talk = Talk(ai: a, link: link, progress: p, speech: speech)..load();
   final s = social ?? Social(device: device, progress: p);
   return MultiProvider(
     providers: [
       ChangeNotifierProvider.value(value: device),
       ChangeNotifierProvider(create: (_) => ble, lazy: false),
-      ChangeNotifierProvider(create: (_) => ai ?? AiService()),
+      ChangeNotifierProvider(create: (_) => a),
+      ChangeNotifierProvider(create: (_) => talk, lazy: false),
       ChangeNotifierProvider(create: (_) => link.inbox, lazy: false),
       ChangeNotifierProvider(create: (_) => link, lazy: false),
       ChangeNotifierProvider(create: (_) => p, lazy: false),
@@ -108,6 +118,7 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
   late final _updates = context.read<Updates>();
   late final _water = context.read<Water>();
   late final _meals = context.read<Meals>();
+  late final _talk = context.read<Talk>();
   String _waterSent = '', _mealsSent = '';
   (int?, int?)? _needsSent;
   late bool _visible = !_notif.headless;
@@ -123,7 +134,12 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
     if (_lang != null && _lang != Lang.code) _tab = 3;
     WidgetsBinding.instance.addObserver(this);
     context.read<Inbox>().onNew = _fromDevice;
-    _social.onEvent = _fromFriend;
+    _social
+      ..onEvent = _fromFriend
+      ..onCouple = (f) {
+        if (_link.isConnected) _link.vowDone(f.name);
+      };
+    _link.onVow = _vowed;
     _progress
       ..onBadge = ((b) => _say(tr('Lencana baru: ${b.title}', 'New badge: ${b.title}'), b.icon))
       ..onLevel = _levelUp
@@ -170,6 +186,7 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
       _visible = true;
       _progress.roll();
       _social.setForeground(true);
+      _link.setBackground(false);
       if (_social.openChat != null) _readOpen();
       _link.ble.retry();
       _updates.check();
@@ -181,6 +198,7 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
     } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden || state == AppLifecycleState.detached) {
       _visible = false;
       _social.setForeground(false);
+      _link.setBackground(true);
     }
   }
 
@@ -240,24 +258,36 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
   }
 
   /// Sentuhan dan suara dari BOTJAH. Pelukan diteruskan ke pasangan, suara ke teman yang dipilih.
-  bool _fromDevice(InboxItem i) {
-    if (!mounted) return false;
+  void _fromDevice(InboxItem i) {
+    if (!mounted) return;
     HapticFeedback.mediumImpact();
     final w = _social.walkieFriend, p = _social.partner;
     if (i.voice != null && w != null) {
       _social.walkieTo = null;
       _social.sendVoice(w, i.voice!);
       _say(tr('Suara dikirim ke ${w.name}', 'Voice sent to ${w.name}'), Icons.graphic_eq_rounded);
-      return true;
+      return;
     }
+    if (_talk.hear(i)) return; // dijawab AI, lalu masuk riwayat obrolan
     if (i.action == 0 && p != null) {
       _social.sendAction(p, 'hug');
       _say(tr('Pelukan dikirim ke ${p.name}', 'Hug sent to ${p.name}'), Icons.favorite_rounded);
-      return true;
+      return;
     }
     _say(i.voice != null ? tr('${_device.name} mengirim pesan suara', '${_device.name} sent a voice message') : i.action == 0 ? tr('${_device.name} memelukmu', '${_device.name} hugged you') : tr('${_device.name} mengirim ${i.title}', '${_device.name} sent: ${i.title}'),
         i.voice != null ? Icons.graphic_eq_rounded : Icons.favorite_rounded, target: 'botjah');
-    return false;
+  }
+
+  /// Kedua telinga BOTJAH ditahan: ajakan jadi pasangan dikirim atau diterima.
+  void _vowed() {
+    final f = _social.friends.where((f) => f.id == _link.vowFor).firstOrNull;
+    _link.vowFor = null;
+    if (f == null) return;
+    try {
+      _social.askCouple(f); // menerima, bila dia yang lebih dulu mengajak
+    } on SocialException catch (e) {
+      _say(e.message, Icons.favorite_rounded);
+    }
   }
 
   /// Kiriman teman muncul di BOTJAH dan di aplikasi.
@@ -275,7 +305,15 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
           _link.voiceArrived(f.name);
         case 'text':
           _link.notifyMessage(f.name, e.text);
-        case 'bye' || 'cx':
+        case 'cq' when _link.canVow && !_link.demo:
+          _link
+            ..vowFor = f.id
+            ..vow(1, f.name);
+        case 'cx' when _link.vowFor == f.id:
+          _link
+            ..vowFor = null
+            ..vow(2);
+        case 'bye' || 'cx' || 'couple':
           break;
         default:
           _link.notifyMessage(tr('Teman', 'Friend'), e.text);

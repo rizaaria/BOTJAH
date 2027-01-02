@@ -1,6 +1,7 @@
 #include "Screens.h"
 #include "../system/DeviceId.h"
 #include "../system/Lang.h"
+#include "FaceEngine.h"
 
 static void text(LGFX_Sprite& c, const char* s, int y, const lgfx::IFont* f, uint16_t color) {
     c.setFont(f);
@@ -59,7 +60,7 @@ void Screens::alarms(LGFX_Sprite& c, const AlarmManager& m) {
     }
 }
 
-void Screens::status(LGFX_Sprite& c, uint8_t p, bool present, float volt, bool ble, bool connected, bool muted, uint8_t volume) {
+void Screens::status(LGFX_Sprite& c, uint8_t p, bool present, float volt, bool ble, bool connected, bool muted, uint8_t volume, const char* link) {
     char b[32];
     const uint16_t col = p < 15 ? COLOR_RED : COLOR_GREEN;
     if (present) c.fillArc(120, 120, 110, 117, 270, 270 + p * 3.6f, col);
@@ -67,7 +68,7 @@ void Screens::status(LGFX_Sprite& c, uint8_t p, bool present, float volt, bool b
     text(c, present ? b : "USB", 82, &fonts::FreeSansBold24pt7b, col);
     if (present) snprintf(b, sizeof(b), TR("Baterai %.2f V", "Battery %.2f V"), volt); else strcpy(b, TR("Baterai tidak terbaca", "No battery reading"));
     text(c, b, 116, &fonts::FreeSans9pt7b, COLOR_MUTED);
-    text(c, connected ? TR("HP terhubung", "Phone connected") : ble ? TR("Menunggu HP", "Waiting for phone") : TR("Bluetooth mati", "Bluetooth off"), 144, &fonts::FreeSans9pt7b, COLOR_TEXT);
+    text(c, link ? link : connected ? TR("HP terhubung", "Phone connected") : ble ? TR("Menunggu HP", "Waiting for phone") : TR("Bluetooth mati", "Bluetooth off"), 144, &fonts::FreeSans9pt7b, COLOR_TEXT);
     snprintf(b, sizeof(b), "Volume %d%%", volume);
     text(c, muted ? TR("Senyap", "Muted") : b, 166, &fonts::FreeSans9pt7b, COLOR_TEXT);
     text(c, "BOTJAH " FIRMWARE_VERSION, 188, &fonts::FreeSans9pt7b, COLOR_OFF);
@@ -134,6 +135,19 @@ void Screens::pairing(LGFX_Sprite& c, uint32_t code) {
     text(c, b, 118, &fonts::FreeSansBold24pt7b, COLOR_TEXT);
     text(c, TR("Ketik di HP-mu", "Type it on your phone"), 160, &fonts::FreeSans9pt7b, COLOR_MUTED);
     text(c, TR("Sentuh = batal", "Touch = cancel"), 184, &fonts::FreeSans9pt7b, COLOR_OFF);
+}
+
+/// Janji dua telinga: dua busur naik dari bawah dan bertemu di atas, dua hati mendekat lalu menyatu.
+void Screens::vow(LGFX_Sprite& c, const char* name, bool asked, float p) {
+    const lgfx::IFont* f = &fonts::FreeSansBold12pt7b;
+    c.fillArc(120, 120, 109, 117, 0, 360, COLOR_PINK_DARK);
+    if (p > 0) { c.fillArc(120, 120, 109, 117, 450 - 180 * p, 450, COLOR_PINK); c.fillArc(120, 120, 109, 117, 90, 90 + 180 * p, COLOR_PINK); }
+    if (p < 1) { const int d = 12 + 34 * (1 - p); heart(c, 120 - d, 62, 8, COLOR_PINK); heart(c, 120 + d, 62, 8, COLOR_RED); }
+    else heart(c, 120, 56, 15, COLOR_RED);
+    text(c, fit(c, name, 176, f).c_str(), 114, f, COLOR_TEXT);
+    text(c, asked ? TR("ingin jadi pasanganmu", "wants to be yours") : TR("jadi pasanganku?", "will you be mine?"), 139, &fonts::FreeSans9pt7b, COLOR_PINK);
+    text(c, p > 0 ? TR("Tahan terus...", "Keep holding...") : TR("Tahan dua telinga", "Hold both ears"), 176, &fonts::FreeSansBold9pt7b, COLOR_YELLOW);
+    if (p <= 0) text(c, TR("Ketuk = nanti", "Tap = later"), 198, &fonts::FreeSans9pt7b, COLOR_OFF);
 }
 
 void Screens::updating(LGFX_Sprite& c, uint8_t p) {

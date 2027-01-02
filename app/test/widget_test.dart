@@ -11,6 +11,7 @@ import 'package:botjah_app/services/performa.dart';
 import 'package:botjah_app/services/progress.dart' hide Badge;
 import 'package:botjah_app/services/notif.dart';
 import 'package:botjah_app/services/social.dart';
+import 'package:botjah_app/services/speech.dart';
 import 'package:botjah_app/services/updates.dart';
 import 'package:botjah_app/services/water.dart';
 import 'package:botjah_app/widgets/botjah_3d.dart';
@@ -45,7 +46,7 @@ Map<String, Object> isi(String t) => {
       ]
     };
 
-Future<BotjahLink> open(WidgetTester t, {Map<String, Object> prefs = const {}, AiService? ai, Notif? notif, Updates? updates}) async {
+Future<BotjahLink> open(WidgetTester t, {Map<String, Object> prefs = const {}, AiService? ai, Notif? notif, Updates? updates, Speech? speech}) async {
   t.view.physicalSize = const Size(390, 844);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
@@ -59,7 +60,7 @@ Future<BotjahLink> open(WidgetTester t, {Map<String, Object> prefs = const {}, A
   await water.load();
   final social = Social(device: device, progress: progress, seed: MemSeed(), relay: (_) => FakeRelay(Hub()));
   await t.pumpWidget(botjahProviders(device,
-      ai: ai ?? AiService(keys: FakeKeys()), progress: progress, social: social, notif: notif, updates: updates, water: water, inbox: Inbox(play: (w) async => played.add(w)), child: const BotjahApp()));
+      ai: ai ?? AiService(keys: FakeKeys()), progress: progress, social: social, notif: notif, updates: updates, water: water, speech: speech, inbox: Inbox(play: (w) async => played.add(w)), child: const BotjahApp()));
   await t.pump();
   return t.element(find.byType(AppRoot)).read<BotjahLink>();
 }
@@ -194,6 +195,8 @@ void main() {
     await t.tap(find.byTooltip('Lainnya'));
     await settle(t);
     await t.tap(find.text('Ajak jadi pasangan'));
+    await settle(t);
+    await t.tap(find.text('Kirim tanpa menahan telinga'));
     await t.pump(const Duration(seconds: 2));
     await settle(t);
     expect(s.partner?.name, 'Piko');

@@ -4,7 +4,7 @@
 #include "config.h"
 
 enum Sound : uint8_t {
-    SOUND_TICK, SOUND_BOOT, SOUND_MEOW, SOUND_NOTIF, SOUND_LOVE, SOUND_DIZZY, SOUND_DRINK, SOUND_EAT,
+    SOUND_TICK, SOUND_BOOT, SOUND_MEOW, SOUND_NOTIF, SOUND_LOVE, SOUND_DIZZY, SOUND_DRINK, SOUND_EAT, SOUND_COUPLE,
     SOUND_ALARM_1, SOUND_ALARM_2, SOUND_ALARM_3,
 };
 
@@ -15,7 +15,8 @@ public:
     void play(Sound s, bool loop = false);
     void stop();
     void pushVoice(const uint8_t* data, size_t len);    // aman dipanggil dari task BLE
-    void update();                                      // mulai putar suara masuk
+    void update(bool farAway = false);                  // mulai putar suara masuk; lewat internet menunggu lebih banyak data
+    void skipVoice();                                   // hentikan, dan abaikan sisa kirimannya
     bool isPlaying() const;
     bool isVoice() const;
     void setVolume(uint8_t v);

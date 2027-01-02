@@ -77,7 +77,7 @@ uint32_t FaceEngine::update(uint32_t now) {
     return _base | _overlay << 6 | (uint32_t)(uint8_t)(_dy + 16) << 12 | (uint32_t)(_ring + 1) << 20 | (uint32_t)(_water | _hearts | _dots | _food | _drop) << 24;   // kelimanya tidak pernah bersamaan
 }
 
-static void heart(LGFX_Sprite& c, int x, int y, int r, uint16_t color) {
+void heart(LGFX_Sprite& c, int x, int y, int r, uint16_t color) {
     c.fillSmoothCircle(x - r, y, r, color);
     c.fillSmoothCircle(x + r, y, r, color);
     c.fillTriangle(x - r * 17 / 10, y + r * 7 / 10, x + r * 17 / 10, y + r * 7 / 10, x, y + r * 24 / 10, color);

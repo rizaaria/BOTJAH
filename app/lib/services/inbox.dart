@@ -28,11 +28,8 @@ class Inbox extends ChangeNotifier {
   final List<InboxItem> _items = [];
   List<InboxItem> get items => List.unmodifiable(_items);
 
-  /// Dipanggil sekali untuk tiap kiriman baru. true: sudah diteruskan ke teman, jangan dijawab AI.
-  bool Function(InboxItem)? onNew;
-
-  /// Diisi layar chat saat terbuka: suara dijawab AI.
-  void Function(VoiceClip)? onVoiceForChat;
+  /// Dipanggil sekali untuk tiap kiriman baru.
+  void Function(InboxItem)? onNew;
 
   final Future<void> Function(Uint8List wav)? _playWav;
   AudioPlayer? _player;
@@ -41,8 +38,7 @@ class Inbox extends ChangeNotifier {
     _items.insert(0, i);
     if (_items.length > maxItems) _items.removeLast();
     notifyListeners();
-    final taken = onNew?.call(i) ?? false;
-    if (i.voice != null && !taken) onVoiceForChat?.call(i.voice!);
+    onNew?.call(i);
   }
 
   void clear() {

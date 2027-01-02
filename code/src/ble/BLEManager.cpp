@@ -1,5 +1,6 @@
 #include "BLEManager.h"
 #include "../system/DeviceId.h"
+#include "../net/WifiLink.h"
 
 void BLEManager::begin(void (*onVoice)(const uint8_t*, size_t), void (*onOta)(const uint8_t*, size_t)) {
     _onVoice = onVoice;
@@ -33,6 +34,7 @@ void BLEManager::begin(void (*onVoice)(const uint8_t*, size_t), void (*onOta)(co
     _look = add(s, BLE_CHAR_LOOK_UUID, W | R);
     _ota = add(s, BLE_CHAR_OTA_UUID, W | N);
     _otaData = add(s, BLE_CHAR_OTA_DATA_UUID, W);
+    _wifi = add(s, BLE_CHAR_WIFI_UUID, W | R | N);
     uint8_t info[9];
     DeviceId::info(info);
     // Satu-satunya yang terbuka: aplikasi memakainya untuk tahu alat ini meminta kode
@@ -149,6 +151,21 @@ void BLEManager::onWrite(NimBLECharacteristic* c, NimBLEConnInfo&) {
     else if (c == _settings) post(BLE_EV_SETTINGS, d, n);
     else if (c == _look) post(BLE_EV_LOOK, d, n);
     else if (c == _ota) post(BLE_EV_OTA, d, n);
+    else if (c == _wifi) post(BLE_EV_WIFI, d, n);
+}
+
+/// Jenisnya = angka akhir UUID karakteristik. Wi-Fi dan update firmware hanya boleh lewat Bluetooth.
+void BLEManager::postKind(uint8_t kind, const uint8_t* d, size_t n) {
+    switch (kind) {
+        case 0x02: post(BLE_EV_TIME, d, n); break;
+        case 0x03: post(BLE_EV_NOTIF, d, n); break;
+        case 0x04: post(BLE_EV_COUPLE, d, n); break;
+        case 0x06: if (_onVoice) _onVoice(d, n); break;
+        case 0x07: post(BLE_EV_WALKIE, d, n); break;
+        case 0x09: post(BLE_EV_ALARM, d, n); break;
+        case 0x0A: post(BLE_EV_SETTINGS, d, n); break;
+        default: break;
+    }
 }
 
 /// Antrean radio bisa penuh sesaat: coba lagi maks 20 ms (penampung mic 120 ms, jadi suara tidak terputus).
@@ -160,7 +177,9 @@ bool BLEManager::notify(NimBLECharacteristic* c, const uint8_t* d, size_t n) {
     return false;
 }
 
-void BLEManager::sendEvent(const uint8_t* d, size_t n) {
+/// Internet didahulukan bila ada HP di sana. near: harus lewat Bluetooth.
+void BLEManager::sendEvent(const uint8_t* d, size_t n, bool near) {
+    if (!near && net.live() && net.send(0x08, d, n)) return;
 #ifdef BOTJAH_UJI
     if (_connected) memcpy(ujiEvent, d, min(n, sizeof(ujiEvent)));
 #endif
@@ -170,11 +189,13 @@ void BLEManager::sendEvent(const uint8_t* d, size_t n) {
 void BLEManager::sendVoiceStart() {
     const uint8_t e = DEV_EV_VOICE_START;
     _voiceBytes = 0;
-    sendEvent(&e, 1);
+    _voiceNear = _connected;     // suara lebih lancar lewat Bluetooth selama HP-nya dekat
+    sendEvent(&e, 1, _voiceNear);
 }
 
 void BLEManager::sendVoice(const uint8_t* d, size_t n) {
     _voiceBytes += n;       // dihitung walau gagal terkirim, supaya aplikasi tahu ada yang hilang
+    if (!_voiceNear) { net.voice(d, n); return; }
 #ifdef BOTJAH_UJI
     ujiVoice += n;
 #endif
@@ -183,14 +204,17 @@ void BLEManager::sendVoice(const uint8_t* d, size_t n) {
 
 void BLEManager::sendVoiceEnd() {
     const uint8_t e[4] = {DEV_EV_VOICE_END, (uint8_t)_voiceBytes, (uint8_t)(_voiceBytes >> 8), (uint8_t)(_voiceBytes >> 16)};
-    sendEvent(e, 4);
+    if (!_voiceNear) net.flushVoice();
+    sendEvent(e, 4, _voiceNear);
 }
 
 void BLEManager::sendStatus(uint8_t battery, uint8_t mood) {
-    if (!_status) return;
     const uint8_t p[2] = {battery, mood};
+    net.setPong(p);
+    if (net.live()) net.send(0x05, p, 2);
+    if (!_status) return;
     _status->setValue(p, 2);
-    if (_connected) _status->notify();
+    if (_connected && !net.live()) _status->notify();
 }
 
 void BLEManager::setLevels(uint8_t brightness, uint8_t volume) {
@@ -201,6 +225,12 @@ void BLEManager::setLevels(uint8_t brightness, uint8_t volume) {
 void BLEManager::setLook(const uint8_t look[3]) {
     const uint8_t p[4] = {1, look[0], look[1], look[2]};
     if (_look) _look->setValue(p, 4);
+}
+
+void BLEManager::sendWifi(const uint8_t* d, size_t n) {
+    if (!_wifi) return;
+    if (d[0] == 1) _wifi->setValue(d, n);       // keadaan terakhir bisa dibaca kapan saja
+    notify(_wifi, d, n);
 }
 
 void BLEManager::sendOta(uint8_t code, uint32_t offset) {

@@ -228,6 +228,9 @@ class Social extends ChangeNotifier {
   String? openChat;
   void Function(SocialEvent)? onEvent;
 
+  /// Resmi berpasangan, siapa pun yang mengajak.
+  void Function(Friend)? onCouple;
+
   // ── Mulai / berhenti ────────────────────────────────────────
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
@@ -492,6 +495,7 @@ class Social extends ChangeNotifier {
       ..coupleSince = since;
     _changed();
     _progressChanged(); // pasangan baru: beri tahu minum hari ini
+    onCouple?.call(f);
   }
 
   void _resetCouple(Friend f) => f

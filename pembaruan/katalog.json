@@ -1,8 +1,8 @@
 {
   "aplikasi": {
-    "versi": "1.6.0",
-    "catatan": "AI lancar di data seluler, bar lapar dan haus, rekap bulanan, dan pilihan bahasa Inggris.",
-    "catatan_en": "AI works on mobile data, hunger and thirst bars, monthly recap, and English."
+    "versi": "1.7.0",
+    "catatan": "BOTJAH bisa bicara, obrolan dari alat tersimpan, janji dua telinga untuk pasangan, Wi-Fi, dan notifikasi yang lebih tenang.",
+    "catatan_en": "BOTJAH can talk, chats from the device are saved, a two-ear promise for partners, Wi-Fi, and quieter notifications."
   },
   "ai": "https://botjah-ai.botjah.workers.dev",
   "latar": [
@@ -50,9 +50,9 @@
     }
   ],
   "firmware": {
-    "versi": "4.7",
-    "berkas": "firmware-4.7.bin",
-    "catatan": "BOTJAH ikut makan, bisa lapar dan haus, mengingatkanmu makan, dan bisa berbahasa Inggris.",
-    "catatan_en": "BOTJAH eats with you, gets hungry and thirsty, reminds you to eat, and speaks English on screen."
+    "versi": "4.8",
+    "berkas": "firmware-4.8.bin",
+    "catatan": "BOTJAH bisa bicara, memakai Wi-Fi rumah, janji dua telinga untuk pasangan, dan wajahnya mengikuti jawaban.",
+    "catatan_en": "BOTJAH can talk, use home Wi-Fi, make a two-ear promise with your partner, and its face follows the answer."
   }
 }

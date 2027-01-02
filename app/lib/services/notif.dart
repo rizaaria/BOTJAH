@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Notifikasi dan layanan latar belakang (Android). Tanpa server: aplikasi sendiri yang
-/// menjaga sambungan ke BOTJAH dan teman. Sisi Android: Otak.kt dan JagaService.kt.
+/// Notifikasi saat aplikasi ditutup (Android), tanpa server sendiri. Sisi Android: Otak.kt,
+/// CekService.kt (berkala, bawaan), dan JagaService.kt (seketika).
 class Notif extends ChangeNotifier {
   Notif({bool? supported}) : supported = supported ?? (!kIsWeb && defaultTargetPlatform == TargetPlatform.android);
   static const channel = MethodChannel('botjah/notif');
@@ -12,6 +12,9 @@ class Notif extends ChangeNotifier {
 
   /// Menyala di latar belakang, dipilih pengguna.
   bool on = false;
+
+  /// Kiriman masuk seketika, dengan satu notifikasi tetap (syarat Android). Mati: dicek kira-kira tiap 15 menit, tanpa notifikasi tetap.
+  bool instant = false;
   bool allowed = false; // izin menampilkan notifikasi
   bool unlimited = false; // bebas dari penghemat baterai
   bool _asked = false;
@@ -37,6 +40,7 @@ class Notif extends ChangeNotifier {
     final p = await SharedPreferences.getInstance();
     _asked = p.containsKey('notif_on');
     on = p.getBool('notif_on') ?? false;
+    instant = p.getBool('notif_seketika') ?? false;
     channel.setMethodCallHandler((c) async {
       if (c.method == 'denyut') onBeat?.call();
       if (c.method == 'buka') {
@@ -47,7 +51,7 @@ class Notif extends ChangeNotifier {
     final s = await _call<Map<Object?, Object?>>('siap');
     headless = s?['tanpaLayar'] == true;
     _opened = s?['buka'] as String? ?? _opened;
-    if (on && !headless) await _call<bool>('jaga', true);
+    if (on && !headless) await _apply();
     await refresh();
   }
 
@@ -75,8 +79,21 @@ class Notif extends ChangeNotifier {
     try {
       if (v && !await Permission.notification.isGranted) await Permission.notification.request();
     } catch (_) {}
-    await _call<bool>('jaga', v);
+    await _apply();
     await refresh();
+  }
+
+  Future<void> setInstant(bool v) async {
+    if (!supported) return;
+    instant = v;
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).setBool('notif_seketika', v);
+    await _apply();
+  }
+
+  Future<void> _apply() async {
+    await _call<void>('berkala', on && !instant);
+    await _call<bool>('jaga', on && instant);
   }
 
   /// Minta izin menampilkan notifikasi, tanpa menyalakan layanan latar belakang.

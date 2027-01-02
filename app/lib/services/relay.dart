@@ -175,7 +175,11 @@ class MqttRelay extends Relay {
   @override
   void check() {
     if (_closed) return;
-    if (_online) return _probe();
+    if (_online) {
+      // Sesudah HP tidur lama sambungannya biasanya sudah mati tanpa kabar: langsung ganti yang baru
+      if (DateTime.now().difference(_heard).inMinutes < 5) return _probe();
+      _lost(_ws);
+    }
     _tries = 0;
     connect();
   }

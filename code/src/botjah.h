@@ -19,6 +19,7 @@
 #include "system/DailyReminder.h"
 #include "system/Lang.h"
 #include "system/OtaManager.h"
+#include "net/WifiLink.h"
 
 // Dipakai bersama oleh main.cpp dan uji.cpp
 extern DisplayManager display;

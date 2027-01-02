@@ -7,6 +7,9 @@ import 'dart:typed_data';
 const evVoiceStart = 0x10;
 const evVoiceEnd = 0x11; // diikuti jumlah byte suara, 3 byte, kecil dulu
 
+const evVoiceStop = 0x12; // telinganya disentuh: jangan lanjutkan bicara
+const evVow = 0x13; // kedua telinga ditahan 3 detik
+
 /// Suara dari mic alat: PCM 8-bit tanpa tanda, mono, 8 kHz.
 class VoiceClip {
   static const rate = 8000;

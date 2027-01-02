@@ -18,6 +18,7 @@ MoodEngine          mood;
 MenuSystem          menu;
 NotificationManager notif;
 OtaManager          ota;
+WifiLink            net;
 DailyReminder       water("minum", WATER_SYNC, WATER_GOAL), meals("makan", MEAL_SYNC, MEAL_GOAL);
 bool g_english = false;
 RTC_DATA_ATTR static time_t s_hungryAt = 0, s_thirstyAt = 0;     // 0 = tidak pernah
@@ -30,6 +31,8 @@ static bool screenOff = false;
 static bool untouched = true;       // belum disentuh atau dipakai sejak menyala
 static int32_t pairCode = -1;       // kode pairing di layar, -1 = tidak ada
 static uint32_t pairStart = 0;
+static FaceExpressionType afterTalk = EXPR_HAPPY;   // wajah sesudah menjawab
+static struct { bool on, asked; String name; uint32_t since, hold; } vow;      // janji dua telinga
 uint8_t look[3] = {DEFAULT_COLOR, DEFAULT_EARS, DEFAULT_TAIL};
 
 // ── Pengaturan tersimpan ─────────────────────────────────────
@@ -61,6 +64,9 @@ static void saveSettings() {
 
 static void settingsDirty() { settingsChanged = millis() | 1; ble.setLevels(brightness, audio.volume()); }
 
+/// Ada HP yang mendengarkan, lewat Bluetooth atau internet
+static bool linked() { return ble.connected() || net.live(); }
+
 static void touchActivity() {
     lastActivity = millis();
     screenOff = false;
@@ -80,7 +86,7 @@ static void runMenu() {
         case MENU_BRIGHTNESS: brightness = brightness >= 100 ? 25 : min(brightness / 25 * 25 + 25, 100); break;
         case MENU_VOLUME:     audio.setVolume(audio.volume() >= 100 ? 20 : min(audio.volume() / 20 * 20 + 20, 100)); break;
         case MENU_BLE:        ble.setOn(!ble.isOn()); break;
-        case MENU_PHONES:     if (ble.phones() && menu.confirm()) ble.forgetPhones(); return;
+        case MENU_PHONES:     if (ble.phones() && menu.confirm()) { ble.forgetPhones(); net.forget(); } return;
         case MENU_MUTE:       audio.setMuted(!audio.muted()); break;
         case MENU_ABOUT:      state = STATE_STATUS; return;
         default: return;
@@ -93,6 +99,7 @@ void onEar(EarAction a) {
     untouched = false;
     if (a >= EAR_RELEASE_RIGHT) {
         if (a == EAR_RELEASE_RIGHT) stopRecording();
+        vow.hold = 0;
         return;
     }
     const bool asleep = screenOff || mood.mood() == EXPR_SLEEPING;
@@ -110,6 +117,17 @@ void onEar(EarAction a) {
         ble.dropPeer();
         return;
     }
+    if (vow.on) {
+        if (a == EAR_HOLD_BOTH) { vow.hold = millis() | 1; audio.play(SOUND_TICK); }
+        else if (a == EAR_CLICK_LEFT || a == EAR_CLICK_RIGHT || a == EAR_CLICK_BOTH) vow.on = false;
+        return;
+    }
+    if (audio.isVoice()) {      // sedang bicara: diam, lalu dengarkan bila telinga kanan ditahan
+        audio.skipVoice();
+        ble.sendVoiceStop();
+        mood.force(EXPR_HAPPY, 1200);
+        if (a != EAR_HOLD_RIGHT) return;
+    }
     if (asleep) {
         state = STATE_FACE;
         mood.force(EXPR_SURPRISED, 1500);
@@ -124,7 +142,7 @@ void onEar(EarAction a) {
     switch (a) {
         case EAR_HOLD_RIGHT:        // bicara ke aplikasi selama ditahan
             state = STATE_FACE;
-            if (ble.connected()) {
+            if (linked()) {
                 audio.stop();
                 ble.sendVoiceStart();
                 mic.start();
@@ -210,9 +228,47 @@ static void onAi(const BleEvent& e) {
     state = STATE_FACE;
     switch (e.data[0]) {
         case AI_THINKING: mood.force(EXPR_THINKING, THINK_MAX_MS); break;
-        case AI_ANSWER:   mood.force(EXPR_TALKING, constrain(e.len > 1 ? (int)e.data[1] : 3, 1, 10) * 1000UL, EXPR_HAPPY, 1500); break;
+        case AI_ANSWER:
+            afterTalk = e.len > 2 && e.data[2] < EXPR_COUNT ? (FaceExpressionType)e.data[2] : EXPR_HAPPY;
+            mood.force(EXPR_TALKING, constrain(e.len > 1 ? (int)e.data[1] : 3, 1, 10) * 1000UL, afterTalk, 2500);
+            break;
         default:          mood.force(EXPR_CONFUSED, 3000); break;
     }
+}
+
+static void onVow(const BleEvent& e) {
+    const String name = NotificationManager::clean(e.data + 1 + (e.data[0] == VOW), e.len - min<int>(e.len, 1 + (e.data[0] == VOW)));
+    const bool ringing = state == STATE_ALARM_ACTIVE;
+    if (e.data[0] == VOW_DONE) {
+        vow.on = false;
+        touchActivity();
+        notif.push(name.length() ? name : String(TR("Kalian", "You two")), TR("Resmi jadi pasanganmu!", "is now your partner!"));
+        mood.force(EXPR_LOVE, 8000, EXPR_VERY_HAPPY, 3000);
+        if (!ringing) { state = STATE_FACE; audio.play(SOUND_COUPLE); }
+        return;
+    }
+    if (e.len < 2 || e.data[1] > 2) return;
+    vow.hold = 0;
+    vow.on = e.data[1] < 2 && !recordStart;
+    if (!vow.on) return;
+    vow.asked = e.data[1] == 1;
+    vow.name = name.length() ? name : String("?");
+    vow.since = millis();
+    touchActivity();
+    notif.dismiss();
+    if (!ringing) { state = STATE_FACE; audio.play(SOUND_LOVE); }
+}
+
+static void updateVow(uint32_t now) {
+    if (!vow.on) return;
+    if (vow.hold) {
+        touchActivity();
+        if ((int32_t)(now - vow.hold) < VOW_HOLD_MS) return;
+        vow.on = false;
+        ble.sendVow();
+        mood.force(EXPR_LOVE, 4000);
+        audio.play(SOUND_LOVE);
+    } else if ((int32_t)(now - vow.since) >= (int32_t)VOW_WAIT_MS) vow.on = false;
 }
 
 void onBle(const BleEvent& e) {
@@ -246,6 +302,10 @@ void onBle(const BleEvent& e) {
         case BLE_EV_OTA:
             startUpdate(e);
             break;
+        case BLE_EV_WIFI:
+            net.command(e.data, e.len);
+            touchActivity();
+            break;
         case BLE_EV_STATUS_WANTED:
             ble.sendStatus(battery.percent(), mood.mood());
             break;
@@ -259,7 +319,8 @@ void onBle(const BleEvent& e) {
             if (!ringing) { state = STATE_FACE; audio.play(SOUND_NOTIF); }
             break;
         case BLE_EV_COUPLE: {
-            if (!e.len || e.data[0] > PET_EAT) break;
+            if (!e.len || e.data[0] > VOW_DONE) break;
+            if (e.data[0] >= VOW) { onVow(e); break; }
             if (e.data[0] >= AI_THINKING && e.data[0] <= AI_FAILED) { onAi(e); break; }
             touchActivity();
             if (e.data[0] == 3 || e.data[0] == PET_EAT) {       // [3, gelas hari ini]: pemiliknya minum, BOTJAH ikut minum
@@ -376,7 +437,8 @@ static void managePower(uint32_t idle) {
     if (state == STATE_ALARM_ACTIVE) return;
     if (idle >= SLEEPY_AFTER_MS) state = STATE_FACE;
     screenOff = idle >= SCREEN_OFF_AFTER_MS;
-    if (idle >= (untouched && Power::wokeByTimer() ? REMINDER_AWAKE_MS : DEEP_SLEEP_AFTER_MS) && !ble.connected()) {
+    if (idle >= (untouched && Power::wokeByTimer() ? REMINDER_AWAKE_MS : DEEP_SLEEP_AFTER_MS) && !linked() &&
+        !(net.online() && (!battery.present() || battery.percent() >= LINK_MIN_BATTERY))) {       // di rumah tetap bisa dihubungi
         // Alarm atau pengingat kurang dari 1 menit lagi: tunggu saja
         const int32_t s = secondsToWake();
         if (s < 0 || s > 60) goToSleep(true);
@@ -389,12 +451,18 @@ void drawFrame(uint32_t now) {
     c.fillScreen(COLOR_BG);
     if (ota.active()) { Screens::updating(c, ota.percent()); display.push(); return; }
     if (pairCode >= 0 && state != STATE_ALARM_ACTIVE) { Screens::pairing(c, pairCode); display.push(); return; }
+    if (vow.on && state == STATE_FACE) {
+        Screens::vow(c, vow.name.c_str(), vow.asked, vow.hold ? constrain((int32_t)(now - vow.hold) / (float)VOW_HOLD_MS, 0.01f, 1.0f) : 0);
+        display.push();
+        return;
+    }
     switch (state) {
         case STATE_FACE:       face.draw(); break;
         case STATE_CLOCK:      Screens::clock(c, rtc.now(), rtc.valid()); break;
         case STATE_ALARM_LIST: Screens::alarms(c, alarms); break;
         case STATE_STATUS:
-            Screens::status(c, battery.percent(), battery.present(), battery.voltage(), ble.isOn(), ble.connected(), audio.muted(), audio.volume());
+            Screens::status(c, battery.percent(), battery.present(), battery.voltage(), ble.isOn(), ble.connected(), audio.muted(), audio.volume(),
+                            net.live() ? TR("HP lewat internet", "Phone via internet") : !ble.connected() && net.online() ? TR("Wi-Fi tersambung", "Wi-Fi connected") : nullptr);
             break;
         case STATE_MENU: {
             char v[20];
@@ -436,6 +504,7 @@ static void render(uint32_t now, uint32_t idle) {
     key = key * 31 + state;
     key = key * 31 + (notif.active() ? notif.serial() + 1 + notif.page(now) * 256 : 0);
     key = key * 31 + menu.selected() + brightness * 7 + audio.volume() * 11 + audio.muted() * 13 + g_english * 23 + ble.isOn() * 17 + menu.asking() * 19;
+    if (vow.on && state == STATE_FACE) key = 0x0B000000 + vow.asked + (vow.hold ? 2 + (now - vow.hold) / 50 * 2 : 0);
     if (pairCode >= 0 && state != STATE_ALARM_ACTIVE) key = 0x0C000000 + pairCode;
     if (ota.active()) key = 0x07A00000 + ota.percent();
     if (key == lastKey && !first) return;
@@ -474,6 +543,8 @@ void setup() {
     battery.begin();
 #endif
     ble.begin([](const uint8_t* d, size_t n) { if (!ota.active()) audio.pushVoice(d, n); }, [](const uint8_t* d, size_t n) { ota.data(d, n); });
+    net.begin([](uint8_t k, const uint8_t* d, size_t n) { if (!ota.active()) ble.postKind(k, d, n); }, [](const uint8_t* d, size_t n) { ble.sendWifi(d, n); });
+    { uint8_t b[72]; ble.sendWifi(b, net.info(b)); }
     ota.begin([](OtaReply r, uint32_t offset) { ble.sendOta(r, offset); });
     ears.setCallback(onEar);
     mic.setCallback([](const uint8_t* d, size_t n) { ble.sendVoice(d, n); });
@@ -492,6 +563,7 @@ void tick() {
     BleEvent e;
     while (ble.poll(e)) onBle(e);
     ota.update();
+    net.pause(ota.active());
     const uint32_t now = millis();      // sesudah semua perintah, supaya tidak lebih tua dari waktu mulai pesan/rekaman
 
     if (ota.active()) { touchActivity(); render(now, 0); return; }
@@ -502,8 +574,10 @@ void tick() {
     if (recordStart && now - recordStart >= RECORD_MAX_MS) stopRecording();
     ble.update(now);
     if (pairCode >= 0 && (int32_t)(now - pairStart) >= (int32_t)BLE_PAIR_MS) pairCode = -1;
-    audio.update();
-    if (audio.isVoice()) { mood.force(EXPR_TALKING, 400); touchActivity(); }
+    net.update(now);
+    updateVow(now);
+    audio.update(!ble.connected());
+    if (audio.isVoice()) { mood.force(EXPR_TALKING, 400, afterTalk, 2500); touchActivity(); }
     notif.update(now);
 
     const uint32_t idle = millis() - lastActivity;

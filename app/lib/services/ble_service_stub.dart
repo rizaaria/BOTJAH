@@ -48,7 +48,18 @@ class BleService extends ChangeNotifier {
   Future<void> connectToDevice(ScanResult result) async {}
   void disconnect() {}
   void sendCoupleAction(int type, [String from = '']) {}
-  void sendAi(int step, int seconds) {}
+  void sendAi(int step, int seconds, [int mood = 1]) {}
+  bool Function(int kind, List<int> data)? viaNet;
+  void Function(List<int>)? onWifi;
+  bool get hasWifi => false;
+  Future<void> readWifi() async {}
+  Future<bool> sendWifi(List<int> d) async => false;
+  void sendTime() {}
+  void sendVow(int step, [String name = '']) {}
+  void sendVowDone(String name) {}
+  int get audioChunk => 20;
+  Future<bool> sendAudio(List<int> data) async => false;
+  Future<void> setFast(bool on) async {}
   void sendDrink(int glasses) {}
   void sendEat(int meals) {}
   void sendNeeds(int? hungry, int? thirsty) {}

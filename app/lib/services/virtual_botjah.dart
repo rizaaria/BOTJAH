@@ -182,6 +182,28 @@ class VirtualBotjah extends ChangeNotifier {
     _changed();
   }
 
+  void vowDone(String name) {
+    _touch();
+    _show(name, tr('Resmi jadi pasanganmu!', 'is now your partner!'));
+    force(MoodType.love, const Duration(seconds: 8));
+    _next = (MoodType.veryHappy, const Duration(seconds: 3));
+  }
+
+  // ── Wi-Fi tiruan, supaya halamannya bisa dicoba tanpa alat ──
+  void Function(WifiInfo?, List<WifiNet>?, bool done)? onWifi;
+  void _wifi(WifiState s, String name) => onWifi?.call(WifiInfo(s, name.isEmpty ? 0 : 1, -52, List.filled(32, 0), name), null, false);
+  void scanWifi() => Timer(const Duration(seconds: 1), () => onWifi?.call(null, [WifiNet(tr('Wi-Fi contoh', 'Sample Wi-Fi'), -48, true), WifiNet(tr('Warung sebelah', 'Cafe next door'), -71, false)], true));
+  bool joinWifi(String name) {
+    _wifi(WifiState.searching, name);
+    Timer(const Duration(seconds: 2), () => _wifi(WifiState.online, name));
+    return true;
+  }
+
+  bool forgetWifi() {
+    _wifi(WifiState.none, '');
+    return true;
+  }
+
   void holdEar(Ear ear) {
     // Ada pesan di layar: tutup, lalu langsung balas
     if (ringing == null && mood != MoodType.sleeping && popup != null) _closePopup();
@@ -283,7 +305,7 @@ class VirtualBotjah extends ChangeNotifier {
   void setMeals(List<int> payload) => _meals = payload;
 
   /// Chat AI, aturannya sama dengan onAi di firmware.
-  void ai(int step, int seconds) {
+  void ai(int step, int seconds, [MoodType after = MoodType.happy]) {
     if (ringing != null || screen == LcdScreen.menu || _forced == MoodType.listening) return;
     _touch();
     switch (step) {
@@ -291,7 +313,7 @@ class VirtualBotjah extends ChangeNotifier {
         force(MoodType.thinking, const Duration(seconds: 125));
       case aiAnswer:
         force(MoodType.talking, Duration(seconds: seconds));
-        _next = (MoodType.happy, const Duration(milliseconds: 1500));
+        _next = (after, const Duration(milliseconds: 2500));
       default:
         force(MoodType.confused, const Duration(seconds: 3));
     }

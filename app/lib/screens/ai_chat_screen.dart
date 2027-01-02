@@ -1,16 +1,12 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../theme.dart';
 import '../models/botjah_device.dart';
-import '../services/ble_types.dart';
-import '../services/botjah_link.dart';
-import '../services/ai_chat.dart';
 import '../services/ai_service.dart';
-import '../services/inbox.dart';
 import '../services/progress.dart';
-import '../services/voice_clip.dart';
+import '../services/talk.dart';
 import '../widgets/cat_face.dart';
+import '../widgets/ui.dart';
 import '../lang.dart';
 
 List<String> get chatIdeas => [
@@ -27,82 +23,32 @@ class AiChatScreen extends StatefulWidget {
 class _AiChatScreenState extends State<AiChatScreen> {
   final _text = TextEditingController();
   late final _ai = context.read<AiService>();
-  late final _inbox = context.read<Inbox>();
+  late final _talk = context.read<Talk>();
   late final _ideas = ([...chatIdeas]..shuffle()).take(5).toList();
 
   @override
   void initState() {
     super.initState();
-    _inbox.onVoiceForChat = _onVoice;
+    _talk.chatOpen = true;
   }
-
-  late final _link = context.read<BotjahLink>();
 
   @override
   void dispose() {
     _text.dispose();
-    _inbox.onVoiceForChat = null;
+    _talk.chatOpen = false;
     super.dispose();
   }
-
-  void _note(AiChat c, String t) => _ai.add(c, AiMsg(t, note: true));
 
   void _send(String t, {bool idea = false}) {
     if (t.trim().isEmpty || _ai.chat.busy) return;
     if (idea) context.read<Progress>().record(Act.lesson);
     _text.clear();
-    _reply(_ai.chat, t.trim());
-  }
-
-  /// Suara dari telinga kanan saat chat terbuka: ubah jadi teks, lalu dijawab. Jawabannya juga tampil di layar BOTJAH.
-  Future<void> _onVoice(VoiceClip clip) async {
-    final c = _ai.chat;
-    if (!mounted || c.busy) return;
-    if (context.read<BotjahLink>().demo) return _note(c, tr('Itu contoh suara dari BOTJAH virtual, jadi tidak dikirim ke AI.', 'That was a sample voice from the virtual BOTJAH, so it was not sent to the AI.'));
-    if (!_ai.canHear) return _note(c, tr('Suaramu tersimpan di Beranda. Supaya aku bisa menjawab suara, pilih AI gratis di Pengaturan.', 'Your voice is saved on Home. To get answers to your voice, choose a free AI in Settings.'));
-    _ai.setBusy(c, true);
-    _link.aiFace(aiThinking);
-    try {
-      final text = await _ai.transcribe(clip);
-      mounted ? await _reply(c, text, toDevice: true) : _ai.setBusy(c, false);
-    } on AiException catch (e) {
-      _fail(c, e.message);
-    }
-  }
-
-  /// Jawaban selalu masuk ke obrolan asalnya, walau layarnya sudah ditutup atau pindah obrolan.
-  Future<void> _reply(AiChat c, String text, {bool toDevice = false}) async {
-    final link = _link, device = context.read<BotjahDevice>();
-    context.read<Progress>().record(Act.chat);
-    c.busy = true;
-    _ai.add(c, AiMsg(text, me: true));
-    link.aiFace(aiThinking);
-
-    final String answer;
-    if (_ai.provider == AiProvider.off) {
-      await Future<void>.delayed(const Duration(milliseconds: 900));
-      answer = _ai.localFallback(text);
-    } else {
-      try {
-        answer = await _ai.ask(text, chat: c);
-      } on AiException catch (e) {
-        return _fail(c, e.message);
-      }
-    }
-    toDevice ? link.notifyMessage(device.name, answer) : link.aiFace(aiAnswer, answer);
-    c.busy = false;
-    _ai.add(c, AiMsg(answer));
-  }
-
-  void _fail(AiChat c, String msg) {
-    c.busy = false;
-    _link.aiFace(aiFailed);
-    _note(c, msg);
+    _talk.send(t);
   }
 
   @override
   Widget build(BuildContext context) {
-    final ai = context.watch<AiService>(), d = context.watch<BotjahDevice>(), c = ai.chat, log = c.msgs;
+    final ai = context.watch<AiService>(), d = context.watch<BotjahDevice>(), talk = context.watch<Talk>(), c = ai.chat, log = c.msgs;
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
@@ -116,7 +62,18 @@ class _AiChatScreenState extends State<AiChatScreen> {
             ]),
           ),
         ]),
-        actions: [if (log.isNotEmpty) IconButton(tooltip: tr('Obrolan baru', 'New chat'), onPressed: ai.newChat, icon: const Icon(Icons.add_comment_rounded)), const SizedBox(width: 4)],
+        actions: [
+          if (talk.speech.supported)
+            IconButton(
+              tooltip: talk.voice ? tr('Matikan suara BOTJAH', 'Mute BOTJAH\'s voice') : tr('Nyalakan suara BOTJAH', 'Turn on BOTJAH\'s voice'),
+              onPressed: () {
+                talk.setVoice(!talk.voice);
+                toast(context, !talk.voice ? tr('BOTJAH menjawab dengan tulisan saja', 'BOTJAH answers in text only') : d.isDemo ? tr('BOTJAH bicara lewat speaker HP', 'BOTJAH talks through your phone') : tr('BOTJAH bicara lewat speakernya', 'BOTJAH talks through its speaker'));
+              },
+              icon: Icon(talk.voice ? Icons.volume_up_rounded : Icons.volume_off_rounded),
+            ),
+          if (log.isNotEmpty) IconButton(tooltip: tr('Obrolan baru', 'New chat'), onPressed: ai.newChat, icon: const Icon(Icons.add_comment_rounded)), const SizedBox(width: 4),
+        ],
       ),
       body: Column(children: [
         Expanded(

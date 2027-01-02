@@ -57,6 +57,7 @@ class JagaService : Service() {
 class Bangun : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         Pengingat.dari(i.action)?.let { return it.ingatkan(c) }
+        if (i.action != "denyut") Otak.berkalaUlang(c)
         if (i.action != "denyut") Pengingat.jadwalSemua(c) // HP menyala ulang, aplikasi diperbarui, atau jam HP diubah
         if (i.action == Intent.ACTION_TIME_CHANGED || i.action == Intent.ACTION_TIMEZONE_CHANGED) return
         if (!Otak.harusJaga(c)) return

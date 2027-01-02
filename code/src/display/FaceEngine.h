@@ -26,4 +26,6 @@ private:
     int8_t _ring = -1;        // cincin merah saat merekam
     bool _look = false;
 };
+/// Hati kecil, r = jari-jari tiap lengkungnya
+void heart(LGFX_Sprite& c, int x, int y, int r, uint16_t color);
 #endif

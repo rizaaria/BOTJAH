@@ -38,6 +38,11 @@ object Otak {
                         dibuka = null
                     }
                     "jaga" -> r.success(jaga(app, m.arguments == true))
+                    "berkala" -> {
+                        berkala(app, m.arguments == true)
+                        r.success(null)
+                    }
+                    "ucapkan" -> Suara.buat(app, m.argument("teks") ?: "", m.argument("bahasa") ?: "id") { r.success(it) }
                     "tampil" -> {
                         tampil(app, m.argument("tag") ?: "", m.argument("judul") ?: "", m.argument("isi") ?: "")
                         r.success(null)
@@ -86,10 +91,18 @@ object Otak {
     // ── Layanan ──
     private fun simpanan(c: Context) = c.getSharedPreferences("botjah_native", Context.MODE_PRIVATE)
     fun kata(c: Context, id: String, en: String) = if (simpanan(c).getBoolean("inggris", false)) en else id
-    fun harusJaga(c: Context) = simpanan(c).getBoolean("jaga", false)
+    fun harusJaga(c: Context) = simpanan(c).getBoolean("seketika", false)
+
+    /** "jaga" adalah simpanan aplikasi sebelum 1.7: notifikasi menyala. */
+    fun berkala(c: Context, on: Boolean) {
+        simpanan(c).edit().putBoolean("berkala", on).apply()
+        CekService.atur(c, on)
+    }
+
+    fun berkalaUlang(c: Context) = CekService.atur(c, simpanan(c).let { it.getBoolean("berkala", it.getBoolean("jaga", false)) })
 
     fun jaga(c: Context, on: Boolean): Boolean {
-        simpanan(c).edit().putBoolean("jaga", on).apply()
+        simpanan(c).edit().putBoolean("seketika", on).apply()
         val i = Intent(c, JagaService::class.java)
         if (!on) {
             c.stopService(i)
@@ -107,12 +120,13 @@ object Otak {
     // ── Notifikasi ──
     fun manajer(c: Context) = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
+    /** DEFAULT: berbunyi dan masuk bilah notifikasi, tanpa jendela melayang di atas layar. */
     private fun buatSaluran(c: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         manajer(c).createNotificationChannels(
             listOf(
-                NotificationChannel(KIRIMAN, kata(c, "Pelukan, pesan, dan suara", "Hugs, messages, and voice"), NotificationManager.IMPORTANCE_HIGH),
-                NotificationChannel(INGAT, kata(c, "Pengingat makan dan minum", "Food and water reminders"), NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(KIRIMAN, kata(c, "Pelukan, pesan, dan suara", "Hugs, messages, and voice"), NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(INGAT, kata(c, "Pengingat makan dan minum", "Food and water reminders"), NotificationManager.IMPORTANCE_DEFAULT),
                 NotificationChannel(JAGA, kata(c, "Tetap terhubung", "Stay connected"), NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) },
             )
         )
@@ -138,7 +152,7 @@ object Otak {
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
         @Suppress("DEPRECATION")
-        if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL)
+        if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_DEFAULT).setDefaults(Notification.DEFAULT_ALL)
         manajer(c).notify(tag, 2, b.build())
     }
 }

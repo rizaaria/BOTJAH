@@ -12,7 +12,7 @@ import 'progress.dart';
 import '../lang.dart';
 
 /// Sama dengan `version` di pubspec.yaml (dijaga test/updates_test.dart).
-const appVersion = '1.6.0';
+const appVersion = '1.7.0';
 
 class Release {
   const Release(this.version, this._note, [this.file = '', this._noteEn = '']);
