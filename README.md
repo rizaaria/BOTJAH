@@ -14,9 +14,9 @@ Robot kecil berbentuk kucing untuk meja, bisa juga jadi gantungan kunci. Wajahny
 
 ![Login, dandani, janji pasangan, fokus, dan pengaturan](doc/gambar/aplikasi_lain.jpg)
 
-- **BOTJAH virtual:** hampir semua fitur bisa dicoba tanpa alat. Bentuknya bisa diputar 3D dan didandani, termasuk dengan fotomu sebagai latar.
+- **BOTJAH virtual:** hampir semua fitur bisa dicoba tanpa alat. Bentuknya bisa diputar 3D dan didandani dengan telinga, ekor, pita, topi, rok, dan fotomu sebagai latar.
 - **Ngobrol dengan AI,** lewat ketikan atau telinga kanan alat. Jawabannya bisa diucapkan, dan riwayatnya tersimpan.
-- **Teman dan pasangan:** pesan, pelukan, dan suara yang terenkripsi dan bisa diputar di speaker alat, pertanyaan harian, dan janji dengan menahan dua telinga.
+- **Teman dan pasangan:** pesan, pelukan, dan suara yang terenkripsi dan bisa diputar di speaker alat, pertanyaan harian, janji dengan menahan dua telinga, serta main suit dan tebak gambar.
 - **Menemani harian:** misi dan level, pengingat makan dan minum, alarm, fokus, tebak ekspresi, dan rekap bulanan.
 - **Widget layar depan:** muka BOTJAH, lapar, dan hausnya terlihat tanpa membuka aplikasi.
 - **Akun Google:** teman, level, dan obrolan kembali saat ganti HP.
@@ -30,17 +30,18 @@ Robot kecil berbentuk kucing untuk meja, bisa juga jadi gantungan kunci. Wajahny
 | [`PANDUAN_MERAKIT.md`](PANDUAN_MERAKIT.md) | Merakit dari nol: kabel, firmware, pengujian, dan memasang ke badan |
 | [`app`](app) | Aplikasi Flutter (Android). Bisa dipakai tanpa alat lewat BOTJAH virtual |
 | [`code`](code) | Firmware ESP32-C3 (PlatformIO). Daftar pin dan arti ketukan: [`WIRING.md`](code/WIRING.md) |
-| [`3D Design/BOTJAH_Cangkang`](3D%20Design/BOTJAH_Cangkang) | Cangkang siap cetak (`STL_kucing`) dan pembuatnya |
+| [`3D Design/BOTJAH_Cangkang`](3D%20Design/BOTJAH_Cangkang) | Cangkang (`STL_kucing`) dan aksesori (`STL_aksesori`) siap cetak, beserta pembuatnya |
 | [`Ekspresi/lcd_kucing`](Ekspresi/lcd_kucing) | Gambar 19 ekspresi wajah |
 | [`DAFTAR_BELANJA.md`](DAFTAR_BELANJA.md) | Komponen dan kisaran harga |
 | [`pembaruan`](pembaruan) | Latar tambahan, versi aplikasi, dan firmware yang dibaca aplikasi |
 | [`server/ai`](server/ai) | Perantara AI dan notifikasi gratis di Cloudflare, supaya kunci rahasia tidak ada di aplikasi |
-| [`server/firebase`](server/firebase) | Login Google, cadangan akun, dan dasbor pengelola: cara memasang dan aturannya |
+| [`server/firebase`](server/firebase) | Login Google, cadangan akun, halaman web, dan dasbor pengelola: cara memasang dan aturannya |
 | [`PRIVASI.md`](PRIVASI.md) | Kebijakan privasi aplikasi |
 | [`KEPERLUAN.md`](KEPERLUAN.md) | Yang masih kurang sampai siap dipakai penuh |
 
 ## Coba langsung
 
+- **Di browser:** [botjah-cc00f.web.app](https://botjah-cc00f.web.app) untuk mengelus, menyuapi, dan mendandani BOTJAH tanpa memasang apa pun, atau mendaftar kalau mau alatnya.
 - **Aplikasi Android:** [unduh BOTJAH.apk](https://github.com/rizaaria/BOTJAH/releases/latest/download/BOTJAH.apk), buka di HP, lalu izinkan pemasangan dari browser. Lihat [spesifikasi HP](#spesifikasi-hp).
 - **Tampilan 3D:** [buka di browser](https://rizaaria.github.io/BOTJAH/3D%20Design/BOTJAH_Cangkang/lihat_kucing_3d.html) untuk memutar model, membuka isinya, dan melihat jalur kabel.
 - **Rakitan CAD:** [`BOTJAH_rakitan.step`](3D%20Design/BOTJAH_Cangkang/BOTJAH_rakitan.step) untuk SolidWorks/Fusion, [`BOTJAH_rakitan.glb`](3D%20Design/BOTJAH_Cangkang/BOTJAH_rakitan.glb) untuk 3D Viewer/Blender.

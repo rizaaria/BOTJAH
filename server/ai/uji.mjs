@@ -62,5 +62,32 @@ const { reset } = await import('./dorong.js');
     for (const [st, isi, jadi] of [[404, 'UNREGISTERED', 410], [403, 'SENDER_ID_MISMATCH', 410], [429, '', 429], [500, 'rahasia', 502], [400, 'INVALID_ARGUMENT', 400]]) { fcm = () => new Response(isi, { status: st }); const r = await kirim(env, ok); assert.equal(r.status, jadi); assert.ok(!(await r.text()).includes('rahasia')); } }
   { const { env } = siap(); fcm = () => Response.json({}); const ok = await token(); let n = 0; for (let i = 0; i < 60; i++) n += (await kirim(env, ok)).status === 200; assert.ok(n === 40 || n === 60 && new Date().getSeconds() < 3, 'jatah ' + n);
     assert.equal((await w.fetch(post('/kirim', '{}'), make().env)).status, 503); assert.equal((await w.fetch(new Request('https://x/kirim'), env)).status, 405); }
+  // ── Peminat dari halaman web (/minat, /lihat) ──
+  { const { Minat, kontak } = await import('./minat.js');
+    assert.deepEqual(['0812-3456-7890', '+62 812 3456 7890', ' Ana@Contoh.ID ', '081', 'bukan', 'a@b', '<a@b.co>', '0812 javascript', 5].map(kontak), ['+6281234567890', '+6281234567890', 'ana@contoh.id', null, null, null, null, null, null]);
+    const m = siap(), gudang = { ...store(), m: undefined }, isi = new Map();
+    const db = new Minat({ storage: { ...gudang, get: async (k) => structuredClone(isi.get(k)), put: async (k, v) => { typeof k === 'string' ? isi.set(k, v) : Object.entries(k).forEach(([a, b]) => isi.set(a, b)); }, delete: async (k) => isi.delete(k), list: async ({ prefix }) => new Map([...isi].filter(([k]) => k.startsWith(prefix))) } }, {});
+    const kotak = {}; m.env.QUOTA = { idFromName: (x) => x, get: (x) => (kotak[x] ??= make().q) }; m.env.MINAT = { idFromName: (x) => x, get: () => db };
+    const situs = 'https://botjah-uji.web.app', minta = (method, body, h = {}, path = '/minat') => w.fetch(new Request('https://x' + path, { method, body: body && JSON.stringify(body), headers: { origin: situs, 'cf-connecting-ip': '9.9.9.9', ...h } }), m.env);
+    const r = await minta('POST', { kontak: '0812-3456-7890', nama: 'Ana\u202e\n', harga: '150-250', gaya: 'krem, kucing', jahat: 1 }), j = await r.json();
+    assert.deepEqual([r.status, j.kontak, r.headers.get('access-control-allow-origin')], [200, '+6281234567890', situs]); assert.match(j.kunci, /^[0-9a-f]{32}$/);
+    assert.ok(!JSON.stringify([...isi]).includes(j.kunci) && !JSON.stringify([...isi]).includes('9.9.9.9'));
+    assert.equal((await minta('POST', { kontak: '+6281234567890', nama: 'Palsu' })).status, 200); // tidak memberi tahu dan tidak menimpa
+    for (const b of [{ kontak: 'x' }, {}, [], null]) assert.equal((await minta('POST', b)).status, 400);
+    for (const o of ['https://jahat.com', 'https://botjah-uji.web.app.jahat.com', '']) assert.equal((await minta('POST', { kontak: 'a@b.co' }, { origin: o })).status, 403);
+    assert.equal((await minta('OPTIONS')).status, 204); assert.equal((await minta('GET')).status, 401); assert.equal((await minta('PUT', {})).status, 405);
+    assert.equal((await minta('POST', { kontak: 'a@b.co', nama: 'x'.repeat(3000) })).status, 413);
+    for (let i = 0; i < 3; i++) await minta('POST', { apa: 'buka' }, {}, '/lihat'); await minta('POST', { apa: 'unduh' }, {}, '/lihat'); assert.equal((await minta('POST', { apa: 'jumlah' }, {}, '/lihat')).status, 400);
+    // Pengelola: token sah saja belum cukup, dokumen admin-nya harus ada
+    let admin = false; const dulu = globalThis.fetch; globalThis.fetch = async (u, o) => (u.includes('/documents/admin/uid1') ? new Response('{}', { status: admin ? 200 : 403 }) : dulu(u, o));
+    const a = { authorization: 'Bearer ' + (await token()) };
+    assert.equal((await minta('GET', null, a)).status, 401); admin = true; assert.equal((await minta('GET', null, { authorization: 'Bearer ' + (await token({}, jahat)) })).status, 401);
+    const l = await (await minta('GET', null, a)).json(); assert.deepEqual([l.orang.length, l.orang[0].nama, l.orang[0].harga, l.orang[0].k, Object.values(l.hari)[0]], [1, 'Ana', '150-250', undefined, { buka: 3, unduh: 1 }]);
+    const ip = { 'cf-connecting-ip': '8.8.8.8' };
+    assert.equal((await minta('DELETE', { kontak: '081234567890', kunci: '0'.repeat(32) }, ip)).status, 404); assert.equal((await minta('DELETE', { kontak: '081234567890', kunci: j.kunci }, ip)).status, 200); assert.equal(isi.get('jumlah'), 0);
+    await minta('POST', { kontak: 'b@c.id' }, ip); const id = (await (await minta('GET', null, a)).json()).orang[0].id;
+    assert.equal((await minta('DELETE', { id: '../x' }, a)).status, 400); assert.equal((await minta('DELETE', { id }, a)).status, 200); assert.equal((await minta('DELETE', { id }, a)).status, 404);
+    let n = 0; for (let i = 0; i < 12; i++) n += (await minta('POST', { kontak: `o${i}@c.id` }, { 'cf-connecting-ip': '7.7.7.7' })).status === 200; assert.ok(n === 4 || n === 8, 'jatah daftar ' + n);
+    assert.equal((await w.fetch(new Request('https://x/minat', { method: 'POST', body: '{}' }), make().env)).status, 503); }
   globalThis.fetch = lama; }
-console.log('Semua uji notifikasi lulus');
+console.log('Semua uji notifikasi dan peminat lulus');

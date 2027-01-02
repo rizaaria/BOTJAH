@@ -43,3 +43,6 @@ local.properties
 
 /rilis/
 /PESAN_COMMIT.txt
+
+# Salinan otomatis untuk halaman web (server/firebase/buat_situs.mjs)
+/server/firebase/situs/aset/

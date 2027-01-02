@@ -12,7 +12,7 @@ enum Act {
   chat, voiceChat, lesson, // ngobrol
   moodCheck, water, eat, focus, alarm, // sehat
   guess, guessPerfect, expression, // main
-  addFriend, hug, pinch, message, walkie, answer, // sosial
+  addFriend, hug, pinch, message, walkie, answer, play, // sosial
   questDone, allDone,
 }
 
@@ -79,6 +79,7 @@ const questPool = <List<Quest>>[
     Quest('msg3', 'Kirim 3 pesan ke teman', Act.message, 3, 20, Need.friend),
     Quest('walkie', 'Kirim pesan suara', Act.walkie, 1, 25, Need.friend),
     Quest('pinch', 'Cubit teman yang lagi diam', Act.pinch, 1, 15, Need.friend),
+    Quest('play1', 'Main bareng satu teman', Act.play, 1, 20, Need.friend),
     Quest('answer', 'Jawab pertanyaan berdua', Act.answer, 1, 25, Need.couple),
     Quest('lovehug', 'Peluk pasangan 3 kali', Act.hug, 3, 20, Need.couple),
     Quest('lovemsg', 'Kabari pasangan 2 kali', Act.message, 2, 20, Need.couple),
@@ -115,6 +116,7 @@ const badges = <Badge>[
   Badge('friend1', 'Tidak sendiri', 'Tambah teman pertama', Icons.person_add_rounded, Act.addFriend, 1),
   Badge('hug50', 'Tukang peluk', 'Kirim 50 pelukan', Icons.favorite_rounded, Act.hug, 50),
   Badge('walkie10', 'Penyiar', 'Kirim 10 pesan suara', Icons.graphic_eq_rounded, Act.walkie, 10),
+  Badge('play20', 'Kawan main', 'Main bareng teman 20 kali', Icons.sports_esports_rounded, Act.play, 20),
   Badge('answer10', 'Saling kenal', 'Jawab 10 pertanyaan berdua', Icons.quiz_rounded, Act.answer, 10),
 ];
 

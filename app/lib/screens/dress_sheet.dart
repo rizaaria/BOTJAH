@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../lang.dart';
+import '../models/aksesori.dart';
 import '../models/botjah_device.dart';
 import '../services/botjah_link.dart';
 import '../services/progress.dart';
@@ -119,7 +120,7 @@ class _Dress extends StatelessWidget {
           child: BackdropBox(
             b,
             radius: 26,
-            child: Padding(padding: const EdgeInsets.all(8), child: Center(child: Botjah3D(color: d.bodyColor, ears: d.ears, tail: d.tail, mood: MoodType.happy, size: (MediaQuery.sizeOf(context).height * .22).clamp(110, 190), freeTurn: true, floor: b.floor))),
+            child: Padding(padding: const EdgeInsets.all(8), child: Center(child: Botjah3D(color: d.bodyColor, ears: d.ears, tail: d.tail, hat: d.hat, outfit: d.outfit, mood: MoodType.happy, size: (MediaQuery.sizeOf(context).height * .22).clamp(110, 190), freeTurn: true, floor: b.floor))),
           ),
         ),
         Flexible(child: SingleChildScrollView(
@@ -152,6 +153,15 @@ class _Dress extends StatelessWidget {
           chips(BotjahDevice.earNames, d.ears, (v) => d.setLook(ears: v)),
           label(tr('Ekor', 'Tail')),
           chips(BotjahDevice.tailNames, d.tail, (v) => d.setLook(tail: v)),
+          label(tr('Aksesori', 'Accessories')),
+          Wrap(spacing: 8, children: [
+            for (final a in Aksesori.all) _AccChip(a, on: (a.outfit ? d.outfit : d.hat) == a.id, open: p.level >= a.level || (a.outfit ? d.outfit : d.hat) == a.id, tap: (on) => did(() => a.outfit ? d.setLook(outfit: on ? a.id : '') : d.setLook(hat: on ? a.id : ''))),
+          ]),
+          Text(
+              d.outfit.isEmpty
+                  ? tr('Satu hiasan kepala dan satu baju bisa dipakai bersamaan.', 'You can wear one head piece and one outfit together.')
+                  : tr('Rok memakai lubang ekor, jadi ekornya dilepas dulu.', 'The skirt uses the tail slot, so the tail comes off.'),
+              style: const TextStyle(fontSize: 13, color: AppColors.ink2)),
           label(tr('Latar', 'Backdrop')),
           Wrap(spacing: 10, runSpacing: 10, children: [
             if (FotoLatar.supported) _PhotoTile(selected: b.id == Backdrop.photoId, done: () => did(() => d.setLook(scene: Backdrop.photoId))),
@@ -205,6 +215,29 @@ class _Dress extends StatelessWidget {
       ]),
     );
   }
+}
+
+class _AccChip extends StatelessWidget {
+  const _AccChip(this.a, {required this.on, required this.open, required this.tap});
+  final Aksesori a;
+  final bool on, open;
+  final void Function(bool) tap;
+  @override
+  Widget build(BuildContext context) => ChoiceChip(
+        key: ValueKey('aksesori-${a.id}'),
+        avatar: open ? Container(width: 16, height: 16, decoration: BoxDecoration(shape: BoxShape.circle, color: a.colors.first)) : const Icon(Icons.lock_rounded, size: 16, color: AppColors.ink2),
+        label: Text(open ? a.name : '${a.name} · Level ${a.level}'),
+        selected: on,
+        onSelected: open ? tap : null,
+        showCheckmark: false,
+        labelStyle: TextStyle(fontFamily: 'Nunito', fontSize: 14, fontWeight: FontWeight.w700, color: on ? Colors.white : open ? AppColors.ink : AppColors.ink2),
+        selectedColor: AppColors.ink,
+        backgroundColor: AppColors.card2,
+        disabledColor: AppColors.card2,
+        side: BorderSide.none,
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      );
 }
 
 Future<void> _pickPhoto(BuildContext context, VoidCallback done) async {

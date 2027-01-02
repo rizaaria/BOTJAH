@@ -346,8 +346,8 @@ class CoupleCard extends StatelessWidget {
             final w = (c.maxWidth / 2).clamp(100.0, 180.0);
             const floor = Color(0xFFF097B3);
             return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              IgnorePointer(child: Botjah3D(color: d.bodyColor, ears: d.ears, tail: d.tail, mood: d.mood, size: w, floor: floor)),
-              IgnorePointer(child: Botjah3D(color: f.color, ears: f.ears, tail: f.tail, mood: MoodType.values[f.mood], size: w, floor: floor)),
+              IgnorePointer(child: Botjah3D(color: d.bodyColor, ears: d.ears, tail: d.tail, hat: d.hat, outfit: d.outfit, mood: d.mood, size: w, floor: floor)),
+              IgnorePointer(child: Botjah3D(color: f.color, ears: f.ears, tail: f.tail, hat: f.hat, outfit: f.outfit, mood: MoodType.values[f.mood], size: w, floor: floor)),
             ]);
           }),
         ),

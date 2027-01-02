@@ -115,7 +115,7 @@ class _Stage extends StatelessWidget {
                     child: v == null ? ClipOval(child: CatFace(mood: d.mood, size: s * .84)) : BotjahLcd(virtual: v, size: s * .84),
                   ),
                 )
-              : Botjah3D(key: const ValueKey('b3d'), color: d.bodyColor, ears: d.ears, tail: d.tail, mood: d.mood, size: s, virtual: v, floor: b.floor, onPet: pet, onEar: (_) => p.record(Act.earTap));
+              : Botjah3D(key: const ValueKey('b3d'), color: d.bodyColor, ears: d.ears, tail: d.tail, hat: d.hat, outfit: d.outfit, mood: d.mood, size: s, virtual: v, floor: b.floor, onPet: pet, onEar: (_) => p.record(Act.earTap));
         }),
         Text(
           d.faceOnly ? tr('Ketuk mukanya untuk mengelus', 'Tap the face to pet') : tr('Geser untuk memutar, ketuk untuk mengelus', 'Drag to turn, tap to pet'),

@@ -110,7 +110,7 @@ class FriendProfileScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(tr('Profil teman', 'Friend profile'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
-        Center(child: IgnorePointer(child: Botjah3D(color: f.color, ears: f.ears, tail: f.tail, mood: MoodType.values[f.mood], size: 180))),
+        Center(child: IgnorePointer(child: Botjah3D(color: f.color, ears: f.ears, tail: f.tail, hat: f.hat, outfit: f.outfit, mood: MoodType.values[f.mood], size: 180))),
         Text(f.name, textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, height: 1.2, fontWeight: FontWeight.w900)),
         Text('Level ${f.level} · ${seenLabel(f)}', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.ink2)),
         const SizedBox(height: 16),

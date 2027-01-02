@@ -26,16 +26,24 @@ npx firebase-tools@14 deploy --project ID-PROYEK --only "firestore:rules,hosting
 
    Ini sekaligus memasang aturan Firestore terbaru.
 
-3. Buka `https://ID-PROYEK.firebaseapp.com`, lalu masuk. Halaman akan menolak dan menampilkan UID-mu. Salin.
+3. Buka `https://ID-PROYEK.firebaseapp.com/dasbor`, lalu masuk. Halaman akan menolak dan menampilkan UID-mu. Salin.
 4. Di Firebase: Firestore Database > Start collection. Collection ID `admin`, Document ID = UID tadi, isi satu field `aktif` = `true`, lalu Save.
 5. Muat ulang dasbornya.
 
-Mencabut akses: hapus dokumennya dari koleksi `admin`. Koleksi itu hanya bisa diubah dari Console, jadi aktifkan verifikasi dua langkah di akun Google-mu. Setelah mengubah folder `dasbor`, jalankan lagi perintah `deploy`.
+Mencabut akses: hapus dokumennya dari koleksi `admin`. Koleksi itu hanya bisa diubah dari Console, jadi aktifkan verifikasi dua langkah di akun Google-mu. Setelah mengubah folder `situs`, jalankan lagi perintah `deploy`.
 
 Yang perlu diketahui:
 - "Terakhir aktif" dicatat paling sering sekali tiap jam, jadi bukan status online seketika.
 - Kode alat dan firmware tercatat sejak aplikasi 1.9.3, sesudah alatnya dipasangkan. Kalau alatnya dilepas atau akunnya dihapus, catatannya ikut hilang.
 - Setiap kali dimuat, dasbor membaca satu dokumen per pengguna dari jatah 50.000 per hari.
+
+## Halaman web dan peminat
+
+Alamat utama (`https://ID-PROYEK.web.app`) adalah halaman untuk umum: BOTJAH 3D yang bisa dimainkan, tombol unduh, dan pendaftaran peminat alat. Ikut terpasang oleh perintah `deploy` di atas, yang lebih dulu menjalankan `buat_situs.mjs` untuk menyalin bentuk 3D, wajah, dan font terbaru ke `situs/aset`.
+
+Peminat disimpan di perantara Cloudflare, bukan di Firestore, supaya ada batas per alamat internet dan database tidak perlu dibuka untuk umum. Jalankan `npx wrangler deploy` di `server/ai` sekali, lalu buka alamatnya: harus tampil `"minat":true`. Daftarnya muncul di dasbor, bisa diunduh sebagai CSV, dan bisa dihapus satu per satu. Paling banyak 5.000 orang.
+
+Untuk mencoba di laptop: `node buat_situs.mjs`, lalu jalankan emulator. Pendaftaran tidak jalan dari alamat lokal karena perantara hanya menerima alamat resmi.
 
 ## Memasang notifikasi (sekali)
 

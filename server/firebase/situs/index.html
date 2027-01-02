@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://botjah-ai.botjah.workers.dev; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BOTJAH, robot meja kecil yang bisa diajak ngobrol</title>
+<meta name="description" content="Main dengan BOTJAH langsung di browser, unduh aplikasinya gratis, atau daftar kalau kamu mau alatnya.">
+<meta property="og:title" content="Kenalan dengan BOTJAH">
+<meta property="og:description" content="Robot meja kecil berbentuk hewan. Coba elus, suapi, dan dandani langsung di browser.">
+<meta property="og:image" content="https://botjah-cc00f.web.app/gambar/bagikan.png">
+<meta property="og:url" content="https://botjah-cc00f.web.app/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="id_ID">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#bfd9ff">
+<link rel="icon" href="/aset/logo.svg">
+<link rel="preload" href="/aset/Nunito-900.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/situs.css">
+</head>
+<body>
+<header class="langit">
+  <nav><a class="merek" href="#"><img src="/aset/logo.svg" alt="" width="36" height="36">BOTJAH</a><a href="#unduh">Aplikasi</a><a href="#minat">Alatnya</a></nav>
+  <div class="pentas">
+    <div class="kata">
+      <h1>Kenalan dengan BOTJAH</h1>
+      <p>Robot meja kecil yang bisa diajak ngobrol, dipeluk, dan dikirimi pesan oleh orang kesayanganmu. Coba main dulu di sini.</p>
+      <p class="tombol"><a class="utama" href="#unduh">Unduh aplikasinya</a><a class="kedua" href="#minat">Aku mau alatnya</a></p>
+    </div>
+    <div class="panggung">
+      <div id="rumah"><canvas id="botjah" role="img" aria-label="BOTJAH dalam 3D. Geser untuk memutar, ketuk untuk mengelus."></canvas></div>
+      <img id="diam" src="/gambar/bagikan.png" alt="BOTJAH" hidden>
+      <p id="ucap" role="status">Ketuk atau geser BOTJAH-nya</p>
+      <div id="aksi" role="group" aria-label="Main dengan BOTJAH">
+        <button type="button" data-aksi="elus">Elus</button><button type="button" data-aksi="makan">Suapi</button><button type="button" data-aksi="minum">Minum</button><button type="button" data-aksi="goyang">Goyang</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="dandan" aria-labelledby="j1">
+    <h2 id="j1">Dandani sesukamu</h2>
+    <p>Telinga dan ekornya dirancang bisa dilepas dan diganti. Aksesorinya juga, jadi yang kamu lihat di sini nanti bisa dicetak untuk alat aslinya.</p>
+    <div class="ganti"><div id="cermin"></div><div id="pilihan"></div></div>
+  </section>
+
+  <section id="layar" aria-labelledby="j2">
+    <h2 id="j2">Sudah bisa dipakai sekarang, tanpa alat</h2>
+    <p>Aplikasinya berisi BOTJAH virtual yang bisa dirawat dan diajak ngobrol. Kalau nanti punya alatnya, tinggal disambungkan.</p>
+    <div class="foto">
+      <figure><img loading="lazy" src="/gambar/beranda.jpg" width="480" height="960" alt="Layar utama dengan BOTJAH virtual"><figcaption>Rawat BOTJAH-mu dan ajak ngobrol dengan AI</figcaption></figure>
+      <figure><img loading="lazy" src="/gambar/pasangan.jpg" width="480" height="960" alt="Layar pasangan dengan dua BOTJAH"><figcaption>Kirim peluk dan jawab pertanyaan berdua</figcaption></figure>
+      <figure><img loading="lazy" src="/gambar/tebak-gambar.jpg" width="480" height="960" alt="Permainan tebak gambar di obrolan teman"><figcaption>Main suit dan tebak gambar dengan teman</figcaption></figure>
+      <figure><img loading="lazy" src="/gambar/rekap.jpg" width="480" height="960" alt="Rekap perasaan dan minum sebulan"><figcaption>Lihat rekap perasaan dan minum sebulan</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="unduh" class="kotak kuning" aria-labelledby="j3">
+    <div>
+      <h2 id="j3">Aplikasi Android, gratis</h2>
+      <p>Perlu Android 7.0 ke atas dan RAM minimal 2 GB. Belum ada di Play Store, jadi HP akan bertanya apakah kamu mengizinkan pemasangan dari browser.</p>
+    </div>
+    <a id="apk" class="gelap" href="https://github.com/rizaaria/BOTJAH/releases/latest/download/BOTJAH.apk">Unduh BOTJAH.apk</a>
+  </section>
+
+  <section id="minat" class="kotak" aria-labelledby="j4">
+    <div>
+      <h2 id="j4">Mau punya alatnya?</h2>
+      <p><b>Alatnya belum dijual.</b> Rancangannya sudah ada, tapi belum diproduksi. Kalau cukup banyak yang mau, kami mulai membuatnya dan kamu yang pertama dikabari.</p>
+      <ul>
+        <li>Bola 5,5 cm, bisa jadi gantungan kunci</li>
+        <li>Layar bulat untuk wajahnya</li>
+        <li>Telinga yang bisa disentuh</li>
+        <li>Diisi daya lewat USB-C</li>
+      </ul>
+      <p><a href="https://rizaaria.github.io/BOTJAH/3D%20Design/BOTJAH_Cangkang/lihat_kucing_3d.html">Lihat isi alatnya dalam 3D</a> (sekitar 9 MB)</p>
+    </div>
+    <div>
+      <form id="formulir" novalidate>
+        <label for="kontak">Nomor WhatsApp atau email</label>
+        <input id="kontak" name="kontak" autocomplete="email" required maxlength="120" aria-describedby="salah">
+        <p id="salah" class="salah" role="alert" hidden></p>
+        <label for="nama">Nama panggilan <small>boleh kosong</small></label>
+        <input id="nama" name="nama" autocomplete="given-name" maxlength="40">
+        <fieldset><legend>Harga yang menurutmu pas</legend>
+          <label><input type="radio" name="harga" value="<150">Di bawah Rp150 ribu</label>
+          <label><input type="radio" name="harga" value="150-250">Rp150 sampai 250 ribu</label>
+          <label><input type="radio" name="harga" value="250-400">Rp250 sampai 400 ribu</label>
+          <label><input type="radio" name="harga" value=">400">Di atas Rp400 ribu</label>
+        </fieldset>
+        <p id="pilihanku" class="kecil"></p>
+        <button class="utama" type="submit">Kabari aku</button>
+        <p class="kecil">Kontakmu hanya dipakai untuk mengabari soal alat BOTJAH dan hanya bisa dibuka pengelola. Bisa dibatalkan kapan saja dari halaman ini. Di bawah 18 tahun? Minta izin orang tua dulu.</p>
+      </form>
+      <div id="beres" tabindex="-1" hidden>
+        <h3>Kamu sudah terdaftar</h3>
+        <p>Kami akan mengabari <b id="kontakku"></b> kalau alatnya siap dipesan. Mendaftar tidak berarti harus membeli.</p>
+        <button id="batal" type="button" class="kedua">Batalkan dan hapus dataku</button>
+        <p id="kabarbatal" role="status" class="kecil"></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="tanya" aria-labelledby="j5">
+    <h2 id="j5">Yang sering ditanyakan</h2>
+    <details><summary>Apakah harus punya alatnya?</summary><p>Tidak. Berteman, ngobrol, misi, dan pengingat jalan di aplikasi dengan BOTJAH virtual. Yang butuh alat hanya merekam suaramu lewat mic BOTJAH.</p></details>
+    <details><summary>Ada untuk iPhone?</summary><p>Belum. Sementara ini baru Android.</p></details>
+    <details><summary>Pesanku dengan teman dibaca orang lain?</summary><p>Pesan dikunci dari HP-mu sampai HP temanmu. Cadangan di akunmu tidak dikunci dengan kata sandimu, jadi pengelola secara teknis bisa membukanya. Penjelasan lengkapnya ada di kebijakan privasi.</p></details>
+    <details><summary>Siapa yang membuat BOTJAH?</summary><p>Proyek mandiri dari Indonesia. Kode dan rancangannya terbuka di GitHub.</p></details>
+  </section>
+</main>
+<footer><a href="https://github.com/rizaaria/BOTJAH/blob/main/PRIVASI.md">Kebijakan privasi</a><a href="https://github.com/rizaaria/BOTJAH">Kode sumber</a></footer>
+<script type="module" src="/situs.js"></script>
+</body>
+</html>

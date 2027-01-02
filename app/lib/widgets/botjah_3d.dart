@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
+import '../models/aksesori.dart';
 import '../models/botjah_device.dart';
 import '../services/performa.dart';
 import '../services/virtual_botjah.dart';
@@ -15,7 +17,7 @@ import '../lang.dart';
 /// Potongan 3D dari bentuk cetak asli (3D Design/BOTJAH_Cangkang/buat_mesh_app.py).
 class Mesh {
   final Float32List pos, nor; // 3 angka per titik
-  final Uint8List kind; // per titik: 0 badan, 1 pink, 2 bingkai layar
+  final Uint8List kind; // per titik: 0 badan, 1 pink, 2 bingkai layar, 3-4 hiasan kepala, 5 baju
   final Uint16List tri; // 3 nomor titik per segitiga
   Mesh(this.pos, this.nor, this.kind, this.tri);
   int get points => kind.length;
@@ -106,13 +108,17 @@ class Mesh {
   static final _parts = <String, Future<Mesh>>{};
   static final _whole = <String, Mesh>{};
   static Future<Mesh> _part(String n) => _parts[n] ??= rootBundle.load('assets/mesh/$n.bin').then(Mesh.parse);
-  static Mesh? cached(String ears, String tail) => _whole['$ears/$tail'];
-  static Future<Mesh> load(String ears, String tail) async {
-    final k = '$ears/$tail';
+  static String _key(String ears, String tail, String hat, String outfit) => '$ears/$tail/$hat/$outfit';
+  static Mesh? cached(String ears, String tail, [String hat = '', String outfit = '']) => _whole[_key(ears, tail, hat, outfit)];
+  static Future<Mesh> load(String ears, String tail, [String hat = '', String outfit = '']) async {
+    final k = _key(ears, tail, hat, outfit), h = Aksesori.of(hat), o = Aksesori.of(outfit);
     if (_whole[k] != null) return _whole[k]!;
     final ear = await _part('telinga_$ears');
     if (_whole.length > 3) _whole.clear();
-    return _whole[k] = join([await _part('badan'), ear, ear.mirrored(), if (tail.isNotEmpty) await _part('ekor_$tail')]);
+    return _whole[k] = join([await _part('badan'), ear, ear.mirrored(), // Baju memakai lubang ekor, jadi ekornya dilepas
+      if (o != null) await _part(o.mesh(ears)) else if (tail.isNotEmpty) await _part('ekor_$tail'),
+      if (h != null) await _part(h.mesh(ears)),
+    ]);
   }
 }
 
@@ -182,7 +188,7 @@ class _BodyPainter extends CustomPainter {
   final Mesh mesh;
   final Cam cam;
   final double yaw, pitch;
-  final List<Color> skin;
+  final List<Color> skin; // urutannya sama dengan Mesh.kind
   final Color floor;
   _BodyPainter(this.mesh, this.cam, this.yaw, this.pitch, this.skin, this.floor);
 
@@ -212,7 +218,7 @@ class _BodyPainter extends CustomPainter {
     final f = cam.f, h = cam.size / 2;
     final (lx, ly, lz) = cam.untilt(-.42, -.62, .66); // lampu utama kiri atas depan
     final (vx, vy, vz) = cam.untilt(-.2, -.88, .42); // arah kilap
-    final cr = [for (final c in skin) c.r * 255, 26.0], cg = [for (final c in skin) c.g * 255, 24.0], cb = [for (final c in skin) c.b * 255, 32.0];
+    final cr = [for (final c in skin) c.r * 255], cg = [for (final c in skin) c.g * 255], cb = [for (final c in skin) c.b * 255];
     final cy = cam.cy, sy = cam.sy, cp = cam.cp, sp = cam.sp;
     int ch(double v) => v < 0 ? 0 : v > 255 ? 255 : v.toInt();
     for (var o = 0; o < np; o++) {
@@ -258,7 +264,7 @@ class _BodyPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BodyPainter o) => o.yaw != yaw || o.pitch != pitch || o.mesh != mesh || o.skin != skin || o.cam.size != cam.size || o.floor != floor;
+  bool shouldRepaint(_BodyPainter o) => o.yaw != yaw || o.pitch != pitch || o.mesh != mesh || !listEquals(o.skin, skin) || o.cam.size != cam.size || o.floor != floor;
 }
 
 class _RimClip extends CustomClipper<Path> {
@@ -272,7 +278,7 @@ class _RimClip extends CustomClipper<Path> {
 
 /// BOTJAH 3D: geser untuk memutar, sentuh telinga dan muka seperti alat asli.
 class Botjah3D extends StatefulWidget {
-  final String color, ears, tail;
+  final String color, ears, tail, hat, outfit;
   final MoodType mood;
   final double size;
   final VirtualBotjah? virtual;
@@ -282,7 +288,7 @@ class Botjah3D extends StatefulWidget {
   /// true: bisa juga diputar atas-bawah (hanya bila tidak di dalam daftar gulir).
   final bool freeTurn;
   final Color floor;
-  const Botjah3D({super.key, required this.color, required this.mood, required this.size, this.ears = 'klasik', this.tail = 'kucing', this.virtual, this.onPet, this.onEar, this.freeTurn = false, this.floor = const Color(0xFFB7BEDA)});
+  const Botjah3D({super.key, required this.color, required this.mood, required this.size, this.ears = 'klasik', this.tail = 'kucing', this.hat = '', this.outfit = '', this.virtual, this.onPet, this.onEar, this.freeTurn = false, this.floor = const Color(0xFFB7BEDA)});
 
   @override
   State<Botjah3D> createState() => Botjah3DState();
@@ -308,14 +314,15 @@ class Botjah3DState extends State<Botjah3D> with SingleTickerProviderStateMixin 
   @override
   void didUpdateWidget(Botjah3D old) {
     super.didUpdateWidget(old);
-    if (old.ears != widget.ears || old.tail != widget.tail) _load();
+    if (old.ears != widget.ears || old.tail != widget.tail || old.hat != widget.hat || old.outfit != widget.outfit) _load();
   }
 
   void _load() {
-    _mesh = Mesh.cached(widget.ears, widget.tail) ?? _mesh;
-    final want = (widget.ears, widget.tail);
-    Mesh.load(want.$1, want.$2).then((m) {
-      if (mounted && want == (widget.ears, widget.tail)) setState(() => _mesh = m);
+    (String, String, String, String) now() => (widget.ears, widget.tail, widget.hat, widget.outfit);
+    final want = now();
+    _mesh = Mesh.cached(want.$1, want.$2, want.$3, want.$4) ?? _mesh;
+    Mesh.load(want.$1, want.$2, want.$3, want.$4).then((m) {
+      if (mounted && want == now()) setState(() => _mesh = m);
     }, onError: (Object e) => debugPrint('[3D] $e'));
   }
 
@@ -393,6 +400,12 @@ class Botjah3DState extends State<Botjah3D> with SingleTickerProviderStateMixin 
     _wake();
   }
 
+  static const _rim = Color(0xFF1A1820);
+  List<Color> get _colors {
+    final h = Aksesori.of(widget.hat)?.colors, o = Aksesori.of(widget.outfit)?.colors;
+    return [...?_skins[_skins.containsKey(widget.color) ? widget.color : 'krem'], _rim, h?.first ?? _rim, h?.last ?? _rim, o?.first ?? _rim];
+  }
+
   Cam get cam => Cam(yaw, pitch, widget.size);
 
   /// Titik tengah telinga di layar, null bila terlalu ke belakang.
@@ -463,7 +476,7 @@ class Botjah3DState extends State<Botjah3D> with SingleTickerProviderStateMixin 
               : Transform.translate(
                   offset: Offset(0, -hop),
                   child: Stack(clipBehavior: Clip.none, children: [
-                    Positioned.fill(child: RepaintBoundary(child: StillPaint(still: !_tick.isAnimating || _hop > 0 && _speed == 0 && yaw == _from, painter: _BodyPainter(m, c, yaw, pitch, _skins[widget.color] ?? _skins['krem']!, widget.floor)))),
+                    Positioned.fill(child: RepaintBoundary(child: StillPaint(still: !_tick.isAnimating || _hop > 0 && _speed == 0 && yaw == _from, painter: _BodyPainter(m, c, yaw, pitch, _colors, widget.floor)))),
                     if (c.lcdVisible)
                       Positioned.fill(
                         child: ClipPath(

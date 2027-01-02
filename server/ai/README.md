@@ -29,4 +29,6 @@ Jatah Groq berlaku untuk satu akun, bukan per pengguna. Angka akunmu ada di cons
 
 Isi chat tidak disimpan atau dicatat. Yang dihitung hanya sidik alamat internet, dihapus saat hari berganti. Model, panjang jawaban, dan aturan BOTJAH ditentukan di sini, jadi alamat ini tidak bisa dipakai sebagai AI serbaguna.
 
+Alamat `/minat` dan `/lihat` melayani halaman web: pendaftaran peminat alat (4 per menit dan 10 per hari tiap alamat internet) dan hitungan pengunjung tanpa identitas. Penjelasannya di [`server/firebase`](../firebase).
+
 Tes: `node uji.mjs` (tanpa internet dan tanpa kunci).

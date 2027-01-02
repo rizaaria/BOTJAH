@@ -61,7 +61,7 @@ class _DeskScreenState extends State<DeskScreen> {
                       pet();
                     },
                     child: CatFace(mood: d.mood, size: size * .96))
-                : Botjah3D(color: d.bodyColor, ears: d.ears, tail: d.tail, mood: d.mood, size: size, freeTurn: true, virtual: l.demo ? l.virtual : null, floor: b.floor, onPet: pet, onEar: (_) => p.record(Act.earTap));
+                : Botjah3D(color: d.bodyColor, ears: d.ears, tail: d.tail, hat: d.hat, outfit: d.outfit, mood: d.mood, size: size, freeTurn: true, virtual: l.demo ? l.virtual : null, floor: b.floor, onPet: pet, onEar: (_) => p.record(Act.earTap));
             final clock = Text('${two(now.hour)}:${two(now.minute)}', style: TextStyle(shadows: d.faceOnly ? null : b.glow, fontSize: 76, height: 1, fontWeight: FontWeight.w900, color: fg));
             return Stack(children: [
               Center(child: wide ? Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [bot, clock]) : Column(mainAxisAlignment: MainAxisAlignment.center, children: [clock, bot])),

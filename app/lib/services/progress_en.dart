@@ -31,6 +31,7 @@ const questEn = {
   'msg3': 'Send 3 messages to friends',
   'walkie': 'Send a voice message',
   'pinch': 'Pinch a quiet friend',
+  'play1': 'Play a game with a friend',
   'answer': 'Answer the couple question',
   'lovehug': 'Hug your partner 3 times',
   'lovemsg': 'Message your partner twice',
@@ -63,5 +64,6 @@ const badgeEn = {
   'friend1': ('Not alone', 'Add your first friend'),
   'hug50': ('Hugger', 'Send 50 hugs'),
   'walkie10': ('Broadcaster', 'Send 10 voice messages'),
+  'play20': ('Playmate', 'Play with a friend 20 times'),
   'answer10': ('Knowing each other', 'Answer 10 couple questions'),
 };

@@ -27,3 +27,5 @@ th{padding:0}th button{background:none;border-radius:8px;padding:8px 12px;font-s
 #tip{position:fixed;z-index:5;background:var(--tinta);color:#fff;border-radius:10px;padding:6px 10px;font-size:13px;pointer-events:none;white-space:nowrap}
 @media(max-width:960px){#grafik{grid-template-columns:1fr 1fr}#grafik>:first-child{grid-column:1/-1}#angka{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){#isi{padding:14px}#grafik{grid-template-columns:1fr}header{flex-wrap:wrap}header div{flex:1 0 60%}#saring h2{width:100%}#angka{gap:10px}#angka>div{padding:14px}#angka b{font-size:28px}input,select{width:100%}}
+#saringminat{display:flex;gap:10px;align-items:center;min-height:42px}#saringminat h2{margin-right:auto}#ringkasminat{display:grid;grid-template-columns:1fr 1fr;gap:12px 40px;margin-bottom:14px}#peminat th{padding:8px 12px;font-size:13px;color:var(--redup)}
+@media(max-width:560px){#ringkasminat{grid-template-columns:1fr}}

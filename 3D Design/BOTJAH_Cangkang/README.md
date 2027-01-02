@@ -42,6 +42,20 @@ Rakit: lepas semua header > LCD dari dalam, konektor ke BAWAH > ESP32 di tengah 
 
 Colokan: hanya satu lubang USB-C 9,6 x 3,8 mm di sisi kiri, untuk mengisi baterai dan memprogram. ESP32 harus terpasang rapat ke dinding supaya colokan masuk penuh; beri lem panas di ujung papannya.
 
+### Aksesori
+
+`STL_aksesori`, dibuat oleh `gen_aksesori.py`. Bentuk yang sama dipakai di aplikasi dan halaman web. Badan, klip, dan telinga tidak berubah. Belum pernah dicetak; di komputer semuanya lolos uji tabrakan dengan badan, layar, mic, dan colokan.
+
+![Aksesori BOTJAH](aksesori.jpg)
+
+| File | Bahan | Cara memasang |
+|---|---|---|
+| `pita_telinga_*`, `bunga_telinga_*` + `bunga_tengah` | PLA+ | Punggungnya pas dengan satu jenis telinga kanan. Lem ke telinga **cadangan**, lalu ganti telinganya lewat klip |
+| `mahkota`, `topi` + `topi_pompom` | PETG, supaya penjepitnya lentur | Tekan ke palang gantungan di puncak belakang. Selama dipakai, BOTJAH tidak bisa digantung |
+| `rok_TPU` | **TPU**, harus lentur saat dipasang | Lepas ekornya, masukkan dari bawah, lalu tekan pita belakangnya ke klip di lubang ekor |
+
+Untuk mencoba kait, cetak dulu `mahkota` dan `rok_TPU`. Kalau penjepit mahkota sesak atau longgar, ubah angka 1.78 di `penjepit()`.
+
 ### Muat atau tidak
 
 `cek_muat.py` (jalan otomatis dari `gen_kucing.py`) memeriksa kedua badan: tabrakan, jarak antar komponen, dan apakah tiap komponen bisa dimasukkan satu per satu sesuai urutan rakit lalu cangkang ditutup. Hasil: lolos. Ruang dalam 61,6 cm3, komponen 15,5 cm3.

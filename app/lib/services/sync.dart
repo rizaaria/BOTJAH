@@ -37,7 +37,7 @@ class Sync extends ChangeNotifier {
   final SeedStore _seed, _linkKey;
   final KeyStore _aiKey;
 
-  static const _profile = {'botjah_name', 'body_color', 'ears', 'tail', 'latar', 'face_only', 'alarms', 'minum_on', 'minum_jam', 'makan_on', 'makan_jam', 'suara_ai', 'jawab_suara', 'gaya_suara', 'social_name'};
+  static const _profile = {'botjah_name', 'body_color', 'ears', 'tail', 'latar', 'face_only', 'hiasan', 'baju', 'alarms', 'minum_on', 'minum_jam', 'makan_on', 'makan_jam', 'suara_ai', 'jawab_suara', 'gaya_suara', 'social_name'};
   static const _signs = 'awan_sidik', _owner = 'akun_uid', _mail = 'akun_email', _phone = 'hp_id', _seen = 'alat_waktu';
   static const every = Duration(minutes: 5), _maxDoc = 900000;
 

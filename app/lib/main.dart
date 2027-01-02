@@ -21,6 +21,7 @@ import 'services/sync.dart';
 import 'services/talk.dart';
 import 'services/updates.dart';
 import 'services/water.dart';
+import 'models/aksesori.dart';
 import 'models/botjah_device.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/home_screen.dart';
@@ -313,8 +314,9 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
   }
 
   void _levelUp(int l) {
-    final b = Backdrop.all.where((b) => b.level == l).firstOrNull;
-    _say(tr('Naik ke level $l: ${_progress.levelName}!${b == null ? '' : ' Latar ${b.name} terbuka.'}', 'Reached level $l: ${_progress.levelName}!${b == null ? '' : ' ${b.name} backdrop unlocked.'}'), Icons.auto_awesome_rounded);
+    final b = Backdrop.all.where((b) => b.level == l).firstOrNull, a = Aksesori.all.where((a) => a.level == l).firstOrNull;
+    final id = [if (b != null) 'Latar ${b.name}', if (a != null) a.name].join(' dan '), en = [if (b != null) '${b.name} backdrop', if (a != null) a.name].join(' and ');
+    _say(tr('Naik ke level $l: ${_progress.levelName}!${id.isEmpty ? '' : ' $id terbuka.'}', 'Reached level $l: ${_progress.levelName}!${en.isEmpty ? '' : ' $en unlocked.'}'), Icons.auto_awesome_rounded);
   }
 
   /// Sentuhan dan suara dari BOTJAH. Pelukan diteruskan ke pasangan, suara ke teman yang dipilih.
@@ -380,9 +382,9 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
           _link.notifyMessage(tr('Teman', 'Friend'), e.text);
       }
     }
-    if (_visible && _social.openChat == f.id && const {'text', 'voice', 'hug', 'pinch', 'miss', 'sip'}.contains(e.kind)) return;
+    if (_visible && _social.openChat == f.id && const {'text', 'voice', 'hug', 'pinch', 'miss', 'sip', 'suit', 'draw', 'play'}.contains(e.kind)) return;
     final more = f.unread > 1 ? ' (${f.unread})' : '';
-    _say(e.kind == 'text' && _visible ? '${f.name}: ${e.text}' : e.text, target: f.id, title: '${f.name}$more', switch (e.kind) { 'text' => Icons.chat_bubble_rounded, 'voice' => Icons.graphic_eq_rounded, 'sip' => Icons.water_drop_rounded, 'req' || 'acc' => Icons.person_add_rounded, 'bye' || 'cx' => Icons.person_off_rounded, _ => Icons.favorite_rounded });
+    _say(e.kind == 'text' && _visible ? '${f.name}: ${e.text}' : e.text, target: f.id, title: '${f.name}$more', switch (e.kind) { 'text' => Icons.chat_bubble_rounded, 'voice' => Icons.graphic_eq_rounded, 'suit' || 'draw' || 'play' => Icons.sports_esports_rounded, 'sip' => Icons.water_drop_rounded, 'req' || 'acc' => Icons.person_add_rounded, 'bye' || 'cx' => Icons.person_off_rounded, _ => Icons.favorite_rounded });
   }
 
   static const _screens = [HomeScreen(), MissionsScreen(), FriendsScreen(), SettingsScreen()];

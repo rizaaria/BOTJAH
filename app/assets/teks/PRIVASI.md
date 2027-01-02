@@ -1,6 +1,6 @@
 # Kebijakan privasi BOTJAH
 
-Berlaku sejak 2 Januari 2027, untuk aplikasi BOTJAH versi 1.11.0 ke atas. [English below](#botjah-privacy-policy).
+Berlaku sejak 2 Januari 2027, untuk aplikasi BOTJAH versi 1.12.0 ke atas dan halaman web BOTJAH. [English below](#botjah-privacy-policy).
 
 ## Yang disimpan di akunmu
 
@@ -29,6 +29,12 @@ Pesan suara, rekaman dari BOTJAH, sandi Wi-Fi, kunci AI milikmu sendiri, dan fot
 - **Notifikasi:** bila dinyalakan, HP-mu mendapat alamat notifikasi dari Google. Alamat ini dibagikan ke teman-temanmu supaya kiriman mereka bisa membangunkan HP-mu, dan tersimpan di data mereka. Mematikan notifikasi mencabutnya.
 - **Pembaruan:** aplikasi mengecek versi baru di GitHub.
 
+## Halaman web
+
+Bermain dengan BOTJAH di halaman web tidak perlu login. Kami hanya menghitung berapa kali halaman dibuka dan tombol unduh diklik, tanpa mencatat siapa.
+
+Kalau kamu mendaftar untuk alatnya, yang disimpan: nomor WhatsApp atau email, nama panggilan bila diisi, harga yang kamu pilih, bentuk BOTJAH pilihanmu, dan waktunya. Data ini disimpan di Cloudflare, hanya bisa dibuka pengelola, dan hanya dipakai untuk mengabari soal alat BOTJAH. Batalkan lewat tombol di halaman yang sama, dari browser yang kamu pakai mendaftar, dan datanya langsung dihapus. Salinan pemulihan milik Cloudflare ikut hilang paling lama 30 hari kemudian.
+
 Kami tidak memasang iklan, tidak memakai pelacak, dan tidak menjual data.
 
 ## Menghapus data
@@ -42,7 +48,7 @@ Ada pertanyaan? Tulis di [halaman Issues](https://github.com/rizaaria/BOTJAH/iss
 
 # BOTJAH privacy policy
 
-Effective January 2, 2027, for BOTJAH app version 1.11.0 and later.
+Effective January 2, 2027, for BOTJAH app version 1.12.0 and later and the BOTJAH web page.
 
 ## What is saved to your account
 
@@ -70,6 +76,12 @@ Voice messages, recordings from BOTJAH, Wi-Fi passwords, your own AI key, and yo
 - **Messages to friends:** encrypted from your phone to your friend's phone. The relay server (EMQX), Cloudflare, and Firebase Cloud Messaging only carry locked content.
 - **Notifications:** when on, your phone gets a notification address from Google. It is shared with your friends so their messages can wake your phone, and it is kept in their data. Turning notifications off withdraws it.
 - **Updates:** the app checks GitHub for new versions.
+
+## The web page
+
+Playing with BOTJAH on the web page needs no sign-in. We only count how often the page is opened and the download button is clicked, without recording who.
+
+If you sign up for the device, we store: your WhatsApp number or email, your nickname if given, the price you picked, the look of your BOTJAH, and the time. It is stored at Cloudflare, can only be opened by the operator, and is only used to tell you about the BOTJAH device. Cancel with the button on the same page, in the browser you signed up with, and the data is deleted right away. Cloudflare's recovery copies disappear within 30 days after that.
 
 No ads, no trackers, and we do not sell data.
 

@@ -2,6 +2,7 @@ import '../services/aman.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/ble_types.dart';
+import 'aksesori.dart';
 import 'alarm_model.dart';
 import 'dart:convert';
 import '../lang.dart';
@@ -76,6 +77,7 @@ class BotjahDevice extends ChangeNotifier with Aman {
   String tail = 'kucing';
   String scene = 'langit'; // Backdrop.id
   bool faceOnly = false;
+  String hat = '', outfit = ''; // Aksesori.id, kosong: tidak dipakai
 
   /// Bentuk alat aslinya, dibaca lewat Bluetooth. null: belum pernah terhubung.
   Look? real;
@@ -173,6 +175,8 @@ class BotjahDevice extends ChangeNotifier with Aman {
     // Sebelum 1.1.0 disimpan sebagai nomor urut
     scene = prefs.getString('latar') ?? const ['langit', 'lemon', 'daun', 'sakura', 'laut', 'senja', 'malam', 'aurora'].elementAtOrNull(prefs.getInt('scene') ?? 0) ?? 'langit';
     faceOnly = prefs.getBool('face_only') ?? false;
+    hat = Aksesori.isHat(prefs.getString('hiasan')) ? prefs.getString('hiasan')! : '';
+    outfit = Aksesori.isOutfit(prefs.getString('baju')) ? prefs.getString('baju')! : '';
     _bodyColor = prefs.getString('body_color') ?? 'hitam';
     if (!bodyColors.contains(_bodyColor)) _bodyColor = 'hitam';
     real = Look.parse([for (final x in prefs.getStringList('real_look') ?? const <String>[]) int.tryParse(x) ?? -1]);
@@ -209,11 +213,13 @@ class BotjahDevice extends ChangeNotifier with Aman {
     await _save();
   }
 
-  Future<void> setLook({String? ears, String? tail, String? scene, bool? faceOnly}) async {
+  Future<void> setLook({String? ears, String? tail, String? scene, bool? faceOnly, String? hat, String? outfit}) async {
     this.ears = ears ?? this.ears;
     this.tail = tail ?? this.tail;
     this.scene = scene ?? this.scene;
     this.faceOnly = faceOnly ?? this.faceOnly;
+    this.hat = hat ?? this.hat;
+    this.outfit = outfit ?? this.outfit;
     notifyListeners();
     await _save();
   }
@@ -228,6 +234,8 @@ class BotjahDevice extends ChangeNotifier with Aman {
     await prefs.setString('tail', tail);
     await prefs.setString('latar', scene);
     await prefs.setBool('face_only', faceOnly);
+    await prefs.setString('hiasan', hat);
+    await prefs.setString('baju', outfit);
     real == null ? await prefs.remove('real_look') : await prefs.setStringList('real_look', [for (final b in real!.bytes) '$b']);
     info == null ? await prefs.remove('device_info') : await prefs.setStringList('device_info', [for (final b in info!.bytes) '$b']);
   }

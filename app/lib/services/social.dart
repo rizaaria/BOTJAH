@@ -5,8 +5,10 @@ import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../models/aksesori.dart';
 import '../models/botjah_device.dart';
 import 'progress.dart';
+import 'permainan.dart';
 import 'questions.dart';
 import 'relay.dart';
 import 'voice_clip.dart';
@@ -46,7 +48,8 @@ enum FriendState { incoming, active }
 enum CoupleState { none, asked, asking, active }
 
 class SocialMsg {
-  final String id, kind, text; // kind: text, voice, hug, pinch, miss, sip
+  final String id, kind; // kind: text, voice, hug, pinch, miss, sip, suit, draw
+  String text; // suit dan draw: keadaan permainannya (permainan.dart)
   final bool me;
   final DateTime at;
   bool delivered;
@@ -61,8 +64,10 @@ class SocialMsg {
 class Friend {
   final String id; // sidik jari kunci publik
   final Uint8List pub;
-  String name, color, ears, tail;
+  String name, color, ears, tail, hat, outfit;
   int level, mood, bond, love;
+  int won, lost; // skor suit
+  bool plays; // aplikasinya sudah mengenal permainan
   DateTime? lastSeen;
   FriendState state;
   CoupleState couple;
@@ -85,6 +90,11 @@ class Friend {
     this.color = 'krem',
     this.ears = 'klasik',
     this.tail = 'kucing',
+    this.hat = '',
+    this.outfit = '',
+    this.won = 0,
+    this.lost = 0,
+    this.plays = false,
     this.level = 1,
     this.mood = 0,
     this.bond = 0,
@@ -127,7 +137,7 @@ class Friend {
   Map<String, Object?> toJson() => {
         'id': id, 'pub': base64Url.encode(pub), 'n': name, 'c': color, 'e': ears, 'w': tail, 'l': level, 'm': mood, 'b': bond, 'v': love,
         's': lastSeen?.millisecondsSinceEpoch, 'st': state.index, 'cp': couple.index, 'cs': coupleSince?.millisecondsSinceEpoch, 'bot': bot, 'u': unread,
-        'bd': bondDay, 'bt': bondDate, 'p': proof, 'q': {for (final e in answers.entries) '${e.key}': [e.value.$1, e.value.$2]},
+        'ht': hat, 'of': outfit, 'wn': won, 'ls': lost, 'pl': plays, 'bd': bondDay, 'bt': bondDate, 'p': proof, 'q': {for (final e in answers.entries) '${e.key}': [e.value.$1, e.value.$2]},
         'qt': {for (final e in asked.entries) '${e.key}': e.value}, 'g': glasses, 'gd': glassesDay, 'pt': push,
       };
   factory Friend.fromJson(Map j) {
@@ -136,6 +146,7 @@ class Friend {
       id: j['id'] as String, pub: base64Url.decode(j['pub'] as String), name: j['n'] as String, color: j['c'] as String, ears: j['e'] as String, tail: j['w'] as String,
       level: j['l'] as int, mood: j['m'] as int, bond: j['b'] as int, love: j['v'] as int, lastSeen: t(j['s']), state: FriendState.values[j['st'] as int],
       couple: CoupleState.values[j['cp'] as int], coupleSince: t(j['cs']), bot: j['bot'] == true, unread: j['u'] as int, bondDay: Map<String, int>.from(j['bd'] as Map), bondDate: j['bt'] as String,
+      hat: Aksesori.isHat(j['ht']) ? j['ht'] as String : '', outfit: Aksesori.isOutfit(j['of']) ? j['of'] as String : '', won: j['wn'] as int? ?? 0, lost: j['ls'] as int? ?? 0, plays: j['pl'] == true,
       proof: j['p'] as String?, answers: {for (final e in (j['q'] as Map).entries) int.parse(e.key as String): ((e.value as List)[0] as String?, (e.value as List)[1] as String?)},
       asked: {for (final e in (j['qt'] as Map? ?? const {}).entries) int.parse(e.key as String): e.value as String}, glasses: j['g'] as int? ?? 0, glassesDay: j['gd'] as String? ?? '', push: j['pt'] as String? ?? '',
     );
@@ -171,6 +182,7 @@ class Social extends ChangeNotifier {
   Social({required this.device, required this.progress, SeedStore? seed, Relay Function(String clientId)? relay})
       : _seed = seed ?? DeviceSeedStore(),
         _makeRelay = relay ?? ((id) => MqttRelay(url: Uri.parse(brokerUrl), clientId: id)) {
+    _look = _lookNow;
     device.addListener(_deviceChanged);
     progress.addListener(_progressChanged);
   }
@@ -493,6 +505,54 @@ class Social extends ChangeNotifier {
     _reward(f, 'voice');
   }
 
+  // ── Permainan berdua ────────────────────────────────────────
+  static const keptDrawings = 12;
+  bool canPlay(Friend f) => f.bot || f.plays;
+
+  void playSuit(Friend f, int hand) {
+    _add(f, SocialMsg(id: _sendKept(f, {'t': 'suit', 'v': hand}), kind: 'suit', text: Suit(hand, null).text, me: true, at: DateTime.now()));
+    _played(f);
+  }
+
+  void answerSuit(Friend f, SocialMsg m, int hand) {
+    final s = Suit.parse(m.text);
+    if (m.me || m.kind != 'suit' || s.mine != null) return;
+    _settle(f, m, Suit(hand, s.theirs));
+    _sendKept(f, {'t': 'sj', 'g': m.id, 'v': hand});
+    _played(f);
+  }
+
+  void _settle(Friend f, SocialMsg m, Suit s) {
+    m.text = s.text;
+    if (s.result > 0) f.won++;
+    if (s.result < 0) f.lost++;
+  }
+
+  void sendDrawing(Friend f, int word, Coretan c) {
+    final s = c.encode();
+    _add(f, SocialMsg(id: _sendKept(f, {'t': 'draw', 'w': word, 's': s}), kind: 'draw', text: TebakGambar(word, const [], s).text, me: true, at: DateTime.now()));
+    _played(f);
+  }
+
+  void guessDrawing(Friend f, SocialMsg m, int word) {
+    final g = TebakGambar.parse(m.text);
+    if (m.me || m.kind != 'draw' || g.done) return;
+    final n = g.guess(word);
+    m.text = n.text;
+    if (n.done) {
+      _sendKept(f, {'t': 'dg', 'g': m.id, 'x': n.guesses});
+      _played(f);
+    }
+    _changed();
+  }
+
+  void _played(Friend f) {
+    progress.record(Act.play);
+    _reward(f, 'play');
+  }
+
+  SocialMsg? _mine(Friend f, String kind, Object? id) => _msgs[f.id]?.where((m) => m.me && m.kind == kind && m.id == id).firstOrNull;
+
   // ── Pasangan ────────────────────────────────────────────────
   void askCouple(Friend f) {
     if (partner != null) throw SocialException(tr('Kamu masih berpasangan dengan ${partner!.name}.', 'You are still partners with ${partner!.name}.'));
@@ -604,7 +664,7 @@ class Social extends ChangeNotifier {
   // ── Teman latihan ───────────────────────────────────────────
   void addPractice() {
     if (_friends.any((f) => f.bot)) return;
-    _friends.add(Friend(id: 'latihan', pub: Uint8List(0), name: 'Piko', color: 'abu', ears: 'beruang', tail: 'beruang', level: 3, mood: MoodType.happy.index, bot: true));
+    _friends.add(Friend(id: 'latihan', pub: Uint8List(0), name: 'Piko', color: 'abu', ears: 'beruang', tail: 'beruang', hat: 'topi', plays: true, level: 3, mood: MoodType.happy.index, bot: true));
     _changed();
   }
 
@@ -618,6 +678,8 @@ class Social extends ChangeNotifier {
       'voice' => {'t': 'voice', 'v': base64.encode(VoiceClip.meow().pcm)},
       'cq' => {'t': 'ca', 's': DateTime.now().millisecondsSinceEpoch},
       'qa' => {'t': 'qa', 'd': m['d'], 'x': tr('Yang penting bareng kamu.', 'As long as it\'s with you.')},
+      'suit' => {'t': 'sj', 'g': m['i'], 'v': _rng.nextInt(3)},
+      'draw' => {'t': 'dg', 'g': m['i'], 'x': [if (_rng.nextInt(3) == 0) ((m['w'] as int) + 1) % TebakGambar.words.length, m['w']]},
       _ => null,
     };
     Timer(const Duration(milliseconds: 1500), () {
@@ -627,7 +689,12 @@ class Social extends ChangeNotifier {
         f.glasses = (glassesOf(f) ?? 0) + 1;
         f.glassesDay = progress.today;
       }
-      if (r != null) _handle(f, {'i': _id(), 'a': DateTime.now().millisecondsSinceEpoch, ...r});
+      void say(Map<String, Object?> r) => _handle(f, {'i': _id(), 'a': DateTime.now().millisecondsSinceEpoch, ...r});
+      if (r != null) say(r);
+      if (m['t'] == 'draw') {
+        final (w, c) = TebakGambar.practice(_rng);
+        say({'t': 'draw', 'w': w, 's': c.encode()});
+      }
     });
   }
 
@@ -646,7 +713,7 @@ class Social extends ChangeNotifier {
 
   /// Jumlah minum hanya ikut ke pasangan.
   Map<String, Object?> _card([Friend? to]) => {
-        'n': nickname, 'c': device.bodyColor, 'e': device.ears, 'w': device.tail, 'l': progress.level, 'm': (device.mood == MoodType.thinking ? MoodType.idle : device.mood).index, // aplikasi sebelum 1.5 belum kenal wajah mikir
+        'n': nickname, 'c': device.bodyColor, 'e': device.ears, 'w': device.tail, 'ht': device.hat, 'of': device.outfit, 'pl': 1, 'l': progress.level, 'm': (device.mood == MoodType.thinking ? MoodType.idle : device.mood).index, // aplikasi sebelum 1.5 belum kenal wajah mikir
         if (_push != null) 'p': _push,
         if (to?.couple == CoupleState.active) ...{'g': progress.count(Act.water), 'gd': progress.today},
       };
@@ -657,6 +724,9 @@ class Social extends ChangeNotifier {
     if (BotjahDevice.bodyColors.contains(m['c'])) f.color = m['c'] as String;
     if (BotjahDevice.earNames.containsKey(m['e'])) f.ears = m['e'] as String;
     if (BotjahDevice.tailNames.containsKey(m['w'])) f.tail = m['w'] as String;
+    if (Aksesori.isHat(m['ht'])) f.hat = m['ht'] as String;
+    if (Aksesori.isOutfit(m['of'])) f.outfit = m['of'] as String;
+    f.plays = m['pl'] == 1;
     if (m['l'] is int) f.level = (m['l'] as int).clamp(1, Progress.levels.length);
     if (m['m'] is int) f.mood = (m['m'] as int).clamp(0, MoodType.values.length - 1);
     final push = m['p'];
@@ -748,9 +818,10 @@ class Social extends ChangeNotifier {
   }
 
   String _look = '';
+  String get _lookNow => '${device.bodyColor}${device.ears}${device.tail}${device.hat}${device.outfit}';
   void _deviceChanged() {
-    final l = '${device.bodyColor}${device.ears}${device.tail}';
-    if (_look.isNotEmpty && l != _look) hello();
+    final l = _lookNow;
+    if (l != _look) hello();
     _look = l;
   }
 
@@ -865,6 +936,7 @@ class Social extends ChangeNotifier {
     _seen.add(id);
     if (_seen.length > 300) _seen.removeAt(0);
 
+    void news(String kind, String say) => onEvent?.call(SocialEvent(f, kind, say));
     void got(String kind, String text, {VoiceClip? voice, required String say}) {
       _add(f, SocialMsg(id: id, kind: kind, text: text, me: false, at: at, voice: voice));
       if (openChat != f.id || !_foreground) f.unread++;
@@ -889,6 +961,27 @@ class Social extends ChangeNotifier {
         final v = m['v'];
         if (v is! String || v.length > VoiceReceiver.maxBytes * 4 / 3 + 8) return;
         got('voice', '', voice: VoiceClip(base64.decode(v)), say: tr('${f.name} mengirim suara', '${f.name} sent a voice message'));
+      case 'suit':
+        final v = Suit.hand(m['v']);
+        if (v != null) got('suit', Suit(null, v).text, say: tr('${f.name} mengajakmu suit', '${f.name} challenges you to rock paper scissors'));
+      case 'sj':
+        final g = _mine(f, 'suit', m['g']), v = Suit.hand(m['v']);
+        if (g == null || v == null || Suit.parse(g.text).done) break;
+        final s = Suit(Suit.parse(g.text).mine, v);
+        _settle(f, g, s);
+        _reward(f, 'in-play');
+        news('play', switch (s.result) { 1 => tr('Kamu menang suit lawan ${f.name}!', 'You beat ${f.name} at rock paper scissors!'), 0 => tr('Suit dengan ${f.name} seri', 'Rock paper scissors with ${f.name}: a draw'), _ => tr('${f.name} menang suit', '${f.name} won rock paper scissors') });
+      case 'draw':
+        final w = m['w'], c = Coretan.parse(m['s']);
+        if (w is! int || w < 0 || w >= TebakGambar.words.length || c == null) break;
+        got('draw', TebakGambar(w, const [], m['s'] as String).text, say: tr('${f.name} menggambar sesuatu. Tebak, yuk!', '${f.name} drew something. Take a guess!'));
+      case 'dg':
+        final g = _mine(f, 'draw', m['g']), x = m['x'];
+        if (g == null || x is! List || x.isEmpty || x.length > TebakGambar.chances || x.any((v) => v is! int) || TebakGambar.parse(g.text).done) break;
+        final d = TebakGambar.parse(g.text), n = TebakGambar(d.word, List<int>.from(x), d.drawing);
+        g.text = n.text;
+        _reward(f, 'in-play');
+        news('play', n.solved ? tr('${f.name} berhasil menebak gambarmu!', '${f.name} guessed your drawing!') : tr('${f.name} belum berhasil menebak gambarmu', '${f.name} could not guess your drawing'));
       case 'cq':
         if (f.couple == CoupleState.asking && partner == null) {
           _sendKept(f, {'t': 'ca', 's': at.millisecondsSinceEpoch});
@@ -942,6 +1035,11 @@ class Social extends ChangeNotifier {
   void _add(Friend f, SocialMsg m) {
     final l = _msgs[f.id] ??= [];
     l.add(m);
+    if (m.kind == 'draw') {
+      for (final o in l.where((m) => m.kind == 'draw').toList().reversed.skip(keptDrawings)) {
+        o.text = TebakGambar.parse(o.text).withoutDrawing.text;
+      }
+    }
     if (l.length > 100) l.removeAt(0);
     _changed();
   }

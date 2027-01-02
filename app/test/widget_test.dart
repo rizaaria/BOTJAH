@@ -195,7 +195,9 @@ void main() {
     await t.tap(find.byTooltip('Kirim'));
     await settle(t);
     expect(find.text('halo piko'), findsOneWidget);
-    await t.tap(find.byTooltip('Kirim suara'));
+    await t.tap(find.byTooltip('Main dan suara'));
+    await settle(t);
+    await t.tap(find.text('Kirim suara'));
     await settle(t);
     await t.tap(find.text('Kirim contoh'));
     for (var i = 0; i < 6; i++) {

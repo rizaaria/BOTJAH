@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart' hide Badge;
 import 'package:provider/provider.dart';
 import '../services/progress.dart';
+import '../models/aksesori.dart';
 import '../theme.dart';
 import '../widgets/ui.dart';
 import '../lang.dart';
 
 IconData actIcon(Act a) => switch (a) {
+      Act.play => Icons.sports_esports_rounded,
       Act.pet => Icons.back_hand_rounded,
       Act.earTap => Icons.touch_app_rounded,
       Act.shake => Icons.vibration_rounded,
@@ -80,8 +82,9 @@ class MissionsScreen extends StatelessWidget {
 
   static String _next(Progress p) {
     if (p.maxed) return tr('Level tertinggi. Kamu dan BOTJAH tak terpisahkan.', 'Top level. You and BOTJAH are inseparable.');
-    final b = Backdrop.all.where((b) => b.level > p.level).firstOrNull;
-    return tr('${p.levelEnd - p.xp} XP lagi ke level ${p.level + 1}.${b == null ? '' : ' Latar ${b.name} terbuka di level ${b.level}.'}', '${p.levelEnd - p.xp} XP to level ${p.level + 1}.${b == null ? '' : ' ${b.name} backdrop unlocks at level ${b.level}.'}');
+    final b = Backdrop.all.where((b) => b.level > p.level).firstOrNull, a = Aksesori.all.where((a) => a.level > p.level).firstOrNull;
+    final (what, at) = a != null && (b == null || a.level <= b.level) ? (a.name, a.level) : b != null ? (tr('Latar ${b.name}', '${b.name} backdrop'), b.level) : ('', 0);
+    return tr('${p.levelEnd - p.xp} XP lagi ke level ${p.level + 1}.${what.isEmpty ? '' : ' $what terbuka di level $at.'}', '${p.levelEnd - p.xp} XP to level ${p.level + 1}.${what.isEmpty ? '' : ' $what unlocks at level $at.'}');
   }
 }
 

@@ -3,6 +3,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import prompt from './prompt.js';
 import { dorong } from './dorong.js';
+import { minat } from './minat.js';
+export { Minat } from './minat.js';
 
 const GROQ = 'https://api.groq.com/openai/v1';
 const MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b']; // yang kedua dipakai bila jatah yang pertama habis
@@ -93,12 +95,20 @@ const sidik = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-25
 export default {
   async fetch(req, env) {
     const path = new URL(req.url).pathname, run = { '/chat/completions': chat, '/audio/transcriptions': hear }[path];
-    if (path === '/' && req.method === 'GET') return reply({ botjah: 'ai', siap: !!env.GROQ_KEY, notifikasi: !!env.FIREBASE_KUNCI });
+    if (path === '/' && req.method === 'GET') return reply({ botjah: 'ai', siap: !!env.GROQ_KEY, notifikasi: !!env.FIREBASE_KUNCI, minat: !!(env.FIREBASE_KUNCI && env.MINAT) });
     if (path === '/kirim') {
       if (req.method !== 'POST') return fail(405);
       if (!env.FIREBASE_KUNCI) return fail(503);
       try {
         return done(await dorong(req, env, async (uid) => env.QUOTA.get(env.QUOTA.idFromName('dorong')).take(await sidik(uid), Date.now(), PUSH)));
+      } catch {
+        return fail(502);
+      }
+    }
+    if (path === '/minat' || path === '/lihat') {
+      if (!env.FIREBASE_KUNCI || !env.MINAT) return fail(503);
+      try {
+        return await minat(req, env, path, async (batas, nama) => env.QUOTA.get(env.QUOTA.idFromName(nama)).take(await sidik(req.headers.get('cf-connecting-ip') ?? ''), Date.now(), batas));
       } catch {
         return fail(502);
       }

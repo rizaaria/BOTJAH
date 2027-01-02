@@ -39,6 +39,22 @@ export function lalu(t, kini = Date.now()) {
   return m < 1 ? 'baru saja' : m < 60 ? `${m} menit lalu` : m < 1440 ? `${Math.floor(m / 60)} jam lalu` : m < 43200 ? `${Math.floor(m / 1440)} hari lalu` : tgl(t);
 }
 
+/** Angka dan pembagian peminat dari jawaban GET /minat. */
+export function ringkasMinat({ orang, hari }, kini) {
+  const sejak = new Date(kini + 252e5 - 6 * HARI).toISOString().slice(0, 10), pekan = Object.entries(hari).filter(([h]) => h >= sejak).map((h) => h[1]);
+  const jumlah = (k) => pekan.reduce((a, d) => a + d[k], 0), urutan = ['<150', '150-250', '250-400', '>400', ''];
+  const bagi = (f) => [...orang.reduce((m, o) => m.set(f(o), (m.get(f(o)) ?? 0) + 1), new Map())];
+  return {
+    buka: jumlah('buka'), unduh: jumlah('unduh'), baru: orang.filter((o) => kini - o.t < 7 * HARI).length,
+    harga: bagi((o) => o.harga).sort((a, b) => urutan.indexOf(a[0]) - urutan.indexOf(b[0])).map(([h, n]) => [HARGA[h] ?? 'Tidak diisi', n]),
+    telinga: bagi((o) => o.gaya.match(/telinga (\S+?)(,|$)/)?.[1] ?? 'lainnya').sort((a, b) => b[1] - a[1]),
+  };
+}
+const HARGA = { '<150': 'Di bawah Rp150 ribu', '150-250': 'Rp150-250 ribu', '250-400': 'Rp250-400 ribu', '>400': 'Di atas Rp400 ribu' };
+
+/** Aman dibuka di Excel: isi yang mirip rumus diberi tanda petik. */
+export const csv = (baris) => '\ufeff' + baris.map((b) => b.map((v) => `"${String(v).replace(/^[=+\-@\t]/, "'$&").replaceAll('"', '""')}"`).join(',')).join('\r\n');
+
 // Nama dan email ditulis orang lain: selalu sebagai teks, tidak pernah sebagai HTML.
 function el(tag, teks, ...anak) {
   const e = document.createElement(tag);
@@ -54,14 +70,14 @@ function tabel() {
   const cocok = { aktif: (u) => kini - u.aktif < 7 * HARI, diam: (u) => kini - u.aktif >= 30 * HARI, alat: (u) => u.alat, tanpa: (u) => !u.alat }[p] ?? (() => true);
   const l = orang.filter((u) => cocok(u) && (!q || `${u.nama}\n${u.email}\n${u.alat}`.toLowerCase().includes(q)));
   l.sort((a, b) => arah * (k === 'versi' || k === 'fw' ? banding(a[k], b[k]) : typeof a[k] === 'number' ? a[k] - b[k] : a[k].localeCompare(b[k], 'id')));
-  document.querySelector('thead tr').replaceChildren(...KOLOM.map(([id, n]) => {
+  document.querySelector('#kosong').previousElementSibling.querySelector('thead tr').replaceChildren(...KOLOM.map(([id, n]) => {
     const b = el('button', n + (id === k ? (arah > 0 ? ' ↑' : ' ↓') : '')), th = el('th', null, b);
     b.type = 'button';
     th.ariaSort = id === k ? (arah > 0 ? 'ascending' : 'descending') : 'none';
     b.onclick = () => { urut = [id, id === k ? -arah : id === 'nama' || id === 'alat' ? 1 : -1]; tabel(); document.querySelectorAll('th button')[KOLOM.findIndex((c) => c[0] === id)].focus(); };
     return th;
   }));
-  document.querySelector('tbody').replaceChildren(...l.slice(0, tampil).map((u) => el('tr', null,
+  document.querySelector('#kosong').previousElementSibling.querySelector('tbody').replaceChildren(...l.slice(0, tampil).map((u) => el('tr', null,
     el('td', null, el('b', u.nama || '(tanpa nama)'), el('small', u.email)), ...[lalu(u.aktif, kini), tgl(u.daftar), u.versi || '-', u.level || '-', u.alat || '-', u.fw || '-', u.alat ? lalu(u.temu, kini) : '-'].map((v) => el('td', v)))));
   $('jumlah').textContent = l.length === orang.length ? `${l.length} orang` : `${l.length} dari ${orang.length} orang`;
   $('kosong').hidden = l.length > 0;
@@ -106,6 +122,59 @@ function gambar() {
   tabel();
 }
 
+const PERANTARA = 'https://botjah-ai.botjah.workers.dev/minat';
+let peminat = { orang: [], hari: {} };
+
+async function minat(user, method = 'GET', isi) {
+  const r = await fetch(PERANTARA, { method, headers: { Authorization: 'Bearer ' + (await user.getIdToken()), 'Content-Type': 'application/json' }, body: isi && JSON.stringify(isi) });
+  if (!r.ok && !(method === 'DELETE' && r.status === 404)) throw new Error(r.status === 404 || r.status === 503 ? 'Perantara di Cloudflare belum diperbarui. Jalankan "npx wrangler deploy" di folder server/ai.' : `Perantara menjawab ${r.status}.`);
+  return r.json();
+}
+
+async function muatMinat(user) {
+  try {
+    peminat = await minat(user);
+    if (firebase.auth().currentUser === user) gambarMinat(user);
+  } catch (e) {
+    $('isiminat').hidden = $('csv').hidden = true;
+    $('kabarminat').textContent = e instanceof TypeError ? 'Data peminat tidak bisa dibuka. Periksa internet, atau perbarui perantara di Cloudflare.' : e.message;
+  }
+}
+
+function gambarMinat(user) {
+  const r = ringkasMinat(peminat, Date.now()), l = [...peminat.orang].sort((a, b) => b.t - a.t);
+  $('kabarminat').textContent = `${l.length} orang mendaftar, ${r.baru} minggu ini. Dalam 7 hari: halaman dibuka ${r.buka} kali, tombol unduh diklik ${r.unduh} kali.`;
+  $('isiminat').hidden = $('csv').hidden = !l.length;
+  batang($('hargaminat'), r.harga, '');
+  batang($('telingaminat'), r.telinga, '');
+  document.querySelector('#isiminat tbody').replaceChildren(...l.map((o) => {
+    const b = el('button', 'Hapus');
+    b.type = 'button';
+    b.className = 'tipis';
+    b.onclick = async () => {
+      if (!confirm(`Hapus ${o.kontak} dari daftar peminat?`)) return;
+      b.disabled = true;
+      try {
+        await minat(user, 'DELETE', { id: o.id });
+        peminat.orang = peminat.orang.filter((x) => x.id !== o.id);
+        gambarMinat(user);
+      } catch (e) {
+        b.disabled = false;
+        $('kabarminat').textContent = 'Belum terhapus. ' + e.message;
+      }
+    };
+    return el('tr', null, el('td', null, el('b', o.kontak), el('small', o.nama)), el('td', tgl(o.t)), el('td', HARGA[o.harga] ?? '-'), el('td', o.gaya || '-'), el('td', null, b));
+  }));
+}
+
+function unduhCsv() {
+  const a = el('a');
+  a.href = URL.createObjectURL(new Blob([csv([['Kontak', 'Nama', 'Mendaftar', 'Harga', 'Pilihan'], ...peminat.orang.map((o) => [o.kontak, o.nama, new Date(o.t).toISOString().slice(0, 10), HARGA[o.harga] ?? '', o.gaya])])], { type: 'text/csv' }));
+  a.download = 'peminat-botjah.csv';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 class Ditolak extends Error {}
 
 async function ambil(user) {
@@ -142,6 +211,7 @@ async function muat(user) {
     $('galat').hidden = true;
     $('waktu').textContent = `${user.email} · dimuat ${new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}${orang.length >= MAKS ? ` · hanya ${MAKS} pengguna pertama` : ''}`;
     gambar();
+    muatMinat(user);
   } catch (e) {
     if (e instanceof Ditolak) {
       orang = [];
@@ -166,7 +236,7 @@ async function mulai() {
   const a = firebase.auth();
   if (lokal) a.useEmulator('http://127.0.0.1:9099', { disableWarnings: true });
   await a.setPersistence(firebase.auth.Auth.Persistence.SESSION); // keluar sendiri saat tab ditutup
-  a.onAuthStateChanged((u) => (u ? muat(u) : ((orang = []), pintu('Khusus pengelola.', { masuk: true }))));
+  a.onAuthStateChanged((u) => (u ? muat(u) : ((orang = []), (peminat = { orang: [], hari: {} }), document.querySelector('#isiminat tbody').replaceChildren(), ($('isiminat').hidden = true), pintu('Khusus pengelola.', { masuk: true }))));
   const login = async () => {
     const g = new firebase.auth.GoogleAuthProvider();
     g.setCustomParameters({ prompt: 'select_account' });
@@ -183,6 +253,7 @@ async function mulai() {
   $('segar').onclick = () => a.currentUser && muat(a.currentUser);
   $('salin').onclick = async () => { await navigator.clipboard.writeText($('uid').firstElementChild.textContent); $('salin').textContent = 'Tersalin'; };
   const ulang = () => { tampil = PER_HALAMAN; tabel(); };
+  $('csv').onclick = unduhCsv;
   $('cari').oninput = ulang;
   $('pilih').onchange = ulang;
   $('lagi').onclick = () => { tampil += PER_HALAMAN; tabel(); };
