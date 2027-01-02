@@ -17,7 +17,10 @@ class VoiceClip {
 
   /// Bagian yang hilang di perjalanan, 0-1.
   final double lost;
-  const VoiceClip(this.pcm, {this.lost = 0});
+
+  /// Versi jernih untuk speaker HP, sudah berupa WAV. [pcm] dibatasi kemampuan speaker alat.
+  final Uint8List? clear;
+  const VoiceClip(this.pcm, {this.lost = 0, this.clear});
 
   Duration get duration => Duration(milliseconds: pcm.length * 1000 ~/ rate);
 

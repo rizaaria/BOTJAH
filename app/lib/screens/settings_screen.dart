@@ -9,6 +9,7 @@ import '../services/botjah_link.dart';
 import '../services/notif.dart';
 import '../services/performa.dart';
 import '../services/social.dart';
+import '../services/speech.dart';
 import '../services/sync.dart';
 import '../services/talk.dart';
 import '../services/updates.dart';
@@ -270,9 +271,80 @@ class _VoiceSettingsState extends State<_VoiceSettings> {
         MenuRow(Icons.record_voice_over_rounded, tr('BOTJAH bersuara', 'BOTJAH speaks'),
             sub: t.link.demo ? tr('Jawaban AI diucapkan lewat speaker HP', 'AI answers are spoken through your phone') : tr('Jawaban AI diucapkan lewat speaker BOTJAH', 'AI answers are spoken through BOTJAH\'s speaker'), trailing: Switch(key: const ValueKey('bersuara'), value: t.voice, onChanged: t.setVoice)),
       if (t.speech.supported) MenuRow(Icons.play_circle_rounded, tr('Coba suaranya', 'Try the voice'), sub: _trying ? tr('Menyiapkan...', 'Preparing...') : t.link.isConnected && !t.link.demo ? tr('Terdengar di HP dan di BOTJAH', 'Plays on your phone and on BOTJAH') : tr('Terdengar di HP ini', 'Plays on this phone'), onTap: _trying ? null : () => _try(t)),
+      if (t.speech.supported)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr('Gaya suara', 'Voice style'), style: const TextStyle(fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            DecoratedBox(
+              decoration: const ShapeDecoration(color: AppColors.card2, shape: StadiumBorder()),
+              child: Segments([for (final v in VoiceStyle.values) v.label], t.speech.style.index, wide: true, (i) {
+                if (_trying) return;
+                t.setStyle(VoiceStyle.values[i]);
+                _try(t);
+              }),
+            ),
+          ]),
+        ),
+      if (t.speech.supported)
+        MenuRow(Icons.theater_comedy_rounded, tr('Pengisi suara', 'Speaker'),
+            sub: t.speech.chosen.containsKey(Lang.code) ? tr('Pilihanmu', 'Your choice') : tr('Otomatis', 'Automatic'),
+            onTap: _trying
+                ? null
+                : () async {
+                    await showModalBottomSheet<void>(context: context, showDragHandle: true, isScrollControlled: true, builder: (_) => const _Speakers());
+                  }),
       MenuRow(Icons.hearing_rounded, tr('Jawab suara dari telinga kanan', 'Answer the right ear'),
           sub: ai.canHear ? tr('Rekamannya dikirim ke AI, walau halaman chat tertutup', 'The recording is sent to the AI, even when the chat page is closed') : tr('Butuh AI BOTJAH atau Groq', 'Needs BOTJAH AI or Groq'), trailing: Switch(key: const ValueKey('jawab'), value: t.hears, onChanged: t.setHears)),
     ]);
+  }
+}
+
+/// Semua suara di HP ini. Mengetuk satu langsung memilih dan memperdengarkannya.
+class _Speakers extends StatefulWidget {
+  const _Speakers();
+  @override
+  State<_Speakers> createState() => _SpeakersState();
+}
+
+class _SpeakersState extends State<_Speakers> {
+  late final _list = context.read<Talk>().speech.voices(Lang.code);
+  bool _busy = false;
+
+  Future<void> _pick(Talk t, String? id) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    await t.setSpeaker(Lang.code, id);
+    if (mounted) await sayOnPhone(context, tr('Halo! Aku ${t.link.device.name}. Main yuk!', 'Hello! I am ${t.link.device.name}. Let\'s play!'));
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.watch<Talk>(), now = t.speech.chosen[Lang.code];
+    Widget row(String title, String? sub, String? id) => MenuRow(Icons.volume_up_rounded, title, sub: sub, onTap: () => _pick(t, id), trailing: id == now ? const Icon(Icons.check_rounded, color: AppColors.accent) : const SizedBox(width: 24));
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .75),
+        child: FutureBuilder(
+          future: _list,
+          builder: (_, s) => ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+              child: Text(_busy ? tr('Menyiapkan...', 'Preparing...') : tr('Ketuk untuk mendengar dan memilih. Yang butuh internet biasanya lebih natural; kalimatnya dikirim ke penyedia suara di HP-mu, biasanya Google.', 'Tap to hear and choose. Voices that need internet usually sound more natural; the sentence is sent to your phone\'s voice provider, usually Google.'), style: const TextStyle(fontSize: 13, color: AppColors.ink2)),
+            ),
+            if (!s.hasData)
+              const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(color: AppColors.accent, strokeWidth: 3)))
+            else
+              MenuGroup([
+                row(tr('Otomatis', 'Automatic'), tr('Yang terbaik tanpa internet', 'The best one without internet'), null),
+                for (final (i, v) in s.data!.indexed) row(tr('Suara ${i + 1}', 'Voice ${i + 1}'), v.$2 ? tr('Butuh internet', 'Needs internet') : tr('Tanpa internet', 'Works offline'), v.$1),
+              ]),
+          ]),
+        ),
+      ),
+    );
   }
 }
 

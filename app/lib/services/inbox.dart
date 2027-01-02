@@ -49,7 +49,7 @@ class Inbox extends ChangeNotifier with Aman {
 
   /// false bila tidak bisa diputar.
   Future<bool> play(VoiceClip clip) async {
-    final wav = clip.toWav();
+    final wav = clip.clear ?? clip.toWav();
     final custom = _playWav;
     try {
       if (custom != null) {

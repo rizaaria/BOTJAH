@@ -1,8 +1,8 @@
 {
   "aplikasi": {
-    "versi": "1.9.1",
-    "catatan": "Masuk dengan Google: teman, level, dan obrolan tidak hilang saat ganti HP. Kiriman teman kini langsung masuk saat aplikasi ditutup.",
-    "catatan_en": "Sign in with Google: friends, level, and chats survive a new phone. Messages from friends now arrive instantly when the app is closed."
+    "versi": "1.9.2",
+    "catatan": "Suara BOTJAH lebih natural dan lucu seperti kartun, dengan pilihan gaya dan pengisi suara.",
+    "catatan_en": "BOTJAH's voice is more natural and cartoon-like, with a choice of styles and speakers."
   },
   "ai": "https://botjah-ai.botjah.workers.dev",
   "latar": [

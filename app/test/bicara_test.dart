@@ -5,7 +5,9 @@ import 'package:botjah_app/main.dart' show AppRoot;
 import 'package:botjah_app/models/botjah_device.dart';
 import 'package:botjah_app/screens/ai_chat_screen.dart';
 import 'package:botjah_app/services/ai_service.dart';
+import 'package:botjah_app/services/botjah_link.dart';
 import 'package:botjah_app/services/inbox.dart';
+import 'package:botjah_app/services/progress.dart' hide Badge;
 import 'package:botjah_app/services/notif.dart';
 import 'package:botjah_app/services/social.dart';
 import 'package:botjah_app/services/speech.dart';
@@ -66,6 +68,64 @@ void main() {
     for (final bad in [Uint8List(0), Uint8List(100), wav(bits: 8), wav(ms: 0), wav(rate: 96000, ms: 5)]) {
       expect(Speech.fromWav(bad), isNull);
     }
+  });
+
+  test('suara kartun: nada naik tanpa mengubah isi, versi HP tetap jernih', () {
+    int naik(List<int> s) => [for (var i = 1; i < s.length; i++) if (s[i - 1] < 0 && s[i] >= 0) i].length;
+    for (final g in VoiceStyle.values) {
+      for (final rate in [16000, 22050, 24000, 44100]) {
+        final c = Speech.fromWav(wav(rate: rate, ms: 1000), speed: g.speed)!, b = ByteData.sublistView(c.clear!);
+        final r = b.getUint32(24, Endian.little), jernih = [for (var i = 44; i < c.clear!.length; i += 2) b.getInt16(i, Endian.little)];
+        expect(r, min(48000, (rate * g.speed).round()));
+        final dtk = jernih.length / r;
+        expect(dtk, closeTo(1 / g.speed, .01));
+        expect(naik(jernih) / dtk, closeTo(400 * g.speed, 8));
+        expect(c.pcm.length / 8000, closeTo(1 / g.speed, .01));
+        expect(naik([for (final v in c.pcm) v - 128]) / dtk, closeTo(400 * g.speed, 8));
+        // Bersih: sisa di luar nada aslinya kecil (dulu jarak sampelnya tidak rata)
+        final w = 2 * pi * 400 * g.speed / r;
+        var ss = 0.0, cc = 0.0, all = 0.0;
+        for (var i = 0; i < jernih.length; i++) {
+          ss += jernih[i] * sin(w * i);
+          cc += jernih[i] * cos(w * i);
+          all += jernih[i] * jernih[i].toDouble();
+        }
+        expect(2 * (ss * ss + cc * cc) / jernih.length / all, greaterThan(.995), reason: '$rate ${g.name}');
+      }
+    }
+  });
+
+  testWidgets('gaya dan pengisi suara dipilih, terdengar, dan diingat', (t) async {
+    final ucap = <Map>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(Speech.channel, (c) async {
+      if (c.method == 'daftarSuara') return [{'id': 'g|satu', 'internet': false}, {'id': 'g|dua', 'internet': true}];
+      if (c.method != 'ucapkan') return null;
+      ucap.add(c.arguments as Map);
+      return wav();
+    });
+    await open(t, prefs: {'device_mac': 'DEMO'}, speech: Speech(supported: true));
+    final lagi = Talk(ai: read<AiService>(t), link: read<BotjahLink>(t), progress: read<Progress>(t), speech: Speech(supported: true));
+    await t.tap(find.text('Pengaturan'));
+    await settle(t);
+    await reveal(t, find.text('AI'));
+    await t.tap(find.text('AI'));
+    await settle(t);
+    played.clear();
+    await t.tap(find.text('Mungil'));
+    await settle(t);
+    expect((played.length, ucap.last['suara'], (ucap.last['laju'] as double).toStringAsFixed(2)), (1, null, '0.70'));
+    await t.tap(find.text('Pengisi suara'));
+    await settle(t);
+    await t.tap(find.text('Suara 2'));
+    await settle(t);
+    expect((played.length, ucap.last['suara']), (2, 'g|dua'));
+    await lagi.load();
+    expect((lagi.speech.style, lagi.speech.chosen['id']), (VoiceStyle.mungil, 'g|dua'));
+    await t.tap(find.text('Otomatis').last);
+    await settle(t);
+    expect(ucap.last['suara'], null);
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(Speech.channel, null);
+    await close(t);
   });
 
   test('yang diucapkan: tanpa emoji, tautan, dan tanda format', () {

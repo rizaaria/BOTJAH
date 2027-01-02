@@ -74,7 +74,7 @@ Sejak firmware 4.9 hanya satu radio yang menyala. Bawaannya Wi-Fi bila ada yang 
 
 ## Suara dan obrolan dari alat (`speech.dart`, `talk.dart`)
 
-Jawaban AI diubah jadi suara oleh text-to-speech HP (`Suara.kt`; semua mesin suara yang terpasang dicoba, bila tidak ada yang bisa bahasa Indonesia pemasangannya dibuka dari aplikasi), lalu dikirim ke speaker alat sebagai 8 kHz 8-bit. Yang dibicarakan lewat telinga kanan dijawab dan masuk riwayat walau halaman chat tertutup. Bila obrolan terakhir lebih dari 30 menit lalu, dibuat obrolan baru.
+Jawaban AI diubah jadi suara oleh text-to-speech HP (`Suara.kt`; semua mesin suara yang terpasang dicoba, bila tidak ada yang bisa bahasa Indonesia pemasangannya dibuka dari aplikasi), lalu dikirim ke speaker alat sebagai 8 kHz 8-bit; HP memutar versi jernihnya (`VoiceClip.clear`). Supaya lucu tanpa terdengar seperti robot, mesin suara membaca lebih pelan dengan nada asli, lalu hasilnya diputar lebih cepat (`VoiceStyle`). Yang dibicarakan lewat telinga kanan dijawab dan masuk riwayat walau halaman chat tertutup. Bila obrolan terakhir lebih dari 30 menit lalu, dibuat obrolan baru.
 
 ## Janji dua telinga (`vow_sheet.dart`, firmware 4.8)
 

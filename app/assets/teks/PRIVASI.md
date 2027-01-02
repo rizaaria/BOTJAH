@@ -23,6 +23,7 @@ Pesan suara, rekaman dari BOTJAH, sandi Wi-Fi, kunci AI milikmu sendiri, dan ala
 ## Yang lewat layanan lain
 
 - **AI:** tulisan dan rekaman yang kamu kirim ke AI diproses oleh Groq (Amerika Serikat), lewat perantara di Cloudflare. Perantara kami tidak menyimpan isinya.
+- **Suara BOTJAH:** dibuat oleh mesin suara di HP-mu. Bila kamu memilih pengisi suara yang butuh internet, kalimatnya dikirim ke penyedia mesin itu, biasanya Google.
 - **Kiriman ke teman:** dienkripsi dari HP-mu sampai HP temanmu. Server penghubung (EMQX), Cloudflare, dan Firebase Cloud Messaging hanya membawa isi yang sudah terkunci.
 - **Notifikasi:** bila dinyalakan, HP-mu mendapat alamat notifikasi dari Google. Alamat ini dibagikan ke teman-temanmu supaya kiriman mereka bisa membangunkan HP-mu, dan tersimpan di data mereka. Mematikan notifikasi mencabutnya.
 - **Pembaruan:** aplikasi mengecek versi baru di GitHub.
@@ -63,6 +64,7 @@ Voice messages, recordings from BOTJAH, Wi-Fi passwords, your own AI key, and th
 ## What passes through other services
 
 - **AI:** text and recordings you send to the AI are processed by Groq (United States) through a relay on Cloudflare. Our relay does not store the content.
+- **BOTJAH's voice:** made by the voice engine on your phone. If you choose a speaker that needs internet, the sentences are sent to that engine's provider, usually Google.
 - **Messages to friends:** encrypted from your phone to your friend's phone. The relay server (EMQX), Cloudflare, and Firebase Cloud Messaging only carry locked content.
 - **Notifications:** when on, your phone gets a notification address from Google. It is shared with your friends so their messages can wake your phone, and it is kept in their data. Turning notifications off withdraws it.
 - **Updates:** the app checks GitHub for new versions.

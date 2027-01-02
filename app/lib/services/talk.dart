@@ -36,6 +36,11 @@ class Talk extends ChangeNotifier with Aman {
     final p = await SharedPreferences.getInstance();
     _voice = p.getBool('suara_ai');
     _hears = p.getBool('jawab_suara') ?? true;
+    speech.style = VoiceStyle.values.asNameMap()[p.getString('gaya_suara')] ?? VoiceStyle.lucu;
+    for (final l in const ['id', 'en']) {
+      final v = p.getString('pengisi_suara_$l');
+      if (v != null) speech.chosen[l] = v;
+    }
     notifyListeners();
   }
 
@@ -44,6 +49,20 @@ class Talk extends ChangeNotifier with Aman {
     if (!v) link.stopTalking();
     notifyListeners();
     await (await SharedPreferences.getInstance()).setBool('suara_ai', v);
+  }
+
+  Future<void> setStyle(VoiceStyle s) async {
+    speech.style = s;
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).setString('gaya_suara', s.name);
+  }
+
+  /// null: dipilihkan otomatis.
+  Future<void> setSpeaker(String lang, String? id) async {
+    id == null ? speech.chosen.remove(lang) : speech.chosen[lang] = id;
+    notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    id == null ? await p.remove('pengisi_suara_$lang') : await p.setString('pengisi_suara_$lang', id);
   }
 
   Future<void> setHears(bool v) async {

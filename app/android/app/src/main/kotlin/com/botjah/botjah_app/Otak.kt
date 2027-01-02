@@ -49,7 +49,8 @@ object Otak {
                         berkala(app, m.arguments == true)
                         r.success(null)
                     }
-                    "ucapkan" -> Suara.buat(app, m.argument("teks") ?: "", m.argument("bahasa") ?: "id") { r.success(it) }
+                    "ucapkan" -> Suara.buat(app, m.argument("teks") ?: "", m.argument("bahasa") ?: "id", m.argument<Double>("laju") ?: 1.0, m.argument("suara")) { r.success(it) }
+                    "daftarSuara" -> Suara.daftar(app, m.arguments as? String ?: "id") { r.success(it) }
                     "pasangSuara" -> r.success(Suara.pasang(app))
                     "tampil" -> {
                         tampil(app, m.argument("tag") ?: "", m.argument("judul") ?: "", m.argument("isi") ?: "")

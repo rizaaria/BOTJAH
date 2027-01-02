@@ -1,11 +1,12 @@
 // Foto halaman masuk dan akun: flutter test --update-goldens test/alat/foto_akun.dart
 import 'package:botjah_app/lang.dart';
+import 'package:botjah_app/services/speech.dart';
 import 'package:botjah_app/widgets/botjah_3d.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../akun_test.dart' show Hp, Awan;
-import '../widget_test.dart' show openWith, reveal, settle, close;
+import '../widget_test.dart' show open, openWith, reveal, settle, close;
 
 void main() {
   setUpAll(() async {
@@ -45,6 +46,30 @@ void main() {
       await foto('privasi');
       await close(t);
       if (kecil) await t.runAsync(() => Lang.i.set('id'));
+    });
+  }
+
+  for (final kecil in [false, true]) {
+    testWidgets('suara $kecil', (t) async {
+      // foto_suara
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(Speech.channel, (c) async => c.method == 'daftarSuara' ? [for (var i = 0; i < 6; i++) {'id': 'g|$i', 'internet': i > 2}] : null);
+      await open(t, prefs: {'device_mac': 'DEMO'}, speech: Speech(supported: true));
+      if (kecil) {
+        t.view.physicalSize = const Size(320, 568);
+        t.platformDispatcher.textScaleFactorTestValue = 1.4;
+      }
+      await settle(t);
+      await t.tap(find.text('Pengaturan').last);
+      await settle(t);
+      await reveal(t, find.text('AI'));
+      await t.tap(find.text('AI'));
+      await settle(t);
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('suara$kecil.png'));
+      await reveal(t, find.text('Pengisi suara'));
+      await t.tap(find.text('Pengisi suara'));
+      await settle(t);
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('suara_pilih$kecil.png'));
+      await close(t);
     });
   }
 }
