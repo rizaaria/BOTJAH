@@ -2,24 +2,37 @@
 
 Robot kecil berbentuk kucing untuk meja, bisa juga jadi gantungan kunci. Wajahnya tampil di layar bulat, telinganya bisa disentuh, dan ia terhubung ke aplikasi Android untuk mengobrol, mengirim pelukan, dan bertukar pesan dengan teman atau pasangan.
 
-![Alat dan jalur kabelnya](doc/gambar/alat.png)
+![BOTJAH dari depan, belakang, dan isinya](doc/gambar/alat.jpg)
 
-![Aplikasi](doc/gambar/aplikasi.png)
+> Status: purwarupa. Aplikasinya sudah bisa dipakai di HP. Firmware baru diuji di emulator, dan alat fisiknya belum dirakit.
 
-> Status: purwarupa. Firmware diuji di emulator dan aplikasi lewat tes otomatis. Alat fisiknya belum dirakit.
+## Aplikasi
+
+![Beranda, misi, pasangan, obrolan AI, dan rekap bulanan](doc/gambar/aplikasi.jpg)
+
+![Login, dandani, janji pasangan, fokus, dan pengaturan](doc/gambar/aplikasi_lain.jpg)
+
+- **BOTJAH virtual:** hampir semua fitur bisa dicoba tanpa alat. Bentuknya bisa diputar 3D dan didandani.
+- **Ngobrol dengan AI,** lewat ketikan atau telinga kanan alat. Jawabannya bisa diucapkan, dan riwayatnya tersimpan.
+- **Teman dan pasangan:** pesan, pelukan, dan suara yang terenkripsi, pertanyaan harian, dan janji dengan menahan dua telinga.
+- **Menemani harian:** misi dan level, pengingat makan dan minum, alarm, fokus, tebak ekspresi, dan rekap bulanan.
+- **Akun Google:** teman, level, dan obrolan kembali saat ganti HP.
+- **Wi-Fi atau Bluetooth:** lewat Wi-Fi, BOTJAH tetap bisa dijangkau saat HP-mu jauh.
+- **Notifikasi** masuk walau aplikasi ditutup. Tersedia bahasa Indonesia dan Inggris.
 
 ## Isi
 
 | Folder | Isi |
 |---|---|
+| [`PANDUAN_MERAKIT.md`](PANDUAN_MERAKIT.md) | Merakit dari nol: kabel, firmware, pengujian, dan memasang ke badan |
 | [`app`](app) | Aplikasi Flutter (Android). Bisa dipakai tanpa alat lewat BOTJAH virtual |
-| [`code`](code) | Firmware ESP32-C3 (PlatformIO). Kabel dan upload: [`WIRING.md`](code/WIRING.md) |
+| [`code`](code) | Firmware ESP32-C3 (PlatformIO). Daftar pin dan arti ketukan: [`WIRING.md`](code/WIRING.md) |
 | [`3D Design/BOTJAH_Cangkang`](3D%20Design/BOTJAH_Cangkang) | Cangkang siap cetak (`STL_kucing`) dan pembuatnya |
 | [`Ekspresi/lcd_kucing`](Ekspresi/lcd_kucing) | Gambar 19 ekspresi wajah |
 | [`DAFTAR_BELANJA.md`](DAFTAR_BELANJA.md) | Komponen dan kisaran harga |
 | [`pembaruan`](pembaruan) | Latar tambahan, versi aplikasi, dan firmware yang dibaca aplikasi |
 | [`server/ai`](server/ai) | Perantara AI dan notifikasi gratis di Cloudflare, supaya kunci rahasia tidak ada di aplikasi |
-| [`server/firebase`](server/firebase) | Login Google dan cadangan akun: cara memasang dan aturannya |
+| [`server/firebase`](server/firebase) | Login Google, cadangan akun, dan dasbor pengelola: cara memasang dan aturannya |
 | [`PRIVASI.md`](PRIVASI.md) | Kebijakan privasi aplikasi |
 | [`KEPERLUAN.md`](KEPERLUAN.md) | Yang masih kurang sampai siap dipakai penuh |
 
@@ -31,7 +44,17 @@ Robot kecil berbentuk kucing untuk meja, bisa juga jadi gantungan kunci. Wajahny
 
 ## Perangkat keras
 
-ESP32-C3 Super Mini, LCD bulat GC9A01 1,28", mic INMP441, PAM8403 + speaker 20 mm, 2x TTP223 dengan lakban tembaga di telinga, SW-18010P, LiPo 603040 + TP4056. Tanpa PCB khusus.
+ESP32-C3 Super Mini, LCD bulat GC9A01 1,28", mic INMP441, PAM8403 + speaker 20 mm, 2x TTP223 dengan lakban tembaga di telinga, SW-18010P, LiPo 603040 + TP4056. Tanpa PCB khusus. Perkiraan biaya unit pertama Rp 335.600 di luar ongkir; rinciannya di [`DAFTAR_BELANJA.md`](DAFTAR_BELANJA.md).
+
+[**Panduan merakit**](PANDUAN_MERAKIT.md)
+
+![Urutan memasang komponen](doc/gambar/rakit_urutan.jpg)
+
+## Dasbor pengelola
+
+Jumlah pengguna, alat, dan versi yang dipakai. Hanya akun yang didaftarkan pemilik proyek yang bisa membukanya, dan isi obrolan tetap tertutup. Cara memasang: [`server/firebase`](server/firebase). Data di gambar ini contoh.
+
+![Dasbor pengelola](doc/gambar/dasbor.jpg)
 
 ## Mulai
 
@@ -53,6 +76,6 @@ cd code && pio run -t upload
 | Prosesor | ARM 32-bit atau 64-bit | ARM 64-bit |
 | Ruang kosong | 100 MB | 200 MB |
 | Bluetooth | 4.0 (BLE), hanya untuk menyambung ke alat | 5.0 |
-| Internet | Untuk teman, AI, dan pembaruan | |
+| Internet | Untuk login, teman, AI, dan pembaruan | |
 
 Tanpa alat pun aplikasi bisa dipakai lewat BOTJAH virtual. Animasinya hemat dari awal supaya ringan di semua HP. Yang ingin lebih mulus bisa menyalakan **Animasi halus** di Pengaturan. Android 11 ke bawah perlu izin lokasi untuk mencari alat lewat Bluetooth. Angka RAM dan ruang adalah perkiraan, belum diuji di banyak HP.

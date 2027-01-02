@@ -58,6 +58,20 @@ void main() {
     expect(await coba('PATCH', '$budi/data/x', json: isiDoc({'d': {'stringValue': 'x'}, 'lain': {'stringValue': 'x'}})), 403);
     expect(await coba('PATCH', budi, json: isiDoc({'email': {'stringValue': 'orang@lain.id'}})), 403);
 
+    // Alat di dokumen akun
+    final diri = {'email': {'stringValue': 'budi@contoh.id'}, 'alat': {'stringValue': 'A1B2-C3D4-E5F6'}, 'fw': {'stringValue': '4.9'}, 'alat_terakhir': {'integerValue': '5'}};
+    expect(await coba('PATCH', budi, json: isiDoc(diri)), 200);
+    expect(await coba('PATCH', budi, json: isiDoc({...diri, 'alat': {'stringValue': 'x' * 15}})), 403);
+    expect(await coba('PATCH', budi, json: isiDoc({...diri, 'asing': {'stringValue': 'x'}})), 403);
+    // Pengelola: tidak bisa mengangkat diri sendiri; sesudah didaftarkan dari Console hanya bisa membaca daftar akun
+    final daftar = '$db/${lokal.root}/admin/$budi';
+    Future<int> admin(String m, String url, [Object? j]) async => (await c.account.send(m, url, auth: true, json: j)).statusCode;
+    expect([await admin('PATCH', daftar, isiDoc({})), await admin('GET', '$db/${lokal.root}/admin')], everyElement(403));
+    expect((await http.patch(Uri.parse(daftar), headers: {'Authorization': 'Bearer owner', 'Content-Type': 'application/json'}, body: '{"fields":{}}')).statusCode, 200);
+    final semua = await c.account.send('GET', root, auth: true);
+    expect((semua.statusCode, (Account.body(semua)['documents'] as List).length), (200, 2));
+    expect([await coba('GET', '$ana/data'), await coba('GET', '$ana/data/teman'), await coba('DELETE', ana), await coba('PATCH', ana, json: isiDoc(diri)), await admin('DELETE', daftar)], everyElement(403));
+
     expect(await b.sync.deleteAccount(() async {}), isTrue);
     await b.account.signIn();
     expect(b.account.uid, isNot(ana)); // akunnya benar-benar baru

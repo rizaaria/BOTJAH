@@ -1,6 +1,6 @@
 # Kebijakan privasi BOTJAH
 
-Berlaku sejak 2 Januari 2027, untuk aplikasi BOTJAH versi 1.9.0 ke atas. [English below](#botjah-privacy-policy).
+Berlaku sejak 2 Januari 2027, untuk aplikasi BOTJAH versi 1.9.3 ke atas. [English below](#botjah-privacy-policy).
 
 ## Yang disimpan di akunmu
 
@@ -9,16 +9,17 @@ Kamu masuk dengan Google. Kata sandi Google-mu tidak pernah kami terima.
 | Data | Untuk apa |
 |---|---|
 | Nama, email, tanggal daftar, terakhir dipakai, versi aplikasi, level | mengenali akunmu |
+| Kode alat BOTJAH-mu, versi firmware-nya, dan kapan terakhir tersambung | mengetahui jumlah alat yang dipakai dan membantu bila ada masalah |
 | Nama dan dandanan BOTJAH, alarm, pengingat makan dan minum | kembali saat ganti HP |
 | Level, misi, dan catatan harian (perasaan, minum, makan) | misi dan rekap bulanan |
 | Obrolan dengan AI | riwayat obrolan |
 | Daftar teman dan pasangan, pesan, jawaban pertanyaan pasangan, dan kunci identitasmu | teman dan pesan tidak hilang saat ganti HP |
 
-Semuanya disimpan di Google Firebase. Pengguna lain tidak bisa membukanya. **Pengelola BOTJAH secara teknis bisa membuka data ini**, karena cadangannya tidak dikunci dengan kata sandi milikmu. Jangan menulis kata sandi atau data yang sangat rahasia di obrolan.
+Semuanya disimpan di Google Firebase. Pengguna lain tidak bisa membukanya. **Pengelola BOTJAH secara teknis bisa membuka data ini**, karena cadangannya tidak dikunci dengan kata sandi milikmu. Halaman pengelola hanya menampilkan dua baris pertama tabel di atas, bukan obrolan atau pesanmu. Jangan menulis kata sandi atau data yang sangat rahasia di obrolan.
 
 ## Yang tidak disimpan di akun
 
-Pesan suara, rekaman dari BOTJAH, sandi Wi-Fi, kunci AI milikmu sendiri, dan alat yang terhubung.
+Pesan suara, rekaman dari BOTJAH, sandi Wi-Fi, dan kunci AI milikmu sendiri.
 
 ## Yang lewat layanan lain
 
@@ -41,7 +42,7 @@ Ada pertanyaan? Tulis di [halaman Issues](https://github.com/rizaaria/BOTJAH/iss
 
 # BOTJAH privacy policy
 
-Effective January 2, 2027, for BOTJAH app version 1.9.0 and later.
+Effective January 2, 2027, for BOTJAH app version 1.9.3 and later.
 
 ## What is saved to your account
 
@@ -50,16 +51,17 @@ You sign in with Google. We never receive your Google password.
 | Data | Why |
 |---|---|
 | Name, email, sign-up date, last use, app version, level | to recognize your account |
+| Your BOTJAH's device code, its firmware version, and when it last connected | to know how many devices are in use and to help with problems |
 | BOTJAH's name and outfit, alarms, food and water reminders | to return on a new phone |
 | Level, missions, and daily records (mood, water, food) | missions and monthly recap |
 | Chats with the AI | chat history |
 | Friends and partner, messages, couple question answers, and your identity key | so friends and messages survive a new phone |
 
-Everything is stored in Google Firebase. Other users cannot open it. **The BOTJAH operator is technically able to open this data**, because the backup is not locked with a password of yours. Do not write passwords or highly sensitive data in chats.
+Everything is stored in Google Firebase. Other users cannot open it. **The BOTJAH operator is technically able to open this data**, because the backup is not locked with a password of yours. The operator page only shows the first two rows of the table above, not your chats or messages. Do not write passwords or highly sensitive data in chats.
 
 ## What is not saved to your account
 
-Voice messages, recordings from BOTJAH, Wi-Fi passwords, your own AI key, and the connected device.
+Voice messages, recordings from BOTJAH, Wi-Fi passwords, and your own AI key.
 
 ## What passes through other services
 

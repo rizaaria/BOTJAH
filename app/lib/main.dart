@@ -175,6 +175,7 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
         if (_link.isConnected) _link.vowDone(f.name);
       };
     _link.onVow = _vowed;
+    _sync.deviceLive = () => _link.isConnected && !_link.demo;
     _progress
       ..onBadge = ((b) => _say(tr('Lencana baru: ${b.title}', 'New badge: ${b.title}'), b.icon))
       ..onLevel = _levelUp

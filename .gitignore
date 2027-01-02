@@ -21,6 +21,8 @@ build/
 .env*
 .dev.vars*
 .wrangler/
+.firebase/
+.firebaserc
 *.jks
 *.keystore
 key.properties

@@ -4,12 +4,23 @@ service cloud.firestore {
     // Tiap orang hanya bisa membuka datanya sendiri. Selain itu semuanya tertutup.
     function pemilik(uid) { return request.auth != null && request.auth.uid == uid; }
 
+    // Pengelola: UID-nya punya dokumen di koleksi `admin`. Dokumen itu hanya bisa dibuat dari Firebase Console.
+    function pengelola() { return request.auth != null && exists(/databases/$(database)/documents/admin/$(request.auth.uid)); }
+
+    match /admin/{uid} {
+      allow get: if pemilik(uid);
+    }
+
     match /users/{uid} {
-      allow read, delete: if pemilik(uid);
+      allow read: if pemilik(uid) || pengelola();     // hanya dibaca, untuk dasbor
+      allow delete: if pemilik(uid);
       allow create, update: if pemilik(uid)
-        && request.resource.data.keys().hasOnly(['email', 'nama', 'hp', 'versi', 'terakhir', 'level'])
+        && request.resource.data.keys().hasOnly(['email', 'nama', 'hp', 'versi', 'terakhir', 'level', 'alat', 'fw', 'alat_terakhir'])
+        && request.resource.data.get('alat', '').size() <= 14
+        && request.resource.data.get('fw', '').size() <= 12
         && request.resource.data.email == request.auth.token.email;
 
+      // Isi cadangan, termasuk obrolan dan pesan: tertutup juga untuk pengelola
       match /data/{id} {
         allow read, delete: if pemilik(uid);
         allow create, update: if pemilik(uid)

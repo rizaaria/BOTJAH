@@ -1,0 +1,29 @@
+@font-face{font-family:Nunito;font-weight:500;src:url(Nunito-500.ttf)}
+@font-face{font-family:Nunito;font-weight:700 900;src:url(Nunito-700.ttf)}
+:root{--latar:#f1f1fa;--kartu:#fff;--tinta:#231c42;--redup:#645d80;--garis:#e3e2f0;--ungu:#4a3aba;--kuning:#ffd42e}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--latar);color:var(--tinta);font:500 15px/1.5 Nunito,system-ui,sans-serif;color-scheme:light}
+h1,h2,p{margin:0}h1{font-size:22px;font-weight:800;line-height:1.2}h2{font-size:17px;font-weight:800}small{color:var(--redup);font-size:13px}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;border-radius:14px;padding:10px 16px;font-weight:700;min-height:42px}
+button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid var(--ungu);outline-offset:2px}
+.utama{background:var(--kuning);padding:14px 28px}.tipis{background:#e7e5f6;color:#3b2ea0}
+#pintu{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+#pintu img,header img{border-radius:50%}#pintu p{max-width:440px;color:var(--redup)}#pintu h1{font-size:30px}code{background:#e7e5f6;color:var(--tinta);padding:4px 8px;border-radius:8px;overflow-wrap:anywhere}
+#isi{max-width:1240px;margin:auto;padding:20px}header{display:flex;align-items:center;gap:12px;margin-bottom:18px}header div{flex:1;min-width:0}header small{display:block}
+#galat{background:#fde3e6;color:#8c1230;border-radius:14px;padding:12px 16px;margin-bottom:16px}
+main{display:grid;gap:16px}main>*{min-width:0}.kartu,#angka>div{background:var(--kartu);border-radius:22px;padding:18px 20px}
+#angka{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}#angka b{display:block;font-size:34px;font-weight:800;line-height:1.15}#angka span{font-weight:700}#angka small{display:block}
+#grafik{display:grid;grid-template-columns:2fr 1fr 1fr;gap:16px}#grafik>*{min-width:0}
+#mingguan{display:flex;align-items:flex-end;gap:2px;height:150px;margin-top:14px}
+#mingguan div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0}
+#mingguan i{width:min(26px,80%);background:var(--ungu);border-radius:4px 4px 0 0}#mingguan div:hover i{background:#2f2390}
+#mingguan em,#mingguan small{font-style:normal;font-size:12px;line-height:18px;height:18px;white-space:nowrap}#mingguan small{border-top:1px solid var(--garis);width:100%;text-align:center}#mingguan em{font-weight:700}
+.batang{display:grid;grid-template-columns:minmax(48px,auto) 1fr auto;gap:6px 10px;align-items:center;margin-top:12px}.batang i{height:12px;background:var(--ungu);border-radius:0 4px 4px 0}.batang span{font-weight:700}.batang small{text-align:right}
+#saring{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}#saring h2{margin-right:auto}
+input,select{border:1px solid #c9c6de;border-radius:12px;padding:9px 12px;background:#fff;min-height:42px}input{width:min(300px,100%)}
+.gulir{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--garis);white-space:nowrap}
+th{padding:0}th button{background:none;border-radius:8px;padding:8px 12px;font-size:13px;color:var(--redup);width:100%;text-align:left}td:first-child{white-space:normal;min-width:190px}td:first-child b{display:block;font-weight:700}td small{overflow-wrap:anywhere}
+#kosong{padding:24px;text-align:center;color:var(--redup)}#lagi{margin-top:12px}.catatan{color:var(--redup);font-size:13px}
+#tip{position:fixed;z-index:5;background:var(--tinta);color:#fff;border-radius:10px;padding:6px 10px;font-size:13px;pointer-events:none;white-space:nowrap}
+@media(max-width:960px){#grafik{grid-template-columns:1fr 1fr}#grafik>:first-child{grid-column:1/-1}#angka{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){#isi{padding:14px}#grafik{grid-template-columns:1fr}header{flex-wrap:wrap}header div{flex:1 0 60%}#saring h2{width:100%}#angka{gap:10px}#angka>div{padding:14px}#angka b{font-size:28px}input,select{width:100%}}

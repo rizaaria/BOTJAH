@@ -23,7 +23,7 @@ enum Found { empty, same, restored, ask }
 
 /// Mencadangkan isi aplikasi ke akun (Firestore) dan mengembalikannya di HP baru.
 ///
-///     users/{uid}            email, nama, hp yang aktif, terakhir dipakai
+///     users/{uid}            email, nama, hp yang aktif, terakhir dipakai, dan alatnya (kode, firmware, terakhir tersambung)
 ///     users/{uid}/data/{id}  d = isi (JSON), t = waktu
 ///
 /// Hanya dokumen yang berubah yang ditulis, paling sering tiap 5 menit, supaya jatah gratis cukup.
@@ -37,12 +37,15 @@ class Sync extends ChangeNotifier {
   final KeyStore _aiKey;
 
   static const _profile = {'botjah_name', 'body_color', 'ears', 'tail', 'latar', 'face_only', 'alarms', 'minum_on', 'minum_jam', 'makan_on', 'makan_jam', 'suara_ai', 'jawab_suara', 'gaya_suara', 'social_name'};
-  static const _signs = 'awan_sidik', _owner = 'akun_uid', _mail = 'akun_email', _phone = 'hp_id';
+  static const _signs = 'awan_sidik', _owner = 'akun_uid', _mail = 'akun_email', _phone = 'hp_id', _seen = 'alat_waktu';
   static const every = Duration(minutes: 5), _maxDoc = 900000;
 
   DateTime? last; // pencadangan terakhir yang berhasil
   bool busy = false, failed = false, _disposed = false;
   Timer? _timer;
+
+  /// Alat asli sedang tersambung (main.dart).
+  bool Function()? deviceLive;
 
   /// Menutup semua layanan, menjalankan perubahan, lalu membangun aplikasi lagi (main.dart).
   Future<void> Function(Future<void> Function() change)? relaunch;
@@ -176,11 +179,19 @@ class Sync extends ChangeNotifier {
 
   static String _newId() => List.generate(20, (_) => 'abcdefghijkmnpqrstuvwxyz23456789'[Random.secure().nextInt(32)]).join();
 
-  Map<String, Object> _userWrite(String phone, {int? level}) {
+  /// Kode dan firmware alat asli yang dipasangkan, dan kapan terakhir tersambung. null = tidak ada, dan catatan lamanya dihapus.
+  Future<Map<String, Object>?> _device(SharedPreferences p, int now) async {
+    final i = DeviceInfo.parse([for (final x in p.getStringList('device_info') ?? const <String>[]) int.tryParse(x) ?? -1]);
+    if (i == null) return null;
+    if (deviceLive?.call() ?? false) await p.setInt(_seen, now);
+    return {'alat': {'stringValue': i.code}, 'fw': {'stringValue': i.firmware}, 'alat_terakhir': {'integerValue': '${p.getInt(_seen) ?? 0}'}};
+  }
+
+  Map<String, Object> _userWrite(String phone, {int? level, Map<String, Object>? device}) {
     Object s(String v) => {'stringValue': v};
     Object n(int v) => {'integerValue': '$v'};
-    final f = {'email': s(account.email), 'nama': s(account.name), 'hp': s(phone), 'versi': s(appVersion), 'terakhir': n(DateTime.now().millisecondsSinceEpoch), if (level != null) 'level': n(level)};
-    return {'update': {'name': _user, 'fields': f}, 'updateMask': {'fieldPaths': f.keys.toList()}};
+    final f = {'email': s(account.email), 'nama': s(account.name), 'hp': s(phone), 'versi': s(appVersion), 'terakhir': n(DateTime.now().millisecondsSinceEpoch), if (level != null) 'level': n(level), ...?device};
+    return {'update': {'name': _user, 'fields': f}, 'updateMask': {'fieldPaths': {...f.keys, 'alat', 'fw', 'alat_terakhir'}.toList()}};
   }
 
   Future<void> _commit(List<Object> writes) async {
@@ -234,7 +245,7 @@ class Sync extends ChangeNotifier {
       }
       final now = DateTime.now();
       await _commit([
-        _userWrite(mine ?? '', level: Progress.levelOf(p.getInt('xp') ?? 0)),
+        _userWrite(mine ?? '', level: Progress.levelOf(p.getInt('xp') ?? 0), device: await _device(p, now.millisecondsSinceEpoch)),
         for (final e in changed)
           {
             'update': {

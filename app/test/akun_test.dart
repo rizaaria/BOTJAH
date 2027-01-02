@@ -44,7 +44,8 @@ class Awan {
         final n = ((w as Map)['delete'] ?? (w['update'] as Map)['name']) as String;
         if (!n.contains('/users/$uid')) return j({'error': {'message': 'PERMISSION_DENIED'}}, 403);
         tulis++;
-        w['delete'] != null ? docs.remove(n) : docs[n] = {...?docs[n], ...(w['update'] as Map)['fields'] as Map};
+        final mask = (w['updateMask'] as Map?)?['fieldPaths'] as List? ?? const [];
+        w['delete'] != null ? docs.remove(n) : docs[n] = {...?docs[n]?..removeWhere((k, _) => mask.contains(k)), ...(w['update'] as Map)['fields'] as Map};
       }
       return j({});
     }
@@ -174,6 +175,28 @@ void main() {
     await ai.deleteAll();
     await a.sync.push();
     expect((awan.tulis - n, awan.docs.keys.where((k) => k.contains('/c_')).length), (3, 0));
+  });
+
+  test('kode dan firmware alat asli tercatat di akun, lalu terhapus saat alat dilepas', () async {
+    pindah({'device_info': ['1', '161', '178', '195', '212', '229', '246', '4', '9']});
+    final awan = Awan(), h = Hp(awan);
+    Map dok() => awan.docs.entries.singleWhere((e) => e.key.endsWith('/users/uid-ana')).value;
+    await h.masuk();
+    expect((dok()['alat'] as Map)['stringValue'], 'A1B2-C3D4-E5F6');
+    expect((dok()['fw'] as Map)['stringValue'], '4.9');
+    expect((dok()['alat_terakhir'] as Map)['integerValue'], '0'); // belum pernah tersambung sejak versi ini
+    var sambung = true;
+    h.sync.deviceLive = () => sambung;
+    await h.sync.push(force: true);
+    final kapan = (dok()['alat_terakhir'] as Map)['integerValue'] as String;
+    expect(DateTime.now().millisecondsSinceEpoch - int.parse(kapan), lessThan(5000));
+    sambung = false;
+    await h.sync.push(force: true);
+    expect((dok()['alat_terakhir'] as Map)['integerValue'], kapan);
+    await (await SharedPreferences.getInstance()).remove('device_info');
+    await h.sync.push(force: true);
+    expect(dok().keys, isNot(anyOf(contains('alat'), contains('fw'), contains('alat_terakhir'))));
+    expect((dok()['email'] as Map)['stringValue'], 'ana@x.id');
   });
 
   test('kedua sisi berisi: pengguna memilih', () async {

@@ -1,8 +1,8 @@
 {
   "aplikasi": {
-    "versi": "1.9.2",
-    "catatan": "Suara BOTJAH lebih natural dan lucu seperti kartun, dengan pilihan gaya dan pengisi suara.",
-    "catatan_en": "BOTJAH's voice is more natural and cartoon-like, with a choice of styles and speakers."
+    "versi": "1.9.3",
+    "catatan": "Kebijakan privasi diperbarui: kode alat dan versi firmware ikut tercatat di akunmu.",
+    "catatan_en": "Updated privacy policy: your device code and firmware version are now saved to your account."
   },
   "ai": "https://botjah-ai.botjah.workers.dev",
   "latar": [

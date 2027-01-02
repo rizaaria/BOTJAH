@@ -6,10 +6,10 @@ Diperiksa 31/12/2026. Harga bisa berubah, cek lagi sebelum bayar.
 
 | Keperluan | Biaya | Catatan |
 |---|---|---|
-| Komponen dan cetak 3D | +- Rp 335.600 + ongkir | rincian di `DAFTAR_BELANJA.md` |
+| Komponen dan cetak 3D | +- Rp 335.600 + ongkir | rincian di `DAFTAR_BELANJA.md`, cara merakit di [`PANDUAN_MERAKIT.md`](PANDUAN_MERAKIT.md) |
 | Solder, timah, multimeter | bila belum punya | multimeter wajib untuk mengecek jalur baterai |
 | HP Android 64-bit, 2 buah | - | untuk mencoba fitur teman dan pasangan |
-| Kunci Groq | gratis | dibuat sendiri tiap pengguna, ada batas pemakaian harian |
+| Kunci Groq | gratis | sudah dipasang di perantara AI, jatahnya dibagi semua pengguna |
 
 Yang perlu diuji di alat asli: kait telinga dan ekor, sentuh lewat lakban tembaga, suara mic dan speaker, lama baterai, panas saat mengisi, dan Bluetooth menyambung sendiri.
 
@@ -51,20 +51,20 @@ Saran: saat mulai dipakai beberapa orang, pindah dulu ke paket gratis EMQX Serve
 
 ## 6. Dashboard admin
 
-Tiga fitur pertama **sudah dibuat**, tanpa server (cara pakainya di [`pembaruan/README.md`](pembaruan/README.md)). Sisanya butuh server dan belum dibuat.
+Semuanya **sudah dibuat** kecuali pembayaran, dan gratis. Dasbornya ada di Firebase Hosting; cara memasang: [`server/firebase`](server/firebase). Katalog dan firmware: [`pembaruan/README.md`](pembaruan/README.md).
 
 | Fitur | Cara | Butuh server? |
 |---|---|---|
 | Tambah latar belakang | **sudah**: `pembaruan/katalog.json`, dibaca aplikasi | tidak |
 | Pemberitahuan aplikasi versi baru | **sudah**: nomor versi di katalog yang sama, APK di GitHub Release | tidak |
 | Update firmware (OTA) | **sudah**, baru diuji di emulator: berkas di `pembaruan/`, dikirim aplikasi lewat Bluetooth | tidak |
-| Daftar pengguna | **sudah** sejak 1.9.0: Firebase > Authentication dan Firestore `users` | tidak |
-| Jumlah alat yang tersebar | alat didaftarkan memakai kode MAC saat pertama dipasangkan | ya |
-| Alat yang online | yang sudah tercatat baru kapan aplikasinya terakhir dipakai (`terakhir` di Firestore) | ya |
+| Daftar pengguna | **sudah**: dasbor, dengan pencarian dan saringan | Firebase |
+| Jumlah alat yang tersebar | **sudah** sejak 1.9.3: kode MAC dan versi firmware dicatat di akun pemiliknya. Alat yang belum dipasangkan tidak terhitung | Firebase |
+| Alat yang online | **sudah sebagian**: kapan terakhir tersambung, paling teliti per jam. Status seketika perlu server penghubung sendiri | Firebase |
 | Pembayaran fitur lanjutan | lihat di bawah | ya |
-| Login admin dan catatan perubahan | hanya akun Anda, dengan verifikasi dua langkah | ya |
+| Login admin dan catatan perubahan | **sudah**: hanya akun di koleksi `admin`, dan dasbornya hanya membaca. Aktifkan verifikasi dua langkah di akun Google-nya | Firebase |
 
-**Server:** paket gratis Supabase cukup untuk awal (50.000 pengguna aktif per bulan, database 500 MB), tetapi proyek gratis dihentikan sementara bila lama tidak dipakai. Paket berbayarnya mulai US$25 per bulan. Server umum EMQX tidak boleh dipakai untuk dashboard, karena siapa pun bisa membaca dan memalsukan datanya.
+**Server:** Firebase paket Spark yang sudah dipakai sekarang. Server umum EMQX tidak boleh dipakai untuk dashboard, karena siapa pun bisa membaca dan memalsukan datanya.
 
 **Pembayaran:**
 - Aplikasi dari Play Store: fitur digital pada dasarnya wajib lewat pembayaran Google Play. Menurut Google, sebagian besar pengembang membayar potongan 15% atau kurang. Aturan untuk Indonesia sedang berubah karena putusan KPPU, jadi cek lagi saat mendaftar.
@@ -83,8 +83,8 @@ Tiga fitur pertama **sudah dibuat**, tanpa server (cara pakainya di [`pembaruan/
 2. Perbaiki hasil uji, terutama kode pairing di beberapa merek HP.
 3. Coba update firmware lewat Bluetooth di alat asli (bagian 6).
 4. Pindah ke EMQX Serverless gratis, coba dengan 5-10 orang.
-5. Dashboard dengan Supabase gratis: jumlah alat dan yang aktif.
+5. Pantau jumlah alat dan yang aktif lewat dasbor.
 6. Play Store dan uji 12 penguji.
 7. Pembayaran, sertifikasi, dan VPS setelah ada kepastian pembeli.
 
-Sumber: [syarat penguji Google Play](https://support.google.com/googleplay/android-developer/answer/14151465), [harga EMQX](https://docs.emqx.com/en/cloud/latest/price/pricing.html), [VPS DomaiNesia](https://www.whtop.com/id/plans/domainesia.com/148838), [Supabase](https://supabase.com/pricing), [biaya Google Play](https://support.google.com/googleplay/android-developer/answer/12570971?hl=en), [putusan KPPU](https://techcrunch.com/2025/01/22/google-hit-with-12-6m-fine-in-indonesia-for-monopolistic-practices-in-payment-system), [tarif Midtrans](https://docs.midtrans.com/docs/pricing), [VPS IDCloudHost](https://www.whtop.com/id/plans/idcloudhost.com/148727), [standar pelayanan sertifikasi](https://pelayanansdppi.postel.go.id/assets/pdf2/26%20-%2012082024%20-%20NON%20PARAF%20-%20SK%20STANDAR%20PELAYANAN%20SAPT%202025.pdf).
+Sumber: [syarat penguji Google Play](https://support.google.com/googleplay/android-developer/answer/14151465), [harga EMQX](https://docs.emqx.com/en/cloud/latest/price/pricing.html), [VPS DomaiNesia](https://www.whtop.com/id/plans/domainesia.com/148838), [biaya Google Play](https://support.google.com/googleplay/android-developer/answer/12570971?hl=en), [putusan KPPU](https://techcrunch.com/2025/01/22/google-hit-with-12-6m-fine-in-indonesia-for-monopolistic-practices-in-payment-system), [tarif Midtrans](https://docs.midtrans.com/docs/pricing), [VPS IDCloudHost](https://www.whtop.com/id/plans/idcloudhost.com/148727), [standar pelayanan sertifikasi](https://pelayanansdppi.postel.go.id/assets/pdf2/26%20-%2012082024%20-%20NON%20PARAF%20-%20SK%20STANDAR%20PELAYANAN%20SAPT%202025.pdf).

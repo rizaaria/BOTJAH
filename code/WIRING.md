@@ -1,5 +1,7 @@
 # BOTJAH V4 - kabel, upload, dan uji pertama
 
+Baru pertama kali merakit? Ikuti [`PANDUAN_MERAKIT.md`](../PANDUAN_MERAKIT.md). Berkas ini ringkasan pin untuk acuan cepat.
+
 Versi 3D yang bisa diputar: buka `../3D Design/BOTJAH_Cangkang/lihat_kucing_3d.html`, pilih **Kabel**.
 
 Board: ESP32-C3 Super Mini. Semua modul memakai kabel, tanpa PCB. Lepas pin header supaya muat di cangkang.
@@ -41,7 +43,7 @@ Hanya ada **satu lubang USB-C**, milik ESP32-C3, untuk mengisi baterai sekaligus
 | 7 | LCD SDA / MOSI | |
 | 8 | INMP441 SCK | LED biru di board ikut menyala saat merekam, itu normal |
 | 9 | INMP441 WS | satu jalur dengan tombol BOOT |
-| 10 | LCD BLK / BL | bila modul tidak punya pin ini, kosongkan dan set `LCD_HAS_BLK` ke 0 |
+| 10 | LCD BLK / BL | bila modul tidak punya pin ini (LCD 7 kaki), kosongkan dan set `LCD_HAS_BLK` ke 0 |
 | 20 | INMP441 SD | |
 | 21 | LCD RST | |
 | GND | LCD CS, INMP441 L/R | keduanya langsung ke GND |
