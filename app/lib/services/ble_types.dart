@@ -17,7 +17,7 @@ class DeviceStatus {
 
 /// Chat AI, lewat karakteristik pasangan: [5], [6, detik bicara], [7]. Firmware 4.5 ke bawah mengabaikannya.
 /// Wi-Fi alat, sama dengan WifiState di firmware.
-enum WifiState { none, searching, joined, online, badPassword, noMemory }
+enum WifiState { none, searching, joined, online, badPassword, noMemory, standby }
 
 class WifiNet {
   final String name;

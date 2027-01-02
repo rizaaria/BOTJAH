@@ -1,8 +1,8 @@
 {
   "aplikasi": {
-    "versi": "1.7.0",
-    "catatan": "BOTJAH bisa bicara, obrolan dari alat tersimpan, janji dua telinga untuk pasangan, Wi-Fi, dan notifikasi yang lebih tenang.",
-    "catatan_en": "BOTJAH can talk, chats from the device are saved, a two-ear promise for partners, Wi-Fi, and quieter notifications."
+    "versi": "1.8.0",
+    "catatan": "BOTJAH memakai Wi-Fi atau Bluetooth bergantian, dan pesan panjang tampil utuh di layarnya.",
+    "catatan_en": "BOTJAH uses either Wi-Fi or Bluetooth, and long messages now show in full on its screen."
   },
   "ai": "https://botjah-ai.botjah.workers.dev",
   "latar": [
@@ -50,9 +50,9 @@
     }
   ],
   "firmware": {
-    "versi": "4.8",
-    "berkas": "firmware-4.8.bin",
-    "catatan": "BOTJAH bisa bicara, memakai Wi-Fi rumah, janji dua telinga untuk pasangan, dan wajahnya mengikuti jawaban.",
-    "catatan_en": "BOTJAH can talk, use home Wi-Fi, make a two-ear promise with your partner, and its face follows the answer."
+    "versi": "4.9",
+    "berkas": "firmware-4.9.bin",
+    "catatan": "Wi-Fi atau Bluetooth menyala bergantian, dan pesan panjang tampil utuh per halaman.",
+    "catatan_en": "Wi-Fi or Bluetooth, one at a time, and long messages show in full, page by page."
   }
 }

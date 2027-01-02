@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'lcd_text.dart';
 import 'ble_types.dart';
 import 'ota_sender.dart';
 import 'voice_clip.dart';
@@ -521,10 +522,13 @@ class BleService extends ChangeNotifier {
   Future<void> sendWater(List<int> payload) => _write(0x09, payload);
   void sendWalkieCommand(int cmd)  => _write(0x07, [cmd]);
 
-  /// Format firmware: [panjang judul][judul][pesan], maks 200 byte.
-  void sendNotification(String title, String message) {
-    final t = utf8.encode(title).take(40).toList();
-    _write(0x03, [t.length, ...t, ...utf8.encode(message).take(150)]);
+  /// [panjang judul][judul][pesan], lalu sambungannya [255][pesan] (firmware 4.9).
+  Future<void> sendNotification(String title, String message, {bool long = false}) async {
+    final t = lcdText(title).codeUnits.take(40).toList(), parts = lcdParts(message, long: long, more: tr('lanjut di HP', 'more on your phone'));
+    await _write(0x03, [t.length, ...t, ...parts.first.codeUnits]);
+    for (final p in parts.skip(1)) {
+      await _write(0x03, [255, ...p.codeUnits]);
+    }
   }
 
   /// Diabaikan bila firmware belum punya karakteristik pengaturan.

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/botjah_device.dart';
 import '../services/ble_service.dart';
+import '../services/botjah_link.dart';
 import '../services/notif.dart';
 import '../services/updates.dart';
 import '../theme.dart';
@@ -15,7 +16,7 @@ class UpdatePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final u = context.watch<Updates>(), app = u.app, fw = u.firmwareFor(context.watch<BotjahDevice>()), ble = context.watch<BleService>();
+    final u = context.watch<Updates>(), app = u.app, fw = u.firmwareFor(context.watch<BotjahDevice>()), ble = context.watch<BleService>(), link = context.watch<BotjahLink>();
     if (app == null && fw == null && u.result == null && u.progress == null) return const SizedBox.shrink();
 
     Widget item(IconData i, String title, String note, Widget? action) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -69,7 +70,9 @@ class UpdatePanel extends StatelessWidget {
             u.result ?? (ble.isConnected && !ble.canUpdate ? tr('Firmware di alatmu belum bisa diperbarui lewat Bluetooth. Pasang sekali lewat kabel USB.', 'The firmware on your device cannot be updated over Bluetooth yet. Install it once over USB.') : fw!.note),
             fw == null || u.result != null && !u.failed
                 ? null
-                : FilledButton(onPressed: ble.canUpdate ? install : null, child: Text(ble.isConnected ? tr('Pasang', 'Install') : tr('Hubungkan BOTJAH dulu', 'Connect BOTJAH first'))),
+                : link.canUseBluetooth && !ble.isConnected
+                    ? FilledButton(onPressed: () => link.useRadio(wifi: false), child: Text(tr('Pakai Bluetooth dulu', 'Use Bluetooth first')))
+                    : FilledButton(onPressed: ble.canUpdate ? install : null, child: Text(ble.isConnected ? tr('Pasang', 'Install') : tr('Hubungkan BOTJAH dulu', 'Connect BOTJAH first'))),
           ),
         ),
     ]);

@@ -32,7 +32,7 @@ class BotjahLcd extends StatelessWidget {
                         : ColoredBox(color: Colors.black, child: Center(child: _content(v))),
                   ),
                 ),
-                if (v.popup != null) _popup(v.popup!),
+                if (v.popup != null) _popup(v.popup!, v),
               ]),
             ),
           ),
@@ -41,7 +41,7 @@ class BotjahLcd extends StatelessWidget {
     );
   }
 
-  Widget _popup(LcdPopup p) => Positioned(
+  Widget _popup(LcdPopup p, VirtualBotjah v) => Positioned(
         left: 34,
         right: 34,
         bottom: 26,
@@ -50,7 +50,8 @@ class BotjahLcd extends StatelessWidget {
           decoration: BoxDecoration(color: const Color(0xFFFF8FB0), borderRadius: BorderRadius.circular(18)),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF3A0E1E), fontSize: 13, fontWeight: FontWeight.w600)),
-            Text(p.message, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF3A0E1E), fontSize: 16, fontWeight: FontWeight.w800, height: 1.1)),
+            Text(v.popupPages[v.popupPage], maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF3A0E1E), fontSize: 16, fontWeight: FontWeight.w800, height: 1.1)),
+            if (v.popupPages.length > 1) Text('${v.popupPage + 1}/${v.popupPages.length}', style: const TextStyle(color: Color(0xFF7A3048), fontSize: 11, height: 1.2)),
           ]),
         ),
       );
@@ -79,12 +80,12 @@ class BotjahLcd extends StatelessWidget {
           Text('${v.battery}%', style: TextStyle(fontSize: 46, fontWeight: FontWeight.w800, color: v.battery < 15 ? const Color(0xFFFF2E3A) : const Color(0xFF34D399))),
           Text(v.charging ? tr('Mengisi baterai', 'Charging') : tr('Baterai', 'Battery'), style: small),
           const SizedBox(height: 8),
-          Text(tr('Bluetooth ${v.bluetooth ? 'nyala' : 'mati'}', 'Bluetooth ${v.bluetooth ? 'on' : 'off'}')),
+          Text(v.bluetooth ? tr('Lewat Bluetooth', 'Via Bluetooth') : tr('Lewat Wi-Fi', 'Via Wi-Fi')),
           Text(v.muted ? tr('Senyap', 'Muted') : 'Volume ${v.volume}%'),
         ]);
       case LcdScreen.menu:
         final i = v.menuIndex, m = VirtualBotjah.menuItems;
-        final value = ['${v.brightness}%', '${v.volume}%', v.bluetooth ? tr('Nyala', 'On') : tr('Mati', 'Off'), v.asking ? tr('Yakin? Ketuk lagi', 'Sure? Tap again') : tr('${v.phones} terdaftar', '${v.phones} paired'), v.muted ? tr('Ya', 'Yes') : tr('Tidak', 'No'), tr('Buka', 'Open')][i];
+        final value = ['${v.brightness}%', '${v.volume}%', v.bluetooth ? 'Bluetooth' : 'Wi-Fi', v.asking ? tr('Yakin? Ketuk lagi', 'Sure? Tap again') : tr('${v.phones} terdaftar', '${v.phones} paired'), v.muted ? tr('Ya', 'Yes') : tr('Tidak', 'No'), tr('Buka', 'Open')][i];
         return Column(mainAxisSize: MainAxisSize.min, children: [
           Text(m[(i - 1 + m.length) % m.length], style: small),
           const SizedBox(height: 10),

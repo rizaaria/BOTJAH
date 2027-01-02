@@ -147,7 +147,20 @@ class BotjahLink extends ChangeNotifier {
   WifiInfo? wifi;
   List<WifiNet> networks = const [];
   bool scanning = false;
-  bool get canSetWifi => demo || ble.hasWifi;
+  bool get canSetWifi => demo ? virtual.bluetooth : ble.hasWifi;
+
+  /// Firmware 4.9 ke atas hanya menyalakan satu radio.
+  bool get oneRadio => demo || _fw('4.9');
+  bool get canUseWifi => oneRadio && canSetWifi && (wifi?.saved ?? 0) > 0;
+  bool get canUseBluetooth => demo ? !virtual.bluetooth : oneRadio && viaInternet;
+
+  /// Alat mulai ulang, lalu menyala dengan radio yang dipilih.
+  Future<void> useRadio({required bool wifi}) async {
+    if (demo) return virtual.useRadio(wifi: wifi);
+    wifi ? await ble.sendWifi(const [4]) : net?.send(NetLink.radio, const [5]);
+  }
+
+  bool _fw(String v) => device.info != null && !Updates.newer(v, device.info!.firmware);
 
   /// Dipanggil sekali saat aplikasi mulai.
   Future<void> loadNet() async {
@@ -180,6 +193,8 @@ class BotjahLink extends ChangeNotifier {
     switch (kind) {
       case NetLink.status when d.length >= 2:
         device.updateFromStatus(DeviceStatus(batteryPercent: d[0], mood: d[1]));
+      case NetLink.version when device.info != null:
+        device.setInfo(DeviceInfo.parse([...device.info!.bytes.take(7), ...d]));
       case NetLink.voice:
         _voice.add(d);
       case NetLink.event:
@@ -188,6 +203,8 @@ class BotjahLink extends ChangeNotifier {
   }
 
   void _netChanged() {
+    final w = wifi;
+    if (w != null && viaInternet != (w.state == WifiState.online)) wifi = WifiInfo(viaInternet ? WifiState.online : WifiState.searching, w.saved, w.rssi, w.key, w.name);
     if (viaInternet) {
       ble.sendTime();
       _sync();
@@ -289,7 +306,7 @@ class BotjahLink extends ChangeNotifier {
   String? vowFor;
 
   /// Firmware 4.8 ke atas bisa meminta kedua telinganya ditahan.
-  bool get canVow => isConnected && (demo || viaInternet || (device.info != null && !Updates.newer('4.8', device.info!.firmware)));
+  bool get canVow => isConnected && (demo || viaInternet || _fw('4.8'));
   void vow(int step, [String name = '']) => demo ? null : ble.sendVow(step, name);
   void vowDone(String name) => demo ? virtual.vowDone(name) : canVow ? ble.sendVowDone(name) : notifyMessage(name, tr('Resmi jadi pasanganmu!', 'is now your partner!'));
   bool _disposed = false;
@@ -354,7 +371,7 @@ class BotjahLink extends ChangeNotifier {
   /// Firmware sebelum 4.4 menulis semua pelukan sebagai "Dari Pasangan".
   bool get namesSender => demo || (device.info != null && !Updates.newer('4.4', device.info!.firmware));
   void notifyMessage(String title, String message) =>
-      demo ? virtual.notifyMessage(title, message) : ble.sendNotification(title, message);
+      demo ? virtual.notifyMessage(title, message) : ble.sendNotification(title, message, long: _fw('4.9'));
 
   /// Ada suara dari teman: BOTJAH memberi tahu, suaranya diputar di aplikasi.
   void voiceArrived(String from) => demo ? virtual.walkieIncoming(from) : ble.sendWalkieCommand(0);

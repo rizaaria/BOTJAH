@@ -4,6 +4,7 @@ import '../lang.dart';
 import '../models/alarm_model.dart';
 import '../models/botjah_device.dart';
 import 'ble_types.dart';
+import 'lcd_text.dart';
 import 'voice_clip.dart';
 
 enum LcdScreen { face, clock, alarms, status, menu, ringing }
@@ -23,7 +24,7 @@ class VirtualBotjah extends ChangeNotifier {
     now = _lastActivity = _clock();
   }
 
-  static List<String> get menuItems => [tr('Kecerahan', 'Brightness'), tr('Volume', 'Volume'), tr('Bluetooth', 'Bluetooth'), tr('Lupakan HP', 'Forget phone'), tr('Senyap', 'Mute'), tr('Tentang', 'About')];
+  static List<String> get menuItems => [tr('Kecerahan', 'Brightness'), tr('Volume', 'Volume'), tr('Koneksi', 'Connection'), tr('Lupakan HP', 'Forget phone'), tr('Senyap', 'Mute'), tr('Tentang', 'About')];
   static const _scroll = [LcdScreen.face, LcdScreen.clock, LcdScreen.alarms, LcdScreen.status];
 
   // Dipercepat dibanding alat asli (30 menit / 1 jam) agar mudah dilihat.
@@ -44,14 +45,17 @@ class VirtualBotjah extends ChangeNotifier {
   int brightness = 100;
   int volume = 60;
   bool muted = false;
-  bool bluetooth = true;
+  bool bluetooth = true; // false = Wi-Fi; hanya satu yang menyala
+  String _wifiName = '';
   int phones = 1; // HP terdaftar
   bool asking = false; // "Lupakan HP" butuh dua kali pilih
 
   LcdScreen screen = LcdScreen.face;
   int menuIndex = 0;
   LcdPopup? popup;
-  DateTime? _popupUntil;
+  DateTime? _popupUntil, _popupAt;
+  List<String> popupPages = const [];
+  int popupPage = 0;
 
   MoodType _base = MoodType.idle;
   MoodType? _forced;
@@ -90,6 +94,7 @@ class VirtualBotjah extends ChangeNotifier {
     now = _clock();
     _battery = (_battery + (charging ? .5 : -.01)).clamp(0, 100);
     if (_popupUntil != null && !now.isBefore(_popupUntil!)) _closePopup();
+    if (popup != null) popupPage = (now.difference(_popupAt!).inMilliseconds ~/ _pageMs) % popupPages.length;
     if (_forcedUntil != null && !now.isBefore(_forcedUntil!)) {
       final n = _next;
       _forced = _forcedUntil = _next = null;
@@ -109,7 +114,7 @@ class VirtualBotjah extends ChangeNotifier {
     }
     _checkAlarms();
     _checkReminders();
-    final now_ = (screen, mood, popup, ringing, battery, charging, now.hour * 60 + now.minute);
+    final now_ = (screen, mood, popup, popupPage, ringing, battery, charging, now.hour * 60 + now.minute);
     if (now_ == _shown) return;
     _changed();
   }
@@ -160,7 +165,7 @@ class VirtualBotjah extends ChangeNotifier {
 
   // ── Sentuhan telinga ────────────────────────────────────────
   void tapEar(Ear ear) {
-    if (_wakeOrDismiss()) return;
+    if (_wakeOrDismiss(ear)) return;
     if (screen == LcdScreen.menu) {
       if (ear != Ear.both) asking = false;
       switch (ear) {
@@ -194,20 +199,32 @@ class VirtualBotjah extends ChangeNotifier {
   void _wifi(WifiState s, String name) => onWifi?.call(WifiInfo(s, name.isEmpty ? 0 : 1, -52, List.filled(32, 0), name), null, false);
   void scanWifi() => Timer(const Duration(seconds: 1), () => onWifi?.call(null, [WifiNet(tr('Wi-Fi contoh', 'Sample Wi-Fi'), -48, true), WifiNet(tr('Warung sebelah', 'Cafe next door'), -71, false)], true));
   bool joinWifi(String name) {
-    _wifi(WifiState.searching, name);
-    Timer(const Duration(seconds: 2), () => _wifi(WifiState.online, name));
+    _wifiName = name;
+    useRadio(wifi: true);
     return true;
   }
 
   bool forgetWifi() {
+    _wifiName = '';
     _wifi(WifiState.none, '');
     return true;
+  }
+
+  void useRadio({required bool wifi}) {
+    bluetooth = !wifi;
+    _wifi(wifi ? WifiState.searching : WifiState.standby, _wifiName);
+    if (wifi) {
+      Timer(const Duration(seconds: 2), () {
+        if (!bluetooth) _wifi(WifiState.online, _wifiName);
+      });
+    }
+    _changed();
   }
 
   void holdEar(Ear ear) {
     // Ada pesan di layar: tutup, lalu langsung balas
     if (ringing == null && mood != MoodType.sleeping && popup != null) _closePopup();
-    if (_wakeOrDismiss()) return;
+    if (_wakeOrDismiss(ear)) return;
     switch (ear) {
       case Ear.right:
         onDeviceEvent?.call(const [evVoiceStart]);
@@ -232,7 +249,7 @@ class VirtualBotjah extends ChangeNotifier {
     force(MoodType.happy, const Duration(seconds: 2));
   }
 
-  bool _wakeOrDismiss() {
+  bool _wakeOrDismiss(Ear ear) {
     final asleep = mood == MoodType.sleeping;
     _touch();
     if (asleep) {
@@ -246,6 +263,14 @@ class VirtualBotjah extends ChangeNotifier {
       return true;
     }
     if (popup != null) {
+      if (ear == Ear.right && popupPage < popupPages.length - 1) {
+        // Halaman berikutnya, seperti di alat
+        popupPage++;
+        _popupAt = now.subtract(Duration(milliseconds: popupPage * _pageMs));
+        _popupUntil = _popupAt!.add(_popupTime);
+        _changed();
+        return true;
+      }
       _closePopup();
       _changed();
       return true;
@@ -260,7 +285,12 @@ class VirtualBotjah extends ChangeNotifier {
       case 1:
         volume = volume >= 100 ? 20 : volume + 20;
       case 2:
-        bluetooth = !bluetooth;
+        if (_wifiName.isEmpty) {
+          screen = LcdScreen.face;
+          _show(tr('Belum ada Wi-Fi', 'No Wi-Fi yet'), tr('Daftarkan dari aplikasi', 'Add it from the app'));
+        } else {
+          useRadio(wifi: bluetooth);
+        }
       case 3:
         if (phones == 0) return;
         if (asking) phones = 0;
@@ -366,8 +396,14 @@ class VirtualBotjah extends ChangeNotifier {
 
   void _show(String title, String message) {
     popup = LcdPopup(title, message);
-    _popupUntil = _clock().add(const Duration(seconds: 5));
+    popupPages = lcdPages(message);
+    popupPage = 0;
+    _popupAt = _clock();
+    _popupUntil = _popupAt!.add(_popupTime);
   }
+
+  static const _pageMs = 2500;
+  Duration get _popupTime => Duration(milliseconds: popupPages.length > 2 ? popupPages.length * _pageMs : 5000);
 
   void _closePopup() => popup = _popupUntil = null;
 
@@ -378,7 +414,7 @@ class VirtualBotjah extends ChangeNotifier {
 
   Object? _shown; // yang terakhir terlihat di layar
   void _changed() {
-    _shown = (screen, mood, popup, ringing, battery, charging, now.hour * 60 + now.minute);
+    _shown = (screen, mood, popup, popupPage, ringing, battery, charging, now.hour * 60 + now.minute);
     onStatusUpdate?.call(DeviceStatus(batteryPercent: battery, mood: mood.index));
     notifyListeners();
   }

@@ -13,7 +13,8 @@ String wifiLabel(BotjahLink l) => switch (l.wifi?.state) {
       WifiState.joined => tr('Tersambung ke ${l.wifi!.name}, menunggu internet', 'Connected to ${l.wifi!.name}, waiting for internet'),
       WifiState.online => tr('Online lewat ${l.wifi!.name}', 'Online via ${l.wifi!.name}'),
       WifiState.badPassword => tr('Sandi ${l.wifi!.name} salah', 'Wrong password for ${l.wifi!.name}'),
-      WifiState.noMemory => tr('Memori alat tidak cukup, tetap memakai Bluetooth', 'Not enough device memory, staying on Bluetooth'),
+      WifiState.standby => tr('${l.wifi!.name} tersimpan. Sekarang memakai Bluetooth', '${l.wifi!.name} is saved. Now using Bluetooth'),
+      WifiState.noMemory => tr('Wi-Fi alat gagal menyala', 'The device could not start Wi-Fi'),
     };
 
 /// Mendaftarkan Wi-Fi rumah ke BOTJAH. Datanya dikirim lewat Bluetooth.
@@ -49,15 +50,23 @@ class WifiScreen extends StatelessWidget {
             ]),
             const SizedBox(height: 8),
             Text(
-              tr('Di tempat yang Wi-Fi-nya terdaftar, BOTJAH memakai internet dan bisa dijangkau walau HP-mu jauh. Di luar itu ia memakai Bluetooth.', 'Where its Wi-Fi is saved, BOTJAH uses the internet and can be reached even when your phone is far away. Elsewhere it uses Bluetooth.'),
+              tr('Hanya satu yang menyala. Bawaannya Wi-Fi, jadi BOTJAH bisa dijangkau walau HP-mu jauh. Kalau Wi-Fi tidak ada, BOTJAH bertanya di layarnya: ketuk kedua telinga bersamaan untuk pindah ke Bluetooth.', 'Only one is on at a time. Wi-Fi is the default, so BOTJAH can be reached even when your phone is far away. Without Wi-Fi, BOTJAH asks on its screen: tap both ears together to switch to Bluetooth.'),
               style: soft,
             ),
             if (l.demo) Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr('Ini contoh untuk BOTJAH virtual. Tidak ada Wi-Fi yang benar-benar disambungkan.', 'This is a demo for the virtual BOTJAH. No real Wi-Fi is connected.'), style: soft)),
           ]),
         ),
         const SizedBox(height: 12),
+        if (l.canUseBluetooth || l.canUseWifi) ...[
+          OutlinedButton.icon(
+            onPressed: () => l.useRadio(wifi: l.canUseWifi),
+            icon: Icon(l.canUseWifi ? Icons.wifi_rounded : Icons.bluetooth_rounded),
+            label: Text(l.canUseWifi ? tr('Pakai Wi-Fi', 'Use Wi-Fi') : tr('Pakai Bluetooth', 'Use Bluetooth')),
+          ),
+          const SizedBox(height: 12),
+        ],
         if (!can)
-          Panel(color: AppColors.amberBg, child: Text(l.viaInternet ? tr('Untuk mengganti Wi-Fi, dekatkan HP supaya tersambung lewat Bluetooth.', 'To change the Wi-Fi, bring your phone close so it connects over Bluetooth.') : tr('Dekatkan BOTJAH supaya tersambung lewat Bluetooth. Fitur ini butuh firmware 4.8 ke atas.', 'Bring BOTJAH close so it connects over Bluetooth. This needs firmware 4.8 or newer.')))
+          Panel(color: AppColors.amberBg, child: Text(l.canUseBluetooth ? tr('Untuk mengganti Wi-Fi, pakai Bluetooth dulu dan dekatkan HP.', 'To change the Wi-Fi, use Bluetooth first and keep your phone close.') : tr('Wi-Fi diatur lewat Bluetooth. Di BOTJAH: ketuk kedua telinga, geser ke Koneksi, lalu ketuk keduanya lagi. Butuh firmware 4.8 ke atas.', 'Wi-Fi is set up over Bluetooth. On BOTJAH: tap both ears, go to Connection, then tap both again. Needs firmware 4.8 or newer.')))
         else ...[
           FilledButton.icon(
             onPressed: l.scanning ? null : l.scanWifi,

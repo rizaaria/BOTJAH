@@ -102,9 +102,10 @@ void Screens::popup(LGFX_Sprite& c, const NotificationManager& n, uint32_t now) 
     const int width = 156;
     // Pecah pesan menjadi baris-baris selebar kotak
     c.setFont(fm);
-    String line[16], rest = n.message();
+    static String line[56];
+    String rest = n.message();
     int lines = 0;
-    while (rest.length() && lines < 16) {
+    while (rest.length() && lines < 56) {
         int cut = rest.length();
         if (c.textWidth(rest.c_str()) > width) {
             cut = 1;
@@ -117,6 +118,7 @@ void Screens::popup(LGFX_Sprite& c, const NotificationManager& n, uint32_t now) 
         rest.trim();
     }
     const int pages = max(1, (lines + 1) / 2), p = n.page(now) % pages;
+    n.setPages(pages);
     const String a = line[p * 2], b = p * 2 + 1 < lines ? line[p * 2 + 1] : String();
     const int h = lines > 1 ? 74 : 54, y = 212 - h;
     c.fillSmoothRoundRect(29, y - 3, 182, h + 6, 25, COLOR_BG);
@@ -124,6 +126,7 @@ void Screens::popup(LGFX_Sprite& c, const NotificationManager& n, uint32_t now) 
     text(c, fit(c, n.title(), 144, ft).c_str(), y + 15, ft, COLOR_PINK_DARK);
     text(c, a.c_str(), y + 36, fm, COLOR_BG);
     text(c, b.c_str(), y + 55, fm, COLOR_BG);
+    if (pages > 8) { char k[8]; snprintf(k, sizeof(k), "%d/%d", p + 1, pages); text(c, k, 223, &fonts::DejaVu12, COLOR_MUTED); return; }
     for (int i = 0; pages > 1 && i < pages; i++) c.fillSmoothCircle(120 + (i * 2 - pages + 1) * 5, 220, 2, i == p ? COLOR_PINK : COLOR_OFF);
 }
 
@@ -148,6 +151,33 @@ void Screens::vow(LGFX_Sprite& c, const char* name, bool asked, float p) {
     text(c, asked ? TR("ingin jadi pasanganmu", "wants to be yours") : TR("jadi pasanganku?", "will you be mine?"), 139, &fonts::FreeSans9pt7b, COLOR_PINK);
     text(c, p > 0 ? TR("Tahan terus...", "Keep holding...") : TR("Tahan dua telinga", "Hold both ears"), 176, &fonts::FreeSansBold9pt7b, COLOR_YELLOW);
     if (p <= 0) text(c, TR("Ketuk = nanti", "Tap = later"), 198, &fonts::FreeSans9pt7b, COLOR_OFF);
+}
+
+static void wifiIcon(LGFX_Sprite& c, int y, uint16_t col) {
+    c.fillSmoothCircle(120, y, 4, col);
+    for (int r = 13; r <= 31; r += 9) c.fillArc(120, y, r, r + 3, 225, 315, col);
+}
+
+void Screens::ask(LGFX_Sprite& c, const char* title) {
+    c.fillArc(120, 120, 109, 117, 0, 360, COLOR_PINK_DARK);
+    wifiIcon(c, 76, COLOR_MUTED);
+    for (int i = -2; i <= 2; i++) c.drawLine(98 + i, 44, 142 + i, 84, COLOR_RED);
+    text(c, title, 112, &fonts::FreeSansBold9pt7b, COLOR_TEXT);
+    text(c, TR("Ketuk dua telinga:", "Tap both ears:"), 144, &fonts::FreeSansBold9pt7b, COLOR_YELLOW);
+    text(c, TR("pakai Bluetooth", "use Bluetooth"), 165, &fonts::FreeSans9pt7b, COLOR_YELLOW);
+    text(c, TR("Ketuk satu = nanti", "Tap one = later"), 194, &fonts::FreeSans9pt7b, COLOR_OFF);
+}
+
+void Screens::switching(LGFX_Sprite& c, bool wifi) {
+    if (wifi) wifiIcon(c, 92, COLOR_GREEN);
+    else for (int i = -1; i <= 1; i++) {        // lambang Bluetooth
+        const int x = 120 + i, y = 76;
+        c.drawLine(x, y - 24, x, y + 24, 0x3D7F);
+        c.drawLine(x, y - 24, x + 13, y - 12, 0x3D7F); c.drawLine(x + 13, y - 12, x - 13, y + 12, 0x3D7F);
+        c.drawLine(x, y + 24, x + 13, y + 12, 0x3D7F); c.drawLine(x + 13, y + 12, x - 13, y - 12, 0x3D7F);
+    }
+    text(c, TR("Pindah ke", "Switching to"), 130, &fonts::FreeSans9pt7b, COLOR_MUTED);
+    text(c, wifi ? "Wi-Fi" : "Bluetooth", 160, &fonts::FreeSansBold12pt7b, COLOR_TEXT);
 }
 
 void Screens::updating(LGFX_Sprite& c, uint8_t p) {

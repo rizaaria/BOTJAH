@@ -2,10 +2,12 @@
 #include "../system/DeviceId.h"
 #include "../net/WifiLink.h"
 
-void BLEManager::begin(void (*onVoice)(const uint8_t*, size_t), void (*onOta)(const uint8_t*, size_t)) {
+void BLEManager::begin(void (*onVoice)(const uint8_t*, size_t), void (*onOta)(const uint8_t*, size_t), bool radio) {
     _onVoice = onVoice;
     _onOta = onOta;
+    _radio = radio;
     _queue = xQueueCreate(8, sizeof(BleEvent));
+    if (!radio) return;
 #ifndef BOTJAH_UJI
     const String name = DeviceId::bleName();
     NimBLEDevice::init(name.c_str());
@@ -59,7 +61,7 @@ void BLEManager::advertise() {
 }
 
 void BLEManager::setOn(bool on) {
-    if (on == _on) return;
+    if (on == _on || !_radio) return;
     _on = on;
 #ifndef BOTJAH_UJI
     if (on) { advertise(); return; }
@@ -113,7 +115,7 @@ int BLEManager::phones() const {
 #ifdef BOTJAH_UJI
     return ujiHp;
 #else
-    return NimBLEDevice::getNumBonds();
+    return _radio ? NimBLEDevice::getNumBonds() : 0;
 #endif
 }
 
@@ -121,7 +123,7 @@ void BLEManager::forgetPhones() {
 #ifdef BOTJAH_UJI
     ujiHp = 0;
 #else
-    NimBLEDevice::deleteAllBonds();     // HP yang sedang tersambung ikut diputus
+    if (_radio) NimBLEDevice::deleteAllBonds();     // HP yang sedang tersambung ikut diputus
 #endif
 }
 
@@ -154,7 +156,7 @@ void BLEManager::onWrite(NimBLECharacteristic* c, NimBLEConnInfo&) {
     else if (c == _wifi) post(BLE_EV_WIFI, d, n);
 }
 
-/// Jenisnya = angka akhir UUID karakteristik. Wi-Fi dan update firmware hanya boleh lewat Bluetooth.
+/// Jenisnya = angka akhir UUID karakteristik. Daftar Wi-Fi dan update firmware hanya boleh lewat Bluetooth.
 void BLEManager::postKind(uint8_t kind, const uint8_t* d, size_t n) {
     switch (kind) {
         case 0x02: post(BLE_EV_TIME, d, n); break;
@@ -164,6 +166,7 @@ void BLEManager::postKind(uint8_t kind, const uint8_t* d, size_t n) {
         case 0x07: post(BLE_EV_WALKIE, d, n); break;
         case 0x09: post(BLE_EV_ALARM, d, n); break;
         case 0x0A: post(BLE_EV_SETTINGS, d, n); break;
+        case 0x10: if (n == 1 && d[0] == 5) post(BLE_EV_WIFI, d, n); break;      // pindah ke Bluetooth
         default: break;
     }
 }

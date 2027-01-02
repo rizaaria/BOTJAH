@@ -4,16 +4,23 @@
 #include "Seal.h"
 #include "config.h"
 
-enum WifiState : uint8_t { WIFI_NONE = 0, WIFI_SEARCHING, WIFI_JOINED, WIFI_ONLINE, WIFI_BAD_PASSWORD, WIFI_NO_MEMORY };   // sama dengan aplikasi
+enum WifiState : uint8_t { WIFI_NONE = 0, WIFI_SEARCHING, WIFI_JOINED, WIFI_ONLINE, WIFI_BAD_PASSWORD, WIFI_NO_MEMORY, WIFI_STANDBY };   // sama dengan aplikasi
+
+enum WifiTrouble : uint8_t { WIFI_FINE = 0, WIFI_NOT_FOUND, WIFI_WRONG, WIFI_NO_INTERNET, WIFI_RAM };
 
 /// Jalur internet: Wi-Fi yang didaftarkan lewat aplikasi, lalu perantara MQTT. Tanpa jaringan terdaftar radio Wi-Fi
-/// mati total. Tidak memakai TLS karena RAM-nya tidak cukup bersama layar dan Bluetooth; isinya dilindungi Seal.
+/// mati total. Tidak memakai TLS karena RAM-nya tidak cukup bersama layar; isinya dilindungi Seal.
 class WifiLink {
 public:
     /// onData dipanggil dari task MQTT. onState: kabari HP lewat Bluetooth.
     void begin(void (*onData)(uint8_t kind, const uint8_t* d, size_t n), void (*onState)(const uint8_t* d, size_t n));
     void update(uint32_t now);
-    void command(const uint8_t* d, size_t n);       // dari karakteristik Wi-Fi
+    bool command(const uint8_t* d, size_t n);       // dari karakteristik Wi-Fi; true = Wi-Fi baru terdaftar
+    bool wanted() const { return _count && _want; }  // alat menyala dalam mode Wi-Fi
+    void choose(bool wifi);                         // berlaku sesudah mulai ulang
+    bool fresh() const { return _fresh; }           // baru saja pindah
+    WifiTrouble trouble() const;
+    const String& name() const { return _now.length() || !_count ? _now : _ssid[_count - 1]; }
     void forget();                                  // hapus semua Wi-Fi dan ganti kunci
     void pause(bool v);                             // selama update firmware
     bool online() const { return _state == WIFI_ONLINE; }
@@ -30,13 +37,14 @@ public:
     Seal seal;
 #ifdef BOTJAH_UJI
     void ujiOnline(bool on) { setState(on ? WIFI_ONLINE : WIFI_NONE); if (on) seal.newSession(); _liveFor = 0; }
+    WifiTrouble ujiSulit = WIFI_FINE;
     uint8_t ujiOut[2200]; size_t ujiLen = 0; int ujiCount = 0;
 #endif
     static const int MAX = 3;
 private:
     void load();
     void save();
-    void add(const uint8_t* d, size_t n);
+    bool add(const uint8_t* d, size_t n);
     void setState(WifiState s);
     void notifyState();
     bool publish(const uint8_t* d, size_t n);
@@ -63,6 +71,7 @@ private:
     volatile WifiState _state = WIFI_NONE;
     volatile uint32_t _heard = 0, _liveFor = 0;
     volatile bool _mqttUp = false;
+    bool _want = true, _near = true, _fresh = false;     // _near: Bluetooth yang menyala, Wi-Fi hanya untuk mencari daftar
     bool _paused = false, _wantScan = false;
     int _count = 0;
     String _ssid[MAX], _pass[MAX], _now;

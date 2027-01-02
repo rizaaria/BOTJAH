@@ -188,6 +188,11 @@ void main() {
     await t.pump(const Duration(seconds: 3));
     await settle(t);
     expect(find.text('Online lewat Wi-Fi contoh'), findsOneWidget);
+    expect(find.text('Cari Wi-Fi'), findsNothing); // daftar Wi-Fi hanya lewat Bluetooth
+    await t.tap(find.text('Pakai Bluetooth'));
+    await settle(t);
+    expect(find.textContaining('Sekarang memakai Bluetooth'), findsOneWidget);
+    expect(find.text('Pakai Wi-Fi'), findsOneWidget);
     await reveal(t, find.textContaining('Hapus semua Wi-Fi'));
     await t.tap(find.textContaining('Hapus semua Wi-Fi'));
     await settle(t);

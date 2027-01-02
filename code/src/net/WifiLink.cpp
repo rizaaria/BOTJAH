@@ -1,6 +1,7 @@
 #include "WifiLink.h"
 #include <Preferences.h>
 #include <esp_random.h>
+#include "../system/DeviceId.h"
 #ifndef BOTJAH_UJI
 #include <WiFi.h>
 #include <mqtt_client.h>
@@ -19,6 +20,7 @@ void WifiLink::load() {
         p.putBytes("kunci", k, 32);
     }
     seal.setKey(k);
+    _want = p.getBool("wifi", true);
     _count = constrain((int)p.getUChar("jumlah", 0), 0, MAX);
     for (int i = 0; i < _count; i++) {
         _ssid[i] = p.getString((String("s") + i).c_str(), "");
@@ -43,6 +45,23 @@ void WifiLink::begin(void (*onData)(uint8_t, const uint8_t*, size_t), void (*onS
     _onData = onData;
     _onState = onState;
     load();
+    Preferences p;
+    p.begin("jaringan", false);
+    const bool wrong = p.getBool("salah", false);
+    _fresh = p.getBool("pindah", false);
+    if (_fresh) p.remove("pindah");
+    p.end();
+    _near = !wanted();
+    _state = !_count ? WIFI_NONE : !_near ? WIFI_SEARCHING : wrong ? WIFI_BAD_PASSWORD : WIFI_STANDBY;
+}
+
+void WifiLink::choose(bool wifi) {
+    Preferences p;
+    p.begin("jaringan", false);
+    p.putBool("wifi", _want = wifi);
+    p.putBool("salah", !wifi && _state == WIFI_BAD_PASSWORD);      // supaya aplikasi tahu sesudah Bluetooth menyala
+    p.putBool("pindah", true);
+    p.end();
 }
 
 void WifiLink::forget() {
@@ -62,17 +81,18 @@ void WifiLink::forget() {
 
 // ── Perintah dari aplikasi ───────────────────────────────────
 /// [1, panjang nama, nama, panjang sandi, sandi] daftar; [2] cari Wi-Fi; [3] hapus semua
-void WifiLink::command(const uint8_t* d, size_t n) {
-    if (!n) return;
-    if (d[0] == 1) add(d + 1, n - 1);
-    else if (d[0] == 2) _wantScan = true;
+bool WifiLink::command(const uint8_t* d, size_t n) {
+    if (!n) return false;
+    if (d[0] == 1) return add(d + 1, n - 1);
+    if (d[0] == 2) _wantScan = true;
     else if (d[0] == 3) forget();
+    return false;
 }
 
-void WifiLink::add(const uint8_t* d, size_t n) {
-    if (n < 2 || !d[0] || d[0] > 32 || (size_t)d[0] + 2 > n) return;
+bool WifiLink::add(const uint8_t* d, size_t n) {
+    if (n < 2 || !d[0] || d[0] > 32 || (size_t)d[0] + 2 > n) return false;
     const size_t s = d[0], p = d[1 + s];
-    if (p > 63 || (p && p < 8) || s + 2 + p != n) return;       // sandi Wi-Fi 8-63 huruf, atau kosong
+    if (p > 63 || (p && p < 8) || s + 2 + p != n) return false;       // sandi Wi-Fi 8-63 huruf, atau kosong
     String name, pass;
     for (size_t i = 0; i < s; i++) name += (char)d[1 + i];
     for (size_t i = 0; i < p; i++) pass += (char)d[2 + s + i];
@@ -85,15 +105,10 @@ void WifiLink::add(const uint8_t* d, size_t n) {
     _ssid[at] = name;
     _pass[at] = pass;
     save();
-#ifndef BOTJAH_UJI
-    stopMqtt();
-    WiFi.disconnect();
-    _step = IDLE;
-    _next = millis();
-    _tries = 0;
-#endif
+    _now = name;
     setState(WIFI_SEARCHING);
     notifyState();
+    return true;
 }
 
 size_t WifiLink::info(uint8_t* o) const {
@@ -106,7 +121,7 @@ size_t WifiLink::info(uint8_t* o) const {
     o[3] = _step == UP ? (uint8_t)-WiFi.RSSI() : 0;
 #endif
     memcpy(o + 4, seal.key(), 32);
-    const String& s = _now.length() ? _now : _count ? _ssid[_count - 1] : _now;
+    const String& s = name();
     memcpy(o + 36, s.c_str(), s.length());
     return 36 + s.length();
 }
@@ -164,7 +179,16 @@ void WifiLink::receive(uint8_t* p, size_t n) {
 bool WifiLink::publish(const uint8_t* d, size_t n) { memcpy(ujiOut, d, n); ujiLen = n; ujiCount++; return true; }
 void WifiLink::pause(bool v) { _paused = v; }
 void WifiLink::update(uint32_t) { answer(); }
+WifiTrouble WifiLink::trouble() const { return ujiSulit; }
 #else
+WifiTrouble WifiLink::trouble() const {
+    if (_near || _paused) return WIFI_FINE;
+    if (_state == WIFI_NO_MEMORY) return WIFI_RAM;
+    if (_state == WIFI_BAD_PASSWORD) return WIFI_WRONG;
+    if (_step == UP) return !_mqttUp && millis() - _since > 45000 ? WIFI_NO_INTERNET : WIFI_FINE;
+    return _tries >= 2 ? WIFI_NOT_FOUND : WIFI_FINE;        // dua kali dicari, kira-kira 20 detik
+}
+
 // ── Radio ────────────────────────────────────────────────────
 bool WifiLink::publish(const uint8_t* d, size_t n) {
     esp_mqtt_client_handle_t c = (esp_mqtt_client_handle_t)_client;
@@ -220,7 +244,7 @@ void WifiLink::radio(bool on) {
         }
         WiFi.persistent(false);
         WiFi.mode(WIFI_STA);
-        WiFi.setSleep(true);            // wajib saat Bluetooth juga menyala
+        WiFi.setSleep(true);            // hemat baterai, dan wajib saat Bluetooth juga menyala
         WiFi.setAutoReconnect(false);
         Serial.printf("[Wi-Fi] menyala, RAM sisa %u\n", ESP.getFreeHeap());
     } else {
@@ -235,7 +259,7 @@ void WifiLink::radio(bool on) {
 void WifiLink::pause(bool v) {
     if (v == _paused) return;
     _paused = v;
-    if (v) { radio(false); setState(_count ? WIFI_SEARCHING : WIFI_NONE); }
+    if (v) { radio(false); if (!_near) setState(WIFI_SEARCHING); }
     else { _next = millis(); _tries = 0; }
 }
 
@@ -267,6 +291,7 @@ void WifiLink::scanned(int n) {
         const uint8_t end = 3;
         if (_onState) _onState(&end, 1);
     }
+    if (_near) { WiFi.scanDelete(); _step = IDLE; return; }
     int best = -1, net = -1;
     for (int i = 0; i < n; i++)
         for (int k = 0; k < _count; k++)
@@ -285,14 +310,14 @@ void WifiLink::update(uint32_t now) {
     static uint32_t last = 0;
     if (_paused || now - last < 200) return;
     last = now;
-    if (!_count && !_wantScan && _step != SCAN) { radio(false); return; }
+    if ((!_count || _near) && !_wantScan && _step != SCAN) { radio(false); return; }
     if (!_radio) {
         if (ESP.getFreeHeap() < NEED_RAM) { _wantScan = false; setState(WIFI_NO_MEMORY); return; }
         radio(true);
     }
     switch (_step) {
         case IDLE:
-            if (_wantScan || (_count && (int32_t)(now - _next) >= 0)) startScan();
+            if (_wantScan || (_count && !_near && (int32_t)(now - _next) >= 0)) startScan();
             break;
         case SCAN: {
             const int n = WiFi.scanComplete();
@@ -304,6 +329,7 @@ void WifiLink::update(uint32_t now) {
             if (WiFi.status() == WL_CONNECTED) {
                 _step = UP;
                 _tries = 0;
+                _since = now;
                 setState(WIFI_JOINED);
                 startMqtt();
             } else if (now - _since > 15000 || s_reason) {
@@ -317,6 +343,8 @@ void WifiLink::update(uint32_t now) {
             break;
         case UP:
             if (WiFi.status() != WL_CONNECTED) { stopMqtt(); retry(now, true); setState(WIFI_SEARCHING); break; }
+            if (_mqttUp) _since = now;
+            if (_mqttUp && _state != WIFI_ONLINE) { setState(WIFI_ONLINE); send(0x05, _status, 2); }     // HP yang menunggu langsung berkenalan
             setState(_mqttUp ? WIFI_ONLINE : WIFI_JOINED);
             if (_wantScan) { stopMqtt(); WiFi.disconnect(); startScan(); }
             break;
@@ -328,10 +356,13 @@ void WifiLink::update(uint32_t now) {
 void WifiLink::answer() {
     if (!_pong) return;
     _pong = false;
-    uint8_t b[11];
+    uint8_t b[13], info[9];
     memcpy(b, _pongOf, 8);
     b[8] = _status[0];
     b[9] = _status[1];
     b[10] = 1;
+    DeviceId::info(info);
+    b[11] = info[7];        // versi firmware: mayor, minor
+    b[12] = info[8];
     send(LINK_PING, b, sizeof(b));
 }

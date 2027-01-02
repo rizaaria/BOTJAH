@@ -6,7 +6,7 @@
 // BOTJAH V4 - ESP32-C3 Super Mini, LCD bulat GC9A01 1,28" 240x240
 // Diagram kabel lengkap: WIRING.md
 // ============================================================
-#define FIRMWARE_VERSION    "4.8"
+#define FIRMWARE_VERSION    "4.9"
 
 // ===================== BENTUK ALAT INI =====================
 // Dibaca aplikasi saat pairing, supaya tampilannya langsung sama dengan alatnya.
@@ -66,6 +66,7 @@ enum LookTail  : uint8_t { TAIL_KUCING = 0, TAIL_BERUANG, TAIL_KELINCI, TAIL_TAN
 #define THINK_MAX_MS        125000UL    // menunggu jawaban AI, sedikit lebih lama dari batas di aplikasi
 #define REMINDER_AWAKE_MS   60000UL     // terbangun hanya untuk mengingatkan: tidur lagi sesudah 1 menit
 #define NOTIF_DISPLAY_MS    5000
+#define NOTIF_MAX           660     // huruf; aplikasi mengirim paling banyak 600, dibagi per 150
 #define NOTIF_PAGE_MS       2500    // pesan panjang dibagi per 2 baris, berganti otomatis
 #define DIM_AFTER_MS        60000UL     // layar diredupkan
 #define SLEEPY_AFTER_MS     300000UL    // 5 menit: ngantuk
@@ -149,6 +150,9 @@ enum FaceExpressionType : uint8_t {
 #define BLE_CHAR_OTA_DATA_UUID      "b07a400e-1234-4321-abcd-000000000000"   // [posisi 4 byte][isi maks 240 byte]
 
 // ===================== INTERNET =====================
+// Hanya satu radio yang menyala: Wi-Fi bila ada yang terdaftar, atau Bluetooth bila dipilih di alat. Pindah = mulai ulang.
+#define LINK_ASK_MS         30000UL     // lama pertanyaan "pakai Bluetooth?" di layar
+#define LINK_SWITCH_MS      1500        // jeda supaya jawaban sempat sampai ke aplikasi
 // Perantara umum untuk uji coba, sama dengan aplikasi (Social.brokerUrl). Ganti dengan server sendiri sebelum dijual.
 #define LINK_BROKER         "mqtt://broker.emqx.io:1883"
 #define LINK_MIN_BATTERY    30          // persen; di atas ini alat tidak tidur nyenyak selama tersambung Wi-Fi

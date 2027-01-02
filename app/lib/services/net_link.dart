@@ -14,7 +14,7 @@ class NetLink {
 
   /// Nomor tetap HP ini.
   final int phone;
-  static const ping = 0x01, keep = 0x0F, status = 0x05, voice = 0x06, event = 0x08;
+  static const ping = 0x01, keep = 0x0F, status = 0x05, voice = 0x06, event = 0x08, radio = 0x10, version = 0xF0;
 
   final _aes = AesGcm.with256bits();
   final _rng = Random.secure();
@@ -23,6 +23,7 @@ class NetLink {
   Relay? _relay;
   String _in = '', _out = '';
   Uint8List? _session, _nonce;
+  DateTime? _asked;
   int _last = 0, _sent = 0;
   DateTime? _heard;
   Timer? _beat;
@@ -109,6 +110,7 @@ class NetLink {
 
   void _ping() {
     if (!(_relay?.online ?? false)) return;
+    _asked = clock();
     _nonce = Uint8List.fromList(List.generate(8, (_) => _rng.nextInt(256)));
     _post(ping, _nonce!, Uint8List(8));
   }
@@ -156,10 +158,15 @@ class NetLink {
       _heard = clock();
       send(keep, [_background ? 72 : 12]);
       onData?.call(status, body.sublist(8, 10));
+      if (body.length >= 13) onData?.call(version, body.sublist(11, 13)); // firmware 4.9 ke atas
       if (fresh && _was) onChange?.call(); // alat baru menyala lagi: kirim ulang pengaturannya
       return _changed();
     }
-    if (!listEquals(session, _session)) return _nonce == null ? _ping() : null; // alat menyambung ulang: kenalan lagi
+    if (!listEquals(session, _session)) {
+      // Alat menyambung ulang: kenalan lagi. Ping yang lama mungkin terkirim sebelum alatnya siap
+      if (_nonce == null || clock().difference(_asked!).inSeconds >= 2) _ping();
+      return;
+    }
     if (n <= _last) return;
     _last = n;
     _heard = clock();

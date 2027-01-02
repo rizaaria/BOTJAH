@@ -15,6 +15,8 @@ namespace Screens {
     void popup(LGFX_Sprite& c, const NotificationManager& n, uint32_t now);
     void pairing(LGFX_Sprite& c, uint32_t code);
     void vow(LGFX_Sprite& c, const char* name, bool asked, float progress);
+    void ask(LGFX_Sprite& c, const char* title);         // Wi-Fi bermasalah: pindah ke Bluetooth?
+    void switching(LGFX_Sprite& c, bool wifi);
     void updating(LGFX_Sprite& c, uint8_t percent);
 }
 #endif

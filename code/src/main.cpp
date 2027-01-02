@@ -32,6 +32,9 @@ static bool untouched = true;       // belum disentuh atau dipakai sejak menyala
 static int32_t pairCode = -1;       // kode pairing di layar, -1 = tidak ada
 static uint32_t pairStart = 0;
 static FaceExpressionType afterTalk = EXPR_HAPPY;   // wajah sesudah menjawab
+static bool nearby = true;          // Bluetooth yang menyala; false = Wi-Fi. Tidak pernah dua-duanya
+static uint32_t restartAt = 0, askStart = 0;
+static WifiTrouble asking = WIFI_FINE;     // pertanyaan "pakai Bluetooth?" di layar
 static struct { bool on, asked; String name; uint32_t since, hold; } vow;      // janji dua telinga
 uint8_t look[3] = {DEFAULT_COLOR, DEFAULT_EARS, DEFAULT_TAIL};
 
@@ -44,7 +47,6 @@ static void loadSettings() {
     brightness = p.getUChar("cerah", 100);
     audio.setVolume(p.getUChar("volume", 60));
     audio.setMuted(p.getBool("senyap", false));
-    ble.setOn(p.getBool("ble", true));
     g_english = p.getBool("inggris", false);
     uint8_t l[3];
     if (p.getBytesLength("bentuk") == 3 && p.getBytes("bentuk", l, 3) == 3 && lookValid(l)) memcpy(look, l, 3);
@@ -57,7 +59,6 @@ static void saveSettings() {
     p.putUChar("cerah", brightness);        // NVS hanya menulis bila nilainya berubah
     p.putUChar("volume", audio.volume());
     p.putBool("senyap", audio.muted());
-    p.putBool("ble", ble.isOn());
     p.putBool("inggris", g_english);
     p.end();
 }
@@ -70,6 +71,42 @@ static bool linked() { return ble.connected() || net.live(); }
 static void touchActivity() {
     lastActivity = millis();
     screenOff = false;
+}
+
+/// Pindah radio dengan mulai ulang, supaya RAM radio yang lama benar-benar bebas.
+static void switchLink(bool wifi) {
+    if (restartAt || (wifi && !net.saved())) return;
+    saveSettings();
+    net.choose(wifi);
+    audio.stop();
+    asking = WIFI_FINE;
+    touchActivity();
+    restartAt = (millis() + LINK_SWITCH_MS) | 1;
+}
+
+static void forgetAll() {
+    ble.forgetPhones();
+    net.forget();
+    if (nearby) return;
+    Preferences p;          // daftar HP hanya bisa dihapus saat Bluetooth menyala
+    p.begin("botjah", false);
+    p.putBool("lupa", true);
+    p.end();
+    switchLink(false);
+}
+
+/// Sekali saja tiap Wi-Fi bermasalah; tidak menyalakan layar yang sudah mati.
+static void updateLink(uint32_t now) {
+    static bool told = false;
+    const WifiTrouble t = net.trouble();
+    if (!t) { told = false; asking = WIFI_FINE; return; }
+    if (asking && (now - askStart >= LINK_ASK_MS)) asking = WIFI_FINE;
+    if (told || screenOff || state != STATE_FACE || vow.on || recordStart || notif.active() || (untouched && Power::wokeByTimer())) return;
+    told = true;
+    asking = t;
+    askStart = now;
+    touchActivity();
+    audio.play(SOUND_NOTIF);
 }
 
 // ── Telinga ──────────────────────────────────────────────────
@@ -85,8 +122,12 @@ static void runMenu() {
     switch (menu.selected()) {
         case MENU_BRIGHTNESS: brightness = brightness >= 100 ? 25 : min(brightness / 25 * 25 + 25, 100); break;
         case MENU_VOLUME:     audio.setVolume(audio.volume() >= 100 ? 20 : min(audio.volume() / 20 * 20 + 20, 100)); break;
-        case MENU_BLE:        ble.setOn(!ble.isOn()); break;
-        case MENU_PHONES:     if (ble.phones() && menu.confirm()) { ble.forgetPhones(); net.forget(); } return;
+        case MENU_LINK:
+            if (net.saved()) { switchLink(nearby); return; }
+            state = STATE_FACE;
+            notif.push(TR("Belum ada Wi-Fi", "No Wi-Fi yet"), TR("Daftarkan dari aplikasi", "Add it from the app"));
+            return;
+        case MENU_PHONES:     if ((ble.phones() || net.saved()) && menu.confirm()) forgetAll(); return;
         case MENU_MUTE:       audio.setMuted(!audio.muted()); break;
         case MENU_ABOUT:      state = STATE_STATUS; return;
         default: return;
@@ -95,7 +136,7 @@ static void runMenu() {
 }
 
 void onEar(EarAction a) {
-    if (ota.active()) return;
+    if (ota.active() || restartAt) return;
     untouched = false;
     if (a >= EAR_RELEASE_RIGHT) {
         if (a == EAR_RELEASE_RIGHT) stopRecording();
@@ -117,6 +158,11 @@ void onEar(EarAction a) {
         ble.dropPeer();
         return;
     }
+    if (asking && state == STATE_FACE && !vow.on) {
+        if (a == EAR_CLICK_BOTH) switchLink(false);
+        asking = WIFI_FINE;
+        return;
+    }
     if (vow.on) {
         if (a == EAR_HOLD_BOTH) { vow.hold = millis() | 1; audio.play(SOUND_TICK); }
         else if (a == EAR_CLICK_LEFT || a == EAR_CLICK_RIGHT || a == EAR_CLICK_BOTH) vow.on = false;
@@ -134,7 +180,8 @@ void onEar(EarAction a) {
         audio.play(SOUND_MEOW);
         return;
     }
-    if (notif.active()) {       // ketuk = tutup pesan, tahan = tutup lalu langsung balas
+    if (notif.active()) {       // ketuk kanan = halaman berikutnya, ketuk lain = tutup pesan, tahan = tutup lalu langsung balas
+        if (a == EAR_CLICK_RIGHT && notif.next(millis())) return;
         notif.dismiss();
         if (a == EAR_CLICK_LEFT || a == EAR_CLICK_RIGHT || a == EAR_CLICK_BOTH) return;
     }
@@ -303,7 +350,9 @@ void onBle(const BleEvent& e) {
             startUpdate(e);
             break;
         case BLE_EV_WIFI:
-            net.command(e.data, e.len);
+            // [4] pakai Wi-Fi, [5] pakai Bluetooth, selain itu lihat WifiLink::command
+            if (e.len && (e.data[0] == 4 || e.data[0] == 5)) { if ((e.data[0] == 4) == nearby) switchLink(nearby); }
+            else if (net.command(e.data, e.len)) switchLink(true);
             touchActivity();
             break;
         case BLE_EV_STATUS_WANTED:
@@ -313,6 +362,10 @@ void onBle(const BleEvent& e) {
             if (rtc.setFromApp(e.data, e.len)) Serial.println("[Jam] Disetel dari aplikasi");
             break;
         case BLE_EV_NOTIF:
+            if (e.len && e.data[0] == 255) {        // sambungan: tanpa bunyi lagi
+                if (notif.append(e.data, e.len)) mood.force(EXPR_VERY_HAPPY, notif.duration());
+                break;
+            }
             if (!notif.pushFromApp(e.data, e.len)) break;
             touchActivity();
             mood.force(EXPR_VERY_HAPPY, notif.duration());
@@ -449,10 +502,17 @@ static void managePower(uint32_t idle) {
 void drawFrame(uint32_t now) {
     LGFX_Sprite& c = display.canvas();
     c.fillScreen(COLOR_BG);
+    if (restartAt) { Screens::switching(c, net.wanted()); display.push(); return; }
     if (ota.active()) { Screens::updating(c, ota.percent()); display.push(); return; }
     if (pairCode >= 0 && state != STATE_ALARM_ACTIVE) { Screens::pairing(c, pairCode); display.push(); return; }
     if (vow.on && state == STATE_FACE) {
         Screens::vow(c, vow.name.c_str(), vow.asked, vow.hold ? constrain((int32_t)(now - vow.hold) / (float)VOW_HOLD_MS, 0.01f, 1.0f) : 0);
+        display.push();
+        return;
+    }
+    if (asking && state == STATE_FACE) {
+        const char* why[] = {"", TR("Wi-Fi tidak ada", "No Wi-Fi here"), TR("Sandi Wi-Fi salah", "Wrong Wi-Fi password"), TR("Wi-Fi tanpa internet", "Wi-Fi has no internet"), TR("Wi-Fi gagal menyala", "Wi-Fi failed to start")};
+        Screens::ask(c, why[asking]);
         display.push();
         return;
     }
@@ -462,15 +522,15 @@ void drawFrame(uint32_t now) {
         case STATE_ALARM_LIST: Screens::alarms(c, alarms); break;
         case STATE_STATUS:
             Screens::status(c, battery.percent(), battery.present(), battery.voltage(), ble.isOn(), ble.connected(), audio.muted(), audio.volume(),
-                            net.live() ? TR("HP lewat internet", "Phone via internet") : !ble.connected() && net.online() ? TR("Wi-Fi tersambung", "Wi-Fi connected") : nullptr);
+                            net.live() ? TR("HP lewat internet", "Phone via internet") : nearby ? nullptr : net.online() ? TR("Wi-Fi tersambung", "Wi-Fi connected") : net.trouble() ? TR("Wi-Fi terputus", "Wi-Fi offline") : TR("Mencari Wi-Fi", "Looking for Wi-Fi"));
             break;
         case STATE_MENU: {
             char v[20];
             switch (menu.selected()) {
                 case MENU_BRIGHTNESS: snprintf(v, sizeof(v), "%d%%", brightness); break;
                 case MENU_VOLUME:     snprintf(v, sizeof(v), "%d%%", audio.volume()); break;
-                case MENU_BLE:        strcpy(v, ble.isOn() ? TR("Nyala", "On") : TR("Mati", "Off")); break;
-                case MENU_PHONES:     if (menu.asking()) strcpy(v, TR("Yakin? Ketuk lagi", "Sure? Tap again")); else snprintf(v, sizeof(v), TR("%d terdaftar", "%d paired"), ble.phones()); break;
+                case MENU_LINK:       strcpy(v, nearby ? "Bluetooth" : "Wi-Fi"); break;
+                case MENU_PHONES:     if (menu.asking()) strcpy(v, TR("Yakin? Ketuk lagi", "Sure? Tap again")); else if (!nearby) strcpy(v, TR("Hapus semua", "Erase all")); else snprintf(v, sizeof(v), TR("%d terdaftar", "%d paired"), ble.phones()); break;
                 case MENU_MUTE:       strcpy(v, audio.muted() ? TR("Ya", "Yes") : TR("Tidak", "No")); break;
                 default:              strcpy(v, TR("Buka", "Open")); break;
             }
@@ -503,9 +563,11 @@ static void render(uint32_t now, uint32_t idle) {
     }
     key = key * 31 + state;
     key = key * 31 + (notif.active() ? notif.serial() + 1 + notif.page(now) * 256 : 0);
-    key = key * 31 + menu.selected() + brightness * 7 + audio.volume() * 11 + audio.muted() * 13 + g_english * 23 + ble.isOn() * 17 + menu.asking() * 19;
+    key = key * 31 + menu.selected() + brightness * 7 + audio.volume() * 11 + audio.muted() * 13 + g_english * 23 + net.trouble() * 17 + menu.asking() * 19;
     if (vow.on && state == STATE_FACE) key = 0x0B000000 + vow.asked + (vow.hold ? 2 + (now - vow.hold) / 50 * 2 : 0);
     if (pairCode >= 0 && state != STATE_ALARM_ACTIVE) key = 0x0C000000 + pairCode;
+    if (asking && state == STATE_FACE && !vow.on && pairCode < 0) key = 0x0D000000 + asking;
+    if (restartAt) key = 0x0E000000;
     if (ota.active()) key = 0x07A00000 + ota.percent();
     if (key == lastKey && !first) return;
     lastKey = key;
@@ -542,18 +604,29 @@ void setup() {
 #ifndef BOTJAH_UJI
     battery.begin();
 #endif
-    ble.begin([](const uint8_t* d, size_t n) { if (!ota.active()) audio.pushVoice(d, n); }, [](const uint8_t* d, size_t n) { ota.data(d, n); });
     net.begin([](uint8_t k, const uint8_t* d, size_t n) { if (!ota.active()) ble.postKind(k, d, n); }, [](const uint8_t* d, size_t n) { ble.sendWifi(d, n); });
+    nearby = !net.wanted();
+    ble.begin([](const uint8_t* d, size_t n) { if (!ota.active()) audio.pushVoice(d, n); }, [](const uint8_t* d, size_t n) { ota.data(d, n); }, nearby);
     { uint8_t b[72]; ble.sendWifi(b, net.info(b)); }
     ota.begin([](OtaReply r, uint32_t offset) { ble.sendOta(r, offset); });
     ears.setCallback(onEar);
     mic.setCallback([](const uint8_t* d, size_t n) { ble.sendVoice(d, n); });
     loadSettings();
+    if (nearby) {
+        Preferences p;
+        p.begin("botjah", false);
+        if (p.getBool("lupa", false)) { ble.forgetPhones(); p.remove("lupa"); }
+        p.end();
+        ble.setOn(true);
+    }
     ble.setLevels(brightness, audio.volume());
     ble.setLook(look);
     touchActivity();
 
-    if (Power::wokeFromSleep()) mood.force(EXPR_SURPRISED, 1500);
+    if (net.fresh()) {
+        notif.push(nearby ? TR("Bluetooth menyala", "Bluetooth is on") : TR("Wi-Fi menyala", "Wi-Fi is on"), nearby ? String(TR("Buka aplikasi di HP-mu", "Open the app on your phone")) : TR("Mencari ", "Looking for ") + net.name());
+        mood.force(EXPR_HAPPY, NOTIF_DISPLAY_MS);
+    } else if (Power::wokeFromSleep()) mood.force(EXPR_SURPRISED, 1500);
     else { mood.force(EXPR_HAPPY, 2500); audio.play(SOUND_BOOT); }
     Serial.printf("[RAM] sisa %u, blok terbesar %u\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
 }
@@ -567,6 +640,16 @@ void tick() {
     const uint32_t now = millis();      // sesudah semua perintah, supaya tidak lebih tua dari waktu mulai pesan/rekaman
 
     if (ota.active()) { touchActivity(); render(now, 0); return; }
+    if (restartAt) {
+        render(now, 0);
+        if ((int32_t)(now - restartAt) < 0) return;
+#ifdef BOTJAH_UJI
+        nearby = !net.wanted();
+        restartAt = 0;
+#else
+        ESP.restart();
+#endif
+    }
 
     static uint32_t lastClock = 0;
     if (now - lastClock >= 200) { lastClock = now; rtc.update(); checkAlarm(now); checkReminders(); }
@@ -576,6 +659,7 @@ void tick() {
     if (pairCode >= 0 && (int32_t)(now - pairStart) >= (int32_t)BLE_PAIR_MS) pairCode = -1;
     net.update(now);
     updateVow(now);
+    updateLink(now);
     audio.update(!ble.connected());
     if (audio.isVoice()) { mood.force(EXPR_TALKING, 400, afterTalk, 2500); touchActivity(); }
     notif.update(now);

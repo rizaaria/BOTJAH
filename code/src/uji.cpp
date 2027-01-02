@@ -1,3 +1,4 @@
+// Fungsi uji dibuat noinline: bila digabung ke loop(), stack-nya penuh.
 // Pengujian tanpa alat (env:uji, dijalankan di QEMU lewat tools/uji_qemu.py).
 #ifdef BOTJAH_UJI
 #include <Arduino.h>
@@ -9,6 +10,7 @@
 #include <mbedtls/ecdsa.h>
 #include <mbedtls/sha256.h>
 
+SET_LOOP_TASK_STACK_SIZE(20480);       // hanya untuk pengujian: satu loop() memuat ratusan pemeriksaan
 static int s_fail = 0, s_pass = 0;
 static void cek(bool ok, const char* nama) { ok ? s_pass++ : s_fail++; Serial.printf("%s %s\n", ok ? "LULUS" : "GAGAL", nama); }
 
@@ -177,7 +179,34 @@ static size_t dariHp(uint32_t hp, uint64_t no, uint8_t jenis, std::initializer_l
     return Seal::encrypt(kunci ? kunci : net.seal.key(), 'a', p, n, out);
 }
 
-static void ujiInternet() {
+/// Dipanggil dengan alat dalam mode Wi-Fi.
+static void __attribute__((noinline)) ujiKoneksi() {
+    state = STATE_FACE; notif.dismiss();
+    net.ujiSulit = WIFI_NOT_FOUND; run(100); foto("tanya_bluetooth");
+    onEar(EAR_CLICK_LEFT); run(200); cek(net.wanted() && state == STATE_FACE, "Wi-Fi tidak ada: ketuk satu = tetap Wi-Fi");
+    onEar(EAR_CLICK_RIGHT); cek(state == STATE_CLOCK, "tidak ditanya berulang"); state = STATE_FACE;
+    net.ujiSulit = WIFI_FINE; run(100); net.ujiSulit = WIFI_WRONG; run(100); foto("tanya_sandi"); net.ujiSulit = WIFI_FINE; run(100); net.ujiSulit = WIFI_NO_INTERNET; run(100); foto("tanya_internet");
+    onEar(EAR_CLICK_BOTH); run(100); foto("pindah_bluetooth"); net.ujiSulit = WIFI_FINE; run(LINK_SWITCH_MS + 200); cek(!net.wanted() && net.saved() == 3, "ketuk dua telinga: pindah ke Bluetooth, Wi-Fi tetap tersimpan");
+    { WifiLink w; w.begin(nullptr, nullptr); cek(!w.wanted() && w.state() == WIFI_STANDBY && w.fresh(), "pilihan Bluetooth diingat sesudah mulai ulang"); WifiLink x; x.begin(nullptr, nullptr); cek(!x.fresh(), "sapaan pindah hanya sekali"); }
+    onBle(ev(BLE_EV_WIFI, {5})); run(LINK_SWITCH_MS + 200); cek(!net.wanted(), "sudah Bluetooth: tidak berubah");
+    onEar(EAR_CLICK_BOTH); onEar(EAR_CLICK_RIGHT); onEar(EAR_CLICK_RIGHT); foto("menu_koneksi"); onEar(EAR_CLICK_BOTH); run(LINK_SWITCH_MS + 200); cek(net.wanted(), "menu Koneksi: kembali ke Wi-Fi"); state = STATE_FACE;
+    ble.postKind(0x10, (const uint8_t*)"\x04", 1); ble.postKind(0x10, (const uint8_t*)"\x01\x02", 2); run(LINK_SWITCH_MS + 200); cek(net.wanted() && net.saved() == 3, "lewat internet hanya boleh minta Bluetooth");
+    ble.postKind(0x10, (const uint8_t*)"\x05", 1); run(LINK_SWITCH_MS + 200); cek(!net.wanted(), "aplikasi meminta Bluetooth lewat internet");
+    onBle(ev(BLE_EV_WIFI, {4})); run(LINK_SWITCH_MS + 200); cek(net.wanted(), "aplikasi meminta Wi-Fi lewat Bluetooth"); mood.force(EXPR_HAPPY, 1);
+}
+
+static void __attribute__((noinline)) ujiPesanPanjang() {
+    String a = "Halo sayang, hari ini aku pulang agak malam karena masih ada kerjaan. Jangan lupa makan, ada sayur di kulkas tinggal dipanaskan. Kalau hujan";
+    onBle(pesan("Ibu", a.c_str()));
+    for (int k = 0; k < 3; k++) { BleEvent e = {BLE_EV_NOTIF, 1, {255}}; for (const char* p = "tolong angkat jemuran di belakang ya, terus kunci pagarnya. Nanti aku kabari lagi kalau sudah di jalan, tunggu aku ya dan jangan tidur dulu."; *p; p++) e.data[e.len++] = *p; onBle(e); }
+    cek(notif.message().length() > 500 && notif.message().endsWith("tidur dulu."), "pesan panjang disambung utuh");
+    run(200); cek(notif.duration() > 30000, "pesan panjang tampil sampai habis"); foto("pesan_panjang");
+    for (int i = 0; i < 3; i++) onEar(EAR_CLICK_RIGHT); cek(notif.active() && notif.page(millis()) == 3, "ketuk kanan: halaman berikutnya"); run(100); foto("pesan_panjang4");
+    int n = 0; while (notif.active() && n < 60) { onEar(EAR_CLICK_RIGHT); n++; } cek(n > 8 && n < 30 && state == STATE_FACE, "ketuk di halaman terakhir menutup pesan");
+    BleEvent e = {BLE_EV_NOTIF, 3, {255, 'a', 'b'}}; onBle(e); cek(!notif.active(), "sambungan tanpa pesan diabaikan"); mood.force(EXPR_HAPPY, 1); run(100);
+}
+
+static void __attribute__((noinline)) ujiInternet() {
     { uint8_t k[32]; for (int i = 0; i < 32; i++) k[i] = i;      // contoh yang sama ada di test/internet_test.dart
       uint8_t p[] = {0x01, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x6B, 0x6C, 0x6D, 0x6E, 0x6F, 0x48, 0x1B, 0xDE, 0x66, 0x79, 0xE9, 0x56, 0x9E, 0x3F, 0x60, 0x5C, 0xEC, 0xDA, 0x65, 0x6A, 0xFD, 0x42, 0xC2, 0x06, 0x0F, 0x8A, 0x65, 0xFB, 0x75, 0xA1, 0xD4, 0xA8, 0x4B, 0xF9, 0x12, 0xD5, 0x47, 0x76, 0x3E, 0x5A, 0x48, 0x5F, 0x46, 0x8E, 0x54, 0x44, 0xB9, 0x25, 0x0E, 0xE0};
       Seal a; a.setKey(k); uint8_t j; const uint8_t* d; size_t n;
@@ -189,11 +218,12 @@ static void ujiInternet() {
     onBle(ev(BLE_EV_WIFI, {1, 9, 'R'})); cek(!net.saved(), "kiriman Wi-Fi terpotong ditolak");
     for (int i = 0; i < 4; i++) onBle(ev(BLE_EV_WIFI, {1, 2, 'R', 'a' + i, 8, '1', '2', '3', '4', '5', '6', '7', '8'}));
     n = net.info(f); cek(net.saved() == 3 && n == 38 && f[37] == 'd', "paling banyak 3 Wi-Fi, yang terlama diganti");
+    foto("pindah_wifi"); onEar(EAR_CLICK_BOTH); cek(state == STATE_FACE, "telinga diabaikan selama pindah"); run(LINK_SWITCH_MS + 200); cek(net.wanted(), "Wi-Fi baru terdaftar: pindah ke Wi-Fi");
     { WifiLink w; w.begin(nullptr, nullptr); cek(w.saved() == 3 && !memcmp(w.seal.key(), lama, 32), "Wi-Fi dan kunci tersimpan di alat"); }
 
     ble.ujiSambung(false); net.ujiOnline(true); cek(!net.live(), "tersambung internet, tetapi belum ada HP");
     n = dariHp(1, 0, LINK_PING, {1, 2, 3, 4, 5, 6, 7, 8}, b); net.ujiLen = 0; net.receive(b, n); tick();
-    cek(net.ujiLen == 11 + Seal::TO_PHONE + Seal::EXTRA && Seal::decrypt(net.seal.key(), 'h', net.ujiOut, net.ujiLen) && !memcmp(net.ujiOut + 13, net.seal.session(), 8) && net.ujiOut[13 + 13] == 1, "ping dibalas dengan nomor sesi");
+    cek(net.ujiLen == 13 + Seal::TO_PHONE + Seal::EXTRA && Seal::decrypt(net.seal.key(), 'h', net.ujiOut, net.ujiLen) && !memcmp(net.ujiOut + 13, net.seal.session(), 8) && net.ujiOut[13 + 13] == 1, "ping dibalas dengan nomor sesi");
     cek(!net.live(), "ping saja belum membuktikan HP-nya ada");
     n = dariHp(1, 10, LINK_KEEP, {12}, b); memcpy(c, b, n); net.receive(b, n); cek(net.live(), "HP hadir lewat internet");
     net.receive(c, n); n = dariHp(1, 9, 0x04, {0, 'A'}, b); notif.dismiss(); net.receive(b, n); tick(); cek(!notif.active(), "nomor lama (rekaman diulang) ditolak");
@@ -209,11 +239,12 @@ static void ujiInternet() {
     ble.ujiSambung(true); ble.ujiEvent[0] = 99; onEar(EAR_HOLD_LEFT); cek(ble.ujiEvent[0] == 99, "internet didahulukan walau Bluetooth tersambung");
     onEar(EAR_HOLD_RIGHT); cek(ble.ujiEvent[0] == DEV_EV_VOICE_START, "suara lewat Bluetooth selama HP dekat"); onEar(EAR_RELEASE_RIGHT);
     net.ujiOnline(false); onEar(EAR_HOLD_LEFT); cek(ble.ujiEvent[0] == 0, "Wi-Fi hilang: kembali ke Bluetooth");
-    ble.ujiHp = 1; onEar(EAR_CLICK_BOTH); for (int i = 0; i < 3; i++) onEar(EAR_CLICK_RIGHT); onEar(EAR_CLICK_BOTH); onEar(EAR_CLICK_BOTH); onEar(EAR_HOLD_BOTH);
+    ble.ujiSambung(false); run(3200); ujiKoneksi();
+    ble.ujiHp = 1; onEar(EAR_CLICK_BOTH); for (int i = 0; i < 3; i++) onEar(EAR_CLICK_RIGHT); onEar(EAR_CLICK_BOTH); onEar(EAR_CLICK_BOTH); onEar(EAR_HOLD_BOTH); run(LINK_SWITCH_MS + 200); state = STATE_FACE;
     cek(!net.saved() && memcmp(net.seal.key(), lama, 32), "lupakan HP: Wi-Fi terhapus, kunci diganti"); ble.ujiSambung(false); run(3200);
 }
 
-static void ujiJanji() {
+static void __attribute__((noinline)) ujiJanji() {
     ble.ujiSambung(true); ble.ujiEvent[0] = 99;
     onBle(ev(BLE_EV_COUPLE, {VOW, 1, 'A', 'n', 'a'})); run(100); foto("janji_diajak");
     onEar(EAR_HOLD_BOTH); run(1500); foto("janji_tahan"); onEar(EAR_RELEASE_BOTH); run(100); cek(ble.ujiEvent[0] == 99, "dilepas sebelum 3 detik: belum jadi");
@@ -225,11 +256,43 @@ static void ujiJanji() {
     ble.ujiSambung(false);
 }
 
+static void __attribute__((noinline)) ujiKedua() {
+    ujiPesanPanjang();
+    { static volatile bool selesai = false; static UBaseType_t sisa = 0;      // kode alat di task sebesar aslinya, dengan pesan terpanjang
+      xTaskCreate([](void*) { onBle(pesan("Ibu", "Jangan lupa makan siang ya, nanti sore ibu jemput di depan sekolah")); run(300); onEar(EAR_CLICK_BOTH); run(100); onEar(EAR_CLICK_RIGHT); run(100); state = STATE_FACE; onBle(ev(BLE_EV_COUPLE, {VOW_DONE, 'A'})); run(100); notif.dismiss(); sisa = uxTaskGetStackHighWaterMark(nullptr); selesai = true; vTaskDelete(nullptr); }, "ukur", 8192, nullptr, 1, nullptr);
+      while (!selesai) delay(10);
+      Serial.printf("[Stack] sisa %u dari 8192\n", (unsigned)sisa); cek(sisa > 2000, "stack alat masih longgar"); }
+    ujiInternet();
+    ujiJanji();
+    onShake(); run(100); cek(mood.mood() == EXPR_DIZZY, "digoyang = pusing");
+    run(3300); Serial.printf("(suasana sesudah pusing: %d)\n", mood.mood()); cek(mood.mood() != EXPR_DIZZY, "pusing berakhir");   // bisa santai atau ekspresi acak
+    cek(BatteryMonitor::percentFor(3.2f) == 0 && BatteryMonitor::percentFor(3.8f) == 50 && BatteryMonitor::percentFor(4.2f) == 100, "persen baterai");
+
+    static MoodEngine m;
+    { LGFX_Sprite& c = display.canvas(); c.fillScreen(0); Screens::status(c, 64, true, 3.88f, true, true, false, 60); foto("status_baterai", false); }
+    m.update(1000, 0, 80, 12); cek(m.mood() == EXPR_IDLE, "tanpa kejadian = santai");
+    m.update(1000, SLEEPY_AFTER_MS, 80, 12); cek(m.mood() == EXPR_SLEEPY, "5 menit diam = ngantuk");
+    m.update(1000, SLEEPING_AFTER_MS, 80, 12); cek(m.mood() == EXPR_SLEEPING, "10 menit diam = tidur");
+    m.update(1000, 0, 10, 12); cek(m.mood() == EXPR_HUNGRY, "baterai 10% = lapar");
+
+    for (int i = 0; i < EXPR_COUNT; i++) {
+        char n[16]; snprintf(n, sizeof(n), "wajah_%02d", i);
+        mood.force((FaceExpressionType)i, 60000); state = STATE_FACE;
+        face.setExpression((FaceExpressionType)i); face.update(millis() + 1000); foto(n);
+    }
+}
+
 void loop() {
     lanjutUpdate();
-    // uji_qemu.py menaruh tanda di ujung flash: 1 = semua selain update, 2 = hanya update (dua emulator berjalan bersamaan)
+    // uji_qemu.py menaruh tanda di ujung flash: 1 = dasar, 2 = update, 3 = koneksi, janji, wajah (tiga emulator berjalan bersamaan)
     uint8_t bagian = 0; esp_flash_read(nullptr, &bagian, 0x3FFFF0, 1);
     if (bagian == 2) ujiUpdate();
+    if (bagian == 3) {
+        onBle(ev(BLE_EV_TIME, {2027 >> 8, 2027 & 255, 1, 4, 9, 0, 0, 1})); run(2700);
+        ujiKedua();
+        Serial.printf("RAM sisa terkecil %u\nSELESAI lulus=%d gagal=%d\n", ESP.getMinFreeHeap(), s_pass, s_fail);
+        for (;;) delay(1000);
+    }
     ujiTelinga();
     cek(display.canvas().getBuffer() != nullptr, "kanvas 240x240 muat di RAM");
     cek(!rtc.valid(), "jam belum disetel saat baru menyala");
@@ -362,24 +425,7 @@ void loop() {
     onEar(EAR_RELEASE_RIGHT); cek(ble.ujiEvent[0] == DEV_EV_VOICE_END && ble.ujiEvent[1] == 0x80 && ble.ujiEvent[2] == 0x38 && ble.ujiEvent[3] == 1, "lepas kanan menutup rekaman, jumlah byte benar");
     onEar(EAR_HOLD_RIGHT); ble.ujiEvent[0] = 0; run(RECORD_MAX_MS + 200); cek(ble.ujiEvent[0] == DEV_EV_VOICE_END, "rekaman berhenti sendiri di batas waktu");
     ble.ujiSambung(false);
-    ujiInternet();
-    ujiJanji();
-    onShake(); run(100); cek(mood.mood() == EXPR_DIZZY, "digoyang = pusing");
-    run(3300); Serial.printf("(suasana sesudah pusing: %d)\n", mood.mood()); cek(mood.mood() != EXPR_DIZZY, "pusing berakhir");   // bisa santai atau ekspresi acak
-    cek(BatteryMonitor::percentFor(3.2f) == 0 && BatteryMonitor::percentFor(3.8f) == 50 && BatteryMonitor::percentFor(4.2f) == 100, "persen baterai");
-
-    static MoodEngine m;
-    { LGFX_Sprite& c = display.canvas(); c.fillScreen(0); Screens::status(c, 64, true, 3.88f, true, true, false, 60); foto("status_baterai", false); }
-    m.update(1000, 0, 80, 12); cek(m.mood() == EXPR_IDLE, "tanpa kejadian = santai");
-    m.update(1000, SLEEPY_AFTER_MS, 80, 12); cek(m.mood() == EXPR_SLEEPY, "5 menit diam = ngantuk");
-    m.update(1000, SLEEPING_AFTER_MS, 80, 12); cek(m.mood() == EXPR_SLEEPING, "10 menit diam = tidur");
-    m.update(1000, 0, 10, 12); cek(m.mood() == EXPR_HUNGRY, "baterai 10% = lapar");
-
-    for (int i = 0; i < EXPR_COUNT; i++) {
-        char n[16]; snprintf(n, sizeof(n), "wajah_%02d", i);
-        mood.force((FaceExpressionType)i, 60000); state = STATE_FACE;
-        face.setExpression((FaceExpressionType)i); face.update(millis() + 1000); foto(n);
-    }
+    if (bagian != 1) ujiKedua();
     Serial.printf("RAM sisa terkecil %u\n", ESP.getMinFreeHeap());
     if (bagian != 1) ujiUpdate();
     Serial.printf("SELESAI lulus=%d gagal=%d\n", s_pass, s_fail);

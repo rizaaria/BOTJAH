@@ -54,7 +54,9 @@ Kiriman berbunyi dan masuk bilah notifikasi, tetapi tidak melayang di atas layar
 
 ## BOTJAH lewat internet (`lib/services/net_link.dart`, firmware 4.8)
 
-Wi-Fi didaftarkan dari Pengaturan > Wi-Fi BOTJAH, dikirim lewat Bluetooth, paling banyak 3, hanya 2,4 GHz. Saat alat online, perintah lewat internet didahulukan; selain itu lewat Bluetooth. Daftar Wi-Fi dan pembaruan firmware selalu lewat Bluetooth; suara memakai Bluetooth bila dekat.
+Wi-Fi didaftarkan dari Pengaturan > Wi-Fi BOTJAH, dikirim lewat Bluetooth, paling banyak 3, hanya 2,4 GHz. Daftar Wi-Fi dan pembaruan firmware selalu lewat Bluetooth.
+
+Sejak firmware 4.9 hanya satu radio yang menyala. Bawaannya Wi-Fi bila ada yang terdaftar. Bila Wi-Fi tidak ditemukan (kira-kira 20 detik), sandinya salah, atau tidak ada internet, alat bertanya sekali di layarnya: ketuk kedua telinga bersamaan = pindah ke Bluetooth, ketuk satu = nanti. Bisa juga dari menu Koneksi di alat atau halaman Wi-Fi di aplikasi. Alat mulai ulang saat pindah, dan pilihannya diingat sampai diganti.
 
 - Kunci AES-256 dibuat alat dan hanya bisa dibaca HP yang sudah memasukkan kode pairing. Perantara umum hanya melihat byte acak. Kiriman yang direkam lalu diputar ulang ditolak (nomor sesi dan nomor urut).
 - HP tetap jadi otaknya: pesan teman dan jawaban AI sampai ke alat lewat aplikasi.
@@ -72,6 +74,10 @@ Mengajak atau menerima pasangan dengan menahan kedua telinga BOTJAH 3 detik. Kar
 ## Bentuk alat
 
 Warna, telinga, dan ekor bawaan ada di `code/include/config.h` (`DEFAULT_COLOR`, `DEFAULT_EARS`, `DEFAULT_TAIL`). Aplikasi membacanya saat tersambung (`...400b`, 4 byte: versi 1, warna, telinga, ekor). Mencoba bentuk lain di Dandani hanya mengubah aplikasi, kecuali ditekan "Simpan ke BOTJAH".
+
+## Pesan di layar alat (`lcd_text.dart`)
+
+Paling panjang 600 huruf, dikirim per 150 lewat `...4003`: `[panjang judul][judul][pesan]`, lalu sambungannya `[255][pesan]` (firmware 4.9; firmware lama hanya menampilkan 150 huruf pertama). Dua baris per halaman, berganti tiap 2,5 detik. Ketuk telinga kanan = halaman berikutnya, telinga kiri = tutup.
 
 ## Kode alat
 

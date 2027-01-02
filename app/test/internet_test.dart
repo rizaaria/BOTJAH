@@ -66,7 +66,7 @@ class AlatTiruan extends Relay {
   Future<void> _terima(List<int> d) async {
     final p = Uint8List.fromList(await aes.decrypt(SecretBox.fromConcatenation(d.sublist(1), nonceLength: 12, macLength: 16), secretKey: SecretKey(key), aad: const [0x61]));
     final b = ByteData.sublistView(p), hp = b.getUint32(8), c = b.getUint32(12) * 0x100000000 + b.getUint32(16), kind = p[20], body = p.sublist(21);
-    if (kind == NetLink.ping) return balas(NetLink.ping, [...body, 77, 2, 1]);
+    if (kind == NetLink.ping) return balas(NetLink.ping, [...body, 77, 2, 1, 4, 9]);
     if ('${p.sublist(0, 8)}' != '$session' || c <= (terakhir[hp] ?? 0)) return;
     terakhir[hp] = c;
     diterima.add((kind, body));
@@ -90,7 +90,7 @@ void main() {
     await l.use(key);
     await jeda();
     expect(l.live, isTrue);
-    expect('$masuk', '[(5, [77, 2])]');
+    expect('$masuk', '[(5, [77, 2]), (240, [4, 9])]');
     l
       ..send(4, [4, 5])
       ..send(4, [6]);
@@ -147,6 +147,18 @@ void main() {
     final link = BotjahLink(ble: BleService(), device: d, keys: store, relay: (_) => alat);
     await link.loadNet();
     await jeda(300);
+    await d.setInfo(DeviceInfo.parse([1, 1, 2, 3, 4, 5, 6, 4, 8]));
+    link.net!.beat();
+    await jeda();
+    expect(d.info!.firmware, '4.9'); // versi ikut dalam balasan internet
+    expect((link.canUseBluetooth, link.canUseWifi), (true, false));
+    alat.diterima.clear();
+    link.notifyMessage('Ibu', 'kata ' * 80);
+    await link.useRadio(wifi: false);
+    await jeda();
+    expect('${alat.diterima}', contains('(16, [5])'));
+    final potong = [for (final (k, d) in alat.diterima) if (k == 3) d];
+    expect((potong.length, potong.first.first, potong.skip(1).every((d) => d.first == 255)), (3, 3, true));
     expect((link.viaInternet, link.isConnected, link.canVow, d.batteryPercent), (true, true, true, 77));
     await link.forgetDevice();
     expect((link.net, await store.read()), (null, null));

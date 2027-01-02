@@ -182,7 +182,7 @@ void toastOn(ScaffoldMessengerState m, String text, {IconData? icon}) => m
     ]),
   ));
 
-Future<String?> askText(BuildContext context, {required String title, String initial = '', String? hint, String? ok, int max = 60, String? note}) {
+Future<String?> askText(BuildContext context, {required String title, String initial = '', String? hint, String? ok, int max = 60, int lines = 1, String? note}) {
   final c = TextEditingController(text: initial);
   return showDialog<String>(
     context: context,
@@ -190,7 +190,7 @@ Future<String?> askText(BuildContext context, {required String title, String ini
       title: Text(title),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (note != null) Padding(padding: const EdgeInsets.only(bottom: 14), child: Text(note, style: const TextStyle(color: AppColors.ink2))),
-        TextField(controller: c, autofocus: true, maxLength: max, decoration: InputDecoration(hintText: hint), onSubmitted: (v) => Navigator.pop(d, v.trim())),
+        TextField(controller: c, autofocus: true, maxLength: max, minLines: 1, maxLines: lines, decoration: InputDecoration(hintText: hint), onSubmitted: (v) => Navigator.pop(d, v.trim())),
       ]),
       actions: [
         TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Batal', 'Cancel'))),

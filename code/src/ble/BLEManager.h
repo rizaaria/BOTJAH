@@ -20,7 +20,7 @@ struct BleEvent { BleEventType type; uint8_t len; uint8_t data[200]; };
 /// diproses di loop(), jadi layar dan data tidak diubah dari dua task sekaligus.
 class BLEManager : public NimBLEServerCallbacks, public NimBLECharacteristicCallbacks {
 public:
-    void begin(void (*onVoice)(const uint8_t*, size_t), void (*onOta)(const uint8_t*, size_t));
+    void begin(void (*onVoice)(const uint8_t*, size_t), void (*onOta)(const uint8_t*, size_t), bool radio);     // radio = false: mode Wi-Fi, Bluetooth tidak dinyalakan
     bool poll(BleEvent& e);
     void setOn(bool on);
     bool isOn() const { return _on; }
@@ -75,6 +75,7 @@ private:
     bool _voiceNear = true;      // rekaman yang sedang berjalan lewat Bluetooth
     volatile uint16_t _peer = NO_PEER;
     volatile uint32_t _since = 0;
+    bool _radio = false;
     volatile bool _on = false, _connected = false;
 };
 #endif

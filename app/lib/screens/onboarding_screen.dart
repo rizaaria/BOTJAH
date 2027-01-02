@@ -102,7 +102,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   Text(
                     !BleService.supported
                         ? tr('Bluetooth hanya tersedia di aplikasi ponsel.', 'Bluetooth only works in the phone app.')
-                        : ble.lastError ?? tr('BOTJAH tidak ditemukan. Pastikan alat menyala dan dekat dengan ponsel.', 'BOTJAH not found. Make sure it is on and close to your phone.'),
+                        : ble.lastError ?? tr('BOTJAH tidak ditemukan. Pastikan alat menyala, dekat dengan HP, dan memakai Bluetooth (menu Koneksi di alat).', 'BOTJAH not found. Make sure it is on, close to your phone, and using Bluetooth (Connection menu on the device).'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: AppColors.amber, fontSize: 13),
                   ),

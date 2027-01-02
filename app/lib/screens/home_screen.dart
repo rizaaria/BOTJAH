@@ -234,7 +234,7 @@ class _Shortcuts extends StatelessWidget {
   Future<void> _message(BuildContext context) async {
     final link = context.read<BotjahLink>();
     if (!link.isConnected) return toast(context, tr('Hubungkan BOTJAH dulu di Pengaturan.', 'Connect BOTJAH in Settings first.'));
-    final t = await askText(context, title: tr('Tampilkan di layar BOTJAH', 'Show on BOTJAH\'s screen'), initial: tr('Semangat ya!', 'You can do it!'), ok: tr('Kirim', 'Send'));
+    final t = await askText(context, title: tr('Tampilkan di layar BOTJAH', 'Show on BOTJAH\'s screen'), hint: tr('Semangat ya!', 'You can do it!'), max: 300, lines: 4, note: tr('Pesan panjang dibagi jadi beberapa halaman. Ketuk telinga kanan untuk halaman berikutnya.', 'Long messages are split into pages. Tap the right ear for the next page.'), ok: tr('Kirim', 'Send'));
     if (t != null && t.isNotEmpty) link.notifyMessage(tr('Pesan', 'Message'), t);
   }
 }

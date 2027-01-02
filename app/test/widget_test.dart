@@ -136,6 +136,7 @@ void main() {
     final progress = read<Progress>(t);
     await t.tap(find.text('Tulis pesan'));
     await settle(t);
+    await t.enterText(find.byType(TextField).last, 'Semangat ya!');
     await t.tap(find.text('Kirim'));
     await settle(t);
     expect(link.virtual.popup?.message, 'Semangat ya!');

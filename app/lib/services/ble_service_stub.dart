@@ -66,7 +66,7 @@ class BleService extends ChangeNotifier {
   void sendLanguage(bool english) {}
   Future<void> sendWater(List<int> payload) async {}
   void sendWalkieCommand(int cmd) {}
-  void sendNotification(String title, String message) {}
+  void sendNotification(String title, String message, {bool long = false}) {}
   void sendSettings({int? brightness, int? volume}) {}
   Future<void> syncAlarms(List<List<int>> payloads) async {}
 }
