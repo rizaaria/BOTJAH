@@ -2,21 +2,24 @@
 // Cara memasang: README.md. Isi chat tidak disimpan atau dicatat.
 import { DurableObject } from 'cloudflare:workers';
 import prompt from './prompt.js';
+import { dorong } from './dorong.js';
 
 const GROQ = 'https://api.groq.com/openai/v1';
 const MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b']; // yang kedua dipakai bila jatah yang pertama habis
 const MAX_MESSAGES = 11, MAX_CHARS = 2000, MAX_TOKENS = 700, MAX_AUDIO = 600_000;
 const PER_MINUTE = 8, PER_DAY = 40; // per alamat internet
 const PER_DAY_ALL = 400; // semua pengguna
+const PUSH = { minute: 40, day: 600, all: 20_000 }; // notifikasi, per akun dan semua akun
 
 const ENGLISH = 'The user has set the app to English. Always reply in casual, warm English.'; // sama dengan di aplikasi
 
 const reply = (body, status = 200) => Response.json(body, { status });
 const fail = (status) => reply({ error: status }, status);
+const done = (status) => (status === 200 ? reply({ ok: true }) : fail(status));
 
 /** Penghitung jatah. Yang disimpan hanya sidik alamat hari ini, dihapus saat hari berganti. */
 export class Quota extends DurableObject {
-  async take(who, now = Date.now()) {
+  async take(who, now = Date.now(), { minute: perMinute, day: perDay, all: perAll } = { minute: PER_MINUTE, day: PER_DAY, all: PER_DAY_ALL }) {
     const s = this.ctx.storage, day = Math.floor(now / 864e5), minute = Math.floor(now / 6e4);
     if ((await s.get('day')) !== day) {
       await s.deleteAll();
@@ -24,7 +27,7 @@ export class Quota extends DurableObject {
     }
     const all = (await s.get('all')) ?? 0, u = (await s.get('u' + who)) ?? { n: 0, m: 0, k: 0 };
     if (u.m !== minute) { u.m = minute; u.k = 0; }
-    if (all >= PER_DAY_ALL || u.n >= PER_DAY || u.k >= PER_MINUTE) return false;
+    if (all >= perAll || u.n >= perDay || u.k >= perMinute) return false;
     u.n++; u.k++;
     await s.put({ all: all + 1, ['u' + who]: u });
     return true;
@@ -84,15 +87,26 @@ async function hear(req, auth) {
   return r.ok ? reply({ text: (await r.json()).text ?? '' }) : fail(r.status === 429 ? 429 : 502);
 }
 
+/** Sidik harian, supaya alamat internet atau akun tidak tersimpan. */
+const sidik = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(Math.floor(Date.now() / 864e5) + s)))].slice(0, 10).map((b) => b.toString(16).padStart(2, '0')).join('');
+
 export default {
   async fetch(req, env) {
     const path = new URL(req.url).pathname, run = { '/chat/completions': chat, '/audio/transcriptions': hear }[path];
-    if (path === '/' && req.method === 'GET') return reply({ botjah: 'ai', siap: !!env.GROQ_KEY });
+    if (path === '/' && req.method === 'GET') return reply({ botjah: 'ai', siap: !!env.GROQ_KEY, notifikasi: !!env.FIREBASE_KUNCI });
+    if (path === '/kirim') {
+      if (req.method !== 'POST') return fail(405);
+      if (!env.FIREBASE_KUNCI) return fail(503);
+      try {
+        return done(await dorong(req, env, async (uid) => env.QUOTA.get(env.QUOTA.idFromName('dorong')).take(await sidik(uid), Date.now(), PUSH)));
+      } catch {
+        return fail(502);
+      }
+    }
     if (!run) return fail(404);
     if (req.method !== 'POST') return fail(405);
     if (!env.GROQ_KEY) return fail(503);
-    const who = new TextEncoder().encode(Math.floor(Date.now() / 864e5) + (req.headers.get('cf-connecting-ip') ?? ''));
-    const id = [...new Uint8Array(await crypto.subtle.digest('SHA-256', who))].slice(0, 10).map((b) => b.toString(16).padStart(2, '0')).join('');
+    const id = await sidik(req.headers.get('cf-connecting-ip') ?? '');
     if (!(await env.QUOTA.get(env.QUOTA.idFromName('jatah')).take(id))) return fail(429);
     try {
       return await run(req, { Authorization: 'Bearer ' + env.GROQ_KEY });
