@@ -1,4 +1,5 @@
 // Dipakai saat tidak ada Bluetooth (web). Aplikasi tetap jalan lewat BOTJAH virtual.
+import 'aman.dart';
 import 'package:flutter/foundation.dart';
 import 'ble_types.dart';
 
@@ -20,7 +21,7 @@ class ScanResult {
   const ScanResult(this.device);
 }
 
-class BleService extends ChangeNotifier {
+class BleService extends ChangeNotifier with Aman {
   static const supported = false;
   final BleConnectionState state = BleConnectionState.disconnected;
   bool get isConnected => false;

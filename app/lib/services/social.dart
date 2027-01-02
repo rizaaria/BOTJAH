@@ -76,6 +76,7 @@ class Friend {
   int glasses; // minum pasangan, berlaku untuk tanggal glassesDay
   String glassesDay;
   String? proof; // bukti kode undangan, dipakai saat menerima permintaan
+  String push; // alamat notifikasi HP-nya, kosong bila mati
 
   Friend({
     required this.id,
@@ -101,6 +102,7 @@ class Friend {
     this.glasses = 0,
     this.glassesDay = '',
     this.proof,
+    this.push = '',
   })  : bondDay = bondDay ?? {},
         answers = answers ?? {},
         asked = asked ?? {};
@@ -126,7 +128,7 @@ class Friend {
         'id': id, 'pub': base64Url.encode(pub), 'n': name, 'c': color, 'e': ears, 'w': tail, 'l': level, 'm': mood, 'b': bond, 'v': love,
         's': lastSeen?.millisecondsSinceEpoch, 'st': state.index, 'cp': couple.index, 'cs': coupleSince?.millisecondsSinceEpoch, 'bot': bot, 'u': unread,
         'bd': bondDay, 'bt': bondDate, 'p': proof, 'q': {for (final e in answers.entries) '${e.key}': [e.value.$1, e.value.$2]},
-        'qt': {for (final e in asked.entries) '${e.key}': e.value}, 'g': glasses, 'gd': glassesDay,
+        'qt': {for (final e in asked.entries) '${e.key}': e.value}, 'g': glasses, 'gd': glassesDay, 'pt': push,
       };
   factory Friend.fromJson(Map j) {
     DateTime? t(Object? v) => v == null ? null : DateTime.fromMillisecondsSinceEpoch(v as int);
@@ -135,7 +137,7 @@ class Friend {
       level: j['l'] as int, mood: j['m'] as int, bond: j['b'] as int, love: j['v'] as int, lastSeen: t(j['s']), state: FriendState.values[j['st'] as int],
       couple: CoupleState.values[j['cp'] as int], coupleSince: t(j['cs']), bot: j['bot'] == true, unread: j['u'] as int, bondDay: Map<String, int>.from(j['bd'] as Map), bondDate: j['bt'] as String,
       proof: j['p'] as String?, answers: {for (final e in (j['q'] as Map).entries) int.parse(e.key as String): ((e.value as List)[0] as String?, (e.value as List)[1] as String?)},
-      asked: {for (final e in (j['qt'] as Map? ?? const {}).entries) int.parse(e.key as String): e.value as String}, glasses: j['g'] as int? ?? 0, glassesDay: j['gd'] as String? ?? '',
+      asked: {for (final e in (j['qt'] as Map? ?? const {}).entries) int.parse(e.key as String): e.value as String}, glasses: j['g'] as int? ?? 0, glassesDay: j['gd'] as String? ?? '', push: j['pt'] as String? ?? '',
     );
   }
 }
@@ -214,6 +216,7 @@ class Social extends ChangeNotifier {
 
   final List<_Out> _outbox = [];
   final List<String> _seen = [];
+  final List<(String, String)> _late = []; // tanda terima yang menunggu sambungan
   final Map<String, SecretKey> _keys = {};
   Invite? myInvite;
   final List<Invite> joining = []; // menunggu diterima
@@ -227,6 +230,32 @@ class Social extends ChangeNotifier {
   /// Percakapan yang sedang terbuka: tidak dihitung belum dibaca.
   String? openChat;
   void Function(SocialEvent)? onEvent;
+
+  /// Alamat notifikasi HP ini, ikut di kartu untuk teman. null: belum diketahui.
+  String? _push;
+  set pushAddress(String? v) {
+    if (v == _push) return;
+    _push = v;
+    if (v != null && enabled) hello();
+  }
+
+  /// Membangunkan HP teman lewat FCM. [data] kiriman yang sudah terenkripsi, kosong bila terlalu besar.
+  /// false: alamatnya sudah tidak berlaku.
+  Future<bool> Function(String address, String data)? pusher;
+  Duration pushAfter = const Duration(milliseconds: 2500);
+
+  /// Kiriman yang dibawa notifikasi. Isinya sama persis dengan yang lewat perantara, jadi yang datang dua kali diabaikan.
+  Future<void> receive(String data) async {
+    if (!enabled) return;
+    if (data.isNotEmpty) {
+      try {
+        final d = base64.decode(data);
+        _queue = _queue.then((_) => _onData(_inbox(myId), d)).catchError((Object e) => debugPrint('[Teman] Kiriman diabaikan'));
+        await _queue;
+      } on FormatException catch (_) {}
+    }
+    _relay?.check();
+  }
 
   /// Resmi berpasangan, siapa pun yang mengajak.
   void Function(Friend)? onCouple;
@@ -293,6 +322,10 @@ class Social extends ChangeNotifier {
     r.onMessage = (t, d) => _queue = _queue.then((_) => _onData(t, d)).catchError((Object e) => debugPrint('[Teman] Kiriman diabaikan'));
     r.onState = (on) {
       if (on) {
+        for (final (id, o) in _late) {
+          _sendTo(id, {'i': _id(), 'a': DateTime.now().millisecondsSinceEpoch, 't': 'ok', 'o': o}).ignore();
+        }
+        _late.clear();
         hello(ask: true);
         _flush();
       }
@@ -614,7 +647,7 @@ class Social extends ChangeNotifier {
   /// Jumlah minum hanya ikut ke pasangan.
   Map<String, Object?> _card([Friend? to]) => {
         'n': nickname, 'c': device.bodyColor, 'e': device.ears, 'w': device.tail, 'l': progress.level, 'm': (device.mood == MoodType.thinking ? MoodType.idle : device.mood).index, // aplikasi sebelum 1.5 belum kenal wajah mikir
-       
+        if (_push != null) 'p': _push,
         if (to?.couple == CoupleState.active) ...{'g': progress.count(Act.water), 'gd': progress.today},
       };
 
@@ -626,6 +659,8 @@ class Social extends ChangeNotifier {
     if (BotjahDevice.tailNames.containsKey(m['w'])) f.tail = m['w'] as String;
     if (m['l'] is int) f.level = (m['l'] as int).clamp(1, Progress.levels.length);
     if (m['m'] is int) f.mood = (m['m'] as int).clamp(0, MoodType.values.length - 1);
+    final push = m['p'];
+    if (push is String && RegExp(r'^[\w:-]{0,500}$').hasMatch(push)) f.push = push;
     if (m['g'] is int && f.couple == CoupleState.active) {
       f.glasses = (m['g'] as int).clamp(0, 99);
       f.glassesDay = clean(m['gd'], 10);
@@ -639,15 +674,35 @@ class Social extends ChangeNotifier {
       );
 
   /// [1][id pengirim 16][isi] atau [3][kunci publik 32][isi] untuk perkenalan.
-  Future<bool> _sendTo(String to, Map<String, Object?> body, {bool withKey = false}) async {
+  Future<List<int>?> _pack(String to, Map<String, Object?> body, bool withKey) async {
     final f = _friends.where((f) => f.id == to).firstOrNull;
     final pub = f?.pub ?? _gone[to]?.$1;
-    if (pub == null || (f?.bot ?? false) || _pair == null) return false;
+    if (pub == null || (f?.bot ?? false) || _pair == null) return null;
     final key = await _keyFor(to, pub);
     final box = await _aes.encrypt(utf8.encode(jsonEncode(body)), secretKey: key, aad: utf8.encode('$myId>$to'));
     final head = withKey ? [3, ..._pub!] : [1, for (var i = 0; i < 32; i += 2) int.parse(myId.substring(i, i + 2), radix: 16)];
-    return _relay?.publish(_inbox(to), [...head, ...box.concatenation()]) ?? false;
+    return [...head, ...box.concatenation()];
   }
+
+  Future<bool> _sendTo(String to, Map<String, Object?> body, {bool withKey = false}) async {
+    final d = await _pack(to, body, withKey);
+    return d != null && (_relay?.publish(_inbox(to), d) ?? false);
+  }
+
+  /// Belum ada tanda terima: aplikasinya sedang tertutup, jadi HP-nya dibangunkan. Dua kali percobaan.
+  void _wake(Friend f, _Out o, bool withKey, [int tries = 2]) => Timer(pushAfter * (3 - tries) * (3 - tries), () async {
+        if (_disposed || pusher == null || f.push.isEmpty || !_outbox.contains(o)) return;
+        final address = f.push;
+        try {
+          final d = base64.encode(await _pack(f.id, o.body, withKey) ?? const []);
+          if (!await pusher!(address, d.length > 3500 ? '' : d) && f.push == address) {
+            f.push = '';
+            _changed();
+          }
+        } catch (_) {
+          if (tries > 1) _wake(f, o, withKey, tries - 1);
+        }
+      });
 
   /// Sekali kirim, boleh hilang (status daring).
   void _sendNow(Friend f, Map<String, Object?> body) => _sendTo(f.id, {'i': _id(), 'a': DateTime.now().millisecondsSinceEpoch, ...body}).ignore();
@@ -659,7 +714,9 @@ class Social extends ChangeNotifier {
     if (f.bot) {
       _botReply(f, m);
     } else {
-      _outbox.add(_Out(f.id, id, m, now));
+      final o = _Out(f.id, id, m, now);
+      _outbox.add(o);
+      if (pusher != null) _wake(f, o, withKey);
       if (_outbox.length > 200) _outbox.removeAt(0);
       _sendTo(f.id, m, withKey: withKey).ignore();
     }
@@ -803,7 +860,7 @@ class Social extends ChangeNotifier {
       onEvent?.call(SocialEvent(f, 'bye', tr('${f.name} keluar dari daftar temanmu', '${f.name} left your friend list')));
       return _drop(f);
     }
-    if (!f.bot) _sendNow(f, {'t': 'ok', 'o': id});
+    if (!f.bot) online ? _sendNow(f, {'t': 'ok', 'o': id}) : _late.add((f.id, id));
     if (_seen.contains(id)) return; // kiriman ulang
     _seen.add(id);
     if (_seen.length > 300) _seen.removeAt(0);

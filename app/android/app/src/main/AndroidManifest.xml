@@ -57,6 +57,15 @@
             android:name=".CekService"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Kiriman teman membangunkan aplikasi. Alamatnya baru dibuat saat notifikasi dinyalakan -->
+        <service
+            android:name=".Dorong"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
         <receiver
             android:name=".Bangun"
             android:exported="false">

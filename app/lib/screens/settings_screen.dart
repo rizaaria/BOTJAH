@@ -3,17 +3,21 @@ import 'package:provider/provider.dart';
 import '../lang.dart';
 import '../theme.dart';
 import '../models/botjah_device.dart';
+import '../services/account.dart';
 import '../services/ai_service.dart';
 import '../services/botjah_link.dart';
 import '../services/notif.dart';
 import '../services/performa.dart';
 import '../services/social.dart';
+import '../services/sync.dart';
 import '../services/talk.dart';
 import '../services/updates.dart';
 import '../widgets/ai_settings.dart';
 import '../widgets/update_panel.dart';
+import '../widgets/voice_help.dart';
 import '../widgets/ui.dart';
 import 'dress_sheet.dart';
+import 'privacy_screen.dart';
 import 'wifi_screen.dart';
 
 /// Menu pendek. Isi yang panjang ada di halamannya masing-masing.
@@ -59,15 +63,21 @@ class SettingsScreen extends StatelessWidget {
             trailing: Switch(key: const ValueKey('halus'), value: context.watch<Performa>().smooth, onChanged: context.read<Performa>().setSmooth),
           ),
         ]),
+        if (context.watch<Account>().supported) ...[
+          Heading(tr('Akun', 'Account')),
+          MenuGroup([
+            MenuRow(Icons.account_circle_rounded, context.watch<Account>().email, sub: syncLabel(context.watch<Sync>()), onTap: () => open(tr('Akun', 'Account'), const [_AccountPanel()])),
+          ]),
+        ],
         if (s.enabled) ...[
-          Heading(tr('Akun teman', 'Friend account')),
+          Heading(tr('Profil teman', 'Friend profile')),
           MenuGroup([
             MenuRow(Icons.person_rounded, tr('Nama panggilan', 'Nickname'), sub: s.nickname, onTap: () async {
               final n = await askText(context, title: tr('Nama panggilan', 'Nickname'), initial: s.nickname, max: 20, note: tr('Nama ini yang dilihat teman-temanmu.', 'This is the name your friends see.'));
               if (n != null && n.isNotEmpty) s.rename(n);
             }),
-            MenuRow(Icons.person_off_rounded, tr('Hapus akun teman', 'Delete friend account'), sub: tr('Semua teman dan obrolan di HP ini', 'All friends and chats on this phone'), color: AppColors.pink, onTap: () async {
-              if (await confirm(context, title: tr('Hapus akun teman?', 'Delete friend account?'), body: tr('Semua teman, pasangan, dan obrolan di HP ini dihapus. Ini tidak bisa dibatalkan.', 'All friends, your partner, and chats on this phone will be deleted. This cannot be undone.'), ok: tr('Hapus', 'Delete'))) await s.disable();
+            MenuRow(Icons.person_off_rounded, tr('Hapus profil teman', 'Delete friend profile'), sub: tr('Semua teman dan obrolan dengan mereka', 'All friends and chats with them'), color: AppColors.pink, onTap: () async {
+              if (await confirm(context, title: tr('Hapus profil teman?', 'Delete friend profile?'), body: tr('Semua teman, pasangan, dan obrolan dengan mereka dihapus. Ini tidak bisa dibatalkan.', 'All friends, your partner, and chats with them will be deleted. This cannot be undone.'), ok: tr('Hapus', 'Delete'))) await s.disable();
             }),
           ]),
         ],
@@ -96,6 +106,89 @@ class _Page extends StatelessWidget {
         appBar: AppBar(title: Text(title)),
         body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: body),
       );
+}
+
+String syncLabel(Sync s) {
+  if (s.busy) return tr('Mencadangkan...', 'Backing up...');
+  if (s.failed) return tr('Belum tercadangkan, dicoba lagi nanti', 'Not backed up yet, will retry later');
+  final t = s.last;
+  if (t == null) return tr('Belum tercadangkan', 'Not backed up yet');
+  final n = DateTime.now(), time = '${'${t.hour}'.padLeft(2, '0')}:${'${t.minute}'.padLeft(2, '0')}';
+  return n.year == t.year && n.month == t.month && n.day == t.day ? tr('Tercadangkan hari ini, $time', 'Backed up today, $time') : tr('Tercadangkan ${t.day} ${longMonths[t.month - 1]}, $time', 'Backed up ${longMonths[t.month - 1]} ${t.day}, $time');
+}
+
+class _AccountPanel extends StatefulWidget {
+  const _AccountPanel();
+  @override
+  State<_AccountPanel> createState() => _AccountPanelState();
+}
+
+class _AccountPanelState extends State<_AccountPanel> {
+  bool _busy = false;
+
+  Future<void> _run(Future<void> Function() f) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await f();
+    } on AccountException catch (e) {
+      if (mounted) toast(context, e.message);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _backup() => _run(() async {
+        final ok = await context.read<Sync>().push(force: true);
+        if (mounted) toast(context, ok ? tr('Semua tercadangkan.', 'Everything is backed up.') : tr('Belum bisa mencadangkan. Periksa internet.', 'Could not back up. Check your internet.'));
+      });
+
+  Future<void> _leave() => _run(() async {
+        final sync = context.read<Sync>(), notif = context.read<Notif>();
+        final saved = await sync.push(force: true);
+        if (!mounted || !sync.account.ready) return;
+        if (!await confirm(context,
+            title: tr('Keluar dari akun?', 'Sign out?'),
+            body: saved
+                ? tr('Semua sudah tercadangkan. Data di HP ini dihapus, dan kembali saat kamu masuk lagi. Alat BOTJAH perlu dihubungkan ulang.', 'Everything is backed up. Data on this phone is removed and returns when you sign in again. Your BOTJAH device must be connected again.')
+                : tr('Perubahan terbaru BELUM tercadangkan dan akan hilang. Lebih aman tunggu sampai ada internet.', 'Your latest changes are NOT backed up and will be lost. It is safer to wait for internet.'),
+            ok: tr('Keluar', 'Sign out'))) return;
+        await notif.enable(false);
+        await sync.leave();
+      });
+
+  Future<void> _delete() => _run(() async {
+        final sync = context.read<Sync>(), social = context.read<Social>(), notif = context.read<Notif>();
+        if (!await confirm(context,
+            title: tr('Hapus akun selamanya?', 'Delete your account forever?'),
+            body: tr('Level, teman, pasangan, dan semua obrolan dihapus dari akun dan HP ini. Tidak bisa dikembalikan. Google akan meminta kamu memilih akun lagi untuk memastikan.', 'Your level, friends, partner, and all chats are deleted from your account and this phone. This cannot be undone. Google will ask you to choose your account again to confirm.'),
+            ok: tr('Hapus', 'Delete'))) return;
+        await sync.deleteAccount(() async {
+          await notif.enable(false);
+          if (social.enabled) await social.disable();
+        });
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    final a = context.watch<Account>(), s = context.watch<Sync>();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Panel(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (a.name.isNotEmpty) Text(a.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+          Text(a.email, style: const TextStyle(color: AppColors.ink2)),
+          const SizedBox(height: 10),
+          Text(tr('Teman, pasangan, level, catatan harian, obrolan AI, pesan teman, dan dandanan tersimpan di akun. Pesan suara dan alat yang terhubung tidak ikut.', 'Friends, partner, level, daily records, AI chats, friend messages, and outfits are saved to your account. Voice messages and the connected device are not.'), style: const TextStyle(fontSize: 13, color: AppColors.ink2)),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      MenuGroup([
+        MenuRow(Icons.cloud_upload_rounded, tr('Cadangkan sekarang', 'Back up now'), sub: syncLabel(s), onTap: _busy ? null : _backup),
+        MenuRow(Icons.shield_rounded, tr('Kebijakan privasi', 'Privacy policy'), onTap: () => showPrivacy(context)),
+        MenuRow(Icons.logout_rounded, tr('Keluar', 'Sign out'), onTap: _busy ? null : _leave),
+        MenuRow(Icons.delete_forever_rounded, tr('Hapus akun', 'Delete account'), sub: tr('Semua data dihapus selamanya', 'All data is deleted forever'), color: AppColors.pink, onTap: _busy ? null : _delete),
+      ]),
+    ]);
+  }
 }
 
 class _NotifPanel extends StatelessWidget {
@@ -129,11 +222,13 @@ class _NotifPanel extends StatelessWidget {
           Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(tr('Terima seketika', 'Receive instantly'), style: const TextStyle(fontWeight: FontWeight.w900)),
+                Text((n.push ?? '').isEmpty ? tr('Terima seketika', 'Receive instantly') : tr('Jaga BOTJAH tetap terhubung', 'Keep BOTJAH connected'), style: const TextStyle(fontWeight: FontWeight.w900)),
                 Text(
                   n.instant
                       ? tr('Android mewajibkan satu notifikasi tetap selama ini menyala. BOTJAH di dekatmu juga tetap terhubung.', 'Android requires one permanent notification while this is on. A nearby BOTJAH also stays connected.')
-                      : tr('Sekarang dicek kira-kira tiap 15 menit, tanpa notifikasi tetap. Bisa lebih lama saat HP tidur.', 'Now checked about every 15 minutes, without a permanent notification. It can take longer while the phone sleeps.'),
+                      : (n.push ?? '').isNotEmpty
+                          ? tr('Kiriman teman sudah masuk seketika tanpa ini. Nyalakan hanya bila kiriman dari BOTJAH juga harus masuk saat aplikasi ditutup.', 'Messages from friends already arrive instantly without this. Turn it on only if things sent by BOTJAH should also arrive when the app is closed.')
+                          : tr('Sekarang dicek kira-kira tiap 15 menit, tanpa notifikasi tetap. Bisa lebih lama saat HP tidur.', 'Now checked about every 15 minutes, without a permanent notification. It can take longer while the phone sleeps.'),
                   style: const TextStyle(fontSize: 13, color: AppColors.ink2),
                 ),
               ]),
@@ -163,16 +258,8 @@ class _VoiceSettingsState extends State<_VoiceSettings> {
 
   Future<void> _try(Talk t) async {
     setState(() => _trying = true);
-    final clip = await t.speech.say(tr('Halo! Aku ${t.link.device.name}. Senang bertemu kamu.', 'Hello! I am ${t.link.device.name}. Nice to meet you.'), Lang.code);
-    if (!mounted) return;
-    setState(() => _trying = false);
-    if (clip == null) {
-      toast(context, tr('HP ini belum punya suara bahasa Indonesia. Pasang dari pengaturan HP, cari "text-to-speech".', 'This phone has no English voice yet. Install one from your phone settings, search for "text-to-speech".'));
-    } else if (!t.link.isConnected) {
-      toast(context, tr('Hubungkan BOTJAH dulu.', 'Connect BOTJAH first.'));
-    } else {
-      await t.link.talk(clip);
-    }
+    await sayOnPhone(context, tr('Halo! Aku ${t.link.device.name}. Senang bertemu kamu.', 'Hello! I am ${t.link.device.name}. Nice to meet you.'), device: true);
+    if (mounted) setState(() => _trying = false);
   }
 
   @override
@@ -182,7 +269,7 @@ class _VoiceSettingsState extends State<_VoiceSettings> {
       if (t.speech.supported)
         MenuRow(Icons.record_voice_over_rounded, tr('BOTJAH bersuara', 'BOTJAH speaks'),
             sub: t.link.demo ? tr('Jawaban AI diucapkan lewat speaker HP', 'AI answers are spoken through your phone') : tr('Jawaban AI diucapkan lewat speaker BOTJAH', 'AI answers are spoken through BOTJAH\'s speaker'), trailing: Switch(key: const ValueKey('bersuara'), value: t.voice, onChanged: t.setVoice)),
-      if (t.speech.supported) MenuRow(Icons.play_circle_rounded, tr('Coba suaranya', 'Try the voice'), sub: _trying ? tr('Menyiapkan...', 'Preparing...') : null, onTap: _trying ? null : () => _try(t)),
+      if (t.speech.supported) MenuRow(Icons.play_circle_rounded, tr('Coba suaranya', 'Try the voice'), sub: _trying ? tr('Menyiapkan...', 'Preparing...') : t.link.isConnected && !t.link.demo ? tr('Terdengar di HP dan di BOTJAH', 'Plays on your phone and on BOTJAH') : tr('Terdengar di HP ini', 'Plays on this phone'), onTap: _trying ? null : () => _try(t)),
       MenuRow(Icons.hearing_rounded, tr('Jawab suara dari telinga kanan', 'Answer the right ear'),
           sub: ai.canHear ? tr('Rekamannya dikirim ke AI, walau halaman chat tertutup', 'The recording is sent to the AI, even when the chat page is closed') : tr('Butuh AI BOTJAH atau Groq', 'Needs BOTJAH AI or Groq'), trailing: Switch(key: const ValueKey('jawab'), value: t.hears, onChanged: t.setHears)),
     ]);

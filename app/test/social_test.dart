@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class Hub {
   final relays = <FakeRelay>[];
   final log = <(String, Uint8List)>[];
+  FakeRelay relay() => FakeRelay(this);
   void send(String t, Uint8List d) {
     log.add((t, d));
     for (final r in [...relays]) {

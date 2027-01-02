@@ -1,3 +1,4 @@
+import 'aman.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,7 +14,7 @@ import 'voice_clip.dart';
 
 /// Obrolan dengan BOTJAH, dari ketikan maupun dari telinga kanannya. Tidak bergantung pada layar:
 /// yang dibicarakan lewat alat tetap dijawab, diucapkan, dan masuk riwayat walau layar chat tertutup.
-class Talk extends ChangeNotifier {
+class Talk extends ChangeNotifier with Aman {
   Talk({required this.ai, required this.link, required this.progress, Speech? speech}) : speech = speech ?? Speech();
   final AiService ai;
   final BotjahLink link;

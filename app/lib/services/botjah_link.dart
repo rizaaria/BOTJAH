@@ -1,3 +1,4 @@
+import 'aman.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -29,7 +30,7 @@ class LinkKeyStore implements SeedStore {
 
 /// Satu pintu untuk semua layar: perintah diteruskan ke BOTJAH virtual (mode
 /// tanpa alat) atau ke alat asli lewat BLE.
-class BotjahLink extends ChangeNotifier {
+class BotjahLink extends ChangeNotifier with Aman {
   final BleService ble;
   final BotjahDevice device;
   final VirtualBotjah virtual;

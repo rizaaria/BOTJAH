@@ -5,6 +5,7 @@ import '../models/botjah_device.dart';
 import '../services/ai_service.dart';
 import '../services/progress.dart';
 import '../services/talk.dart';
+import '../widgets/voice_help.dart';
 import '../widgets/cat_face.dart';
 import '../widgets/ui.dart';
 import '../lang.dart';
@@ -79,7 +80,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
         Expanded(
           child: ListView(reverse: true, padding: const EdgeInsets.fromLTRB(16, 12, 16, 12), children: [
             if (c.busy) const _Typing(),
-            for (final m in log.reversed) _Bubble(m.text, m.me),
+            for (final m in log.reversed) _Bubble(m.text, m.me, listen: !m.me && !m.note && talk.speech.supported),
             if (log.isEmpty && ai.cloud)
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
@@ -133,8 +134,8 @@ class _AiChatScreenState extends State<AiChatScreen> {
 
 class _Bubble extends StatelessWidget {
   final String text;
-  final bool me;
-  const _Bubble(this.text, this.me);
+  final bool me, listen;
+  const _Bubble(this.text, this.me, {this.listen = false});
   @override
   Widget build(BuildContext context) => Align(
         alignment: me ? Alignment.centerRight : Alignment.centerLeft,
@@ -143,7 +144,43 @@ class _Bubble extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
           constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width.clamp(0, 480) * .78),
           decoration: BoxDecoration(color: me ? AppColors.accent : AppColors.card, borderRadius: BorderRadius.circular(20).copyWith(bottomRight: Radius.circular(me ? 6 : 20), bottomLeft: Radius.circular(me ? 20 : 6))),
-          child: Text(text, style: TextStyle(color: me ? Colors.white : AppColors.ink)),
+          child: !listen
+              ? Text(text, style: TextStyle(color: me ? Colors.white : AppColors.ink))
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(text, style: const TextStyle(color: AppColors.ink)), _Listen(text)]),
+        ),
+      );
+}
+
+/// Dengarkan satu jawaban di speaker HP.
+class _Listen extends StatefulWidget {
+  final String text;
+  const _Listen(this.text);
+  @override
+  State<_Listen> createState() => _ListenState();
+}
+
+class _ListenState extends State<_Listen> {
+  bool _busy = false;
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: _busy
+              ? null
+              : () async {
+                  setState(() => _busy = true);
+                  await sayOnPhone(context, widget.text);
+                  if (mounted) setState(() => _busy = false);
+                },
+          child: Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 2, right: 8),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(_busy ? Icons.hourglass_top_rounded : Icons.volume_up_rounded, size: 18, color: AppColors.accent),
+              const SizedBox(width: 6),
+              Flexible(child: Text(_busy ? tr('Menyiapkan...', 'Preparing...') : tr('Dengarkan', 'Listen'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.accent))),
+            ]),
+          ),
         ),
       );
 }

@@ -37,12 +37,20 @@ object Otak {
                         r.success(mapOf("tanpaLayar" to tanpaLayar, "buka" to dibuka))
                         dibuka = null
                     }
+                    "firebase" -> r.success(mapOf("kunci" to app.getString(R.string.google_api_key), "proyek" to app.getString(R.string.project_id), "web" to app.getString(R.string.default_web_client_id)))
+                    "alamat" -> Dorong.alamat { r.success(it) }
+                    "ambil" -> r.success(Dorong.ambil())
+                    "selesai" -> {
+                        Dorong.selesai()
+                        r.success(null)
+                    }
                     "jaga" -> r.success(jaga(app, m.arguments == true))
                     "berkala" -> {
                         berkala(app, m.arguments == true)
                         r.success(null)
                     }
                     "ucapkan" -> Suara.buat(app, m.argument("teks") ?: "", m.argument("bahasa") ?: "id") { r.success(it) }
+                    "pasangSuara" -> r.success(Suara.pasang(app))
                     "tampil" -> {
                         tampil(app, m.argument("tag") ?: "", m.argument("judul") ?: "", m.argument("isi") ?: "")
                         r.success(null)
@@ -77,6 +85,7 @@ object Otak {
         return e
     }
 
+    fun kabari(apa: String) { kanal?.invokeMethod(apa, null) }
     fun denyut() { kanal?.invokeMethod("denyut", null) }
 
     fun buka(tag: String) {

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/botjah_device.dart';
 import '../services/ble_service.dart';
 import '../services/notif.dart';
+import '../services/account.dart';
 import '../services/social.dart';
 import '../theme.dart';
 import '../widgets/botjah_3d.dart';
@@ -51,7 +52,7 @@ class _Intro extends StatefulWidget {
 }
 
 class _IntroState extends State<_Intro> {
-  final _name = TextEditingController();
+  late final _name = TextEditingController(text: Social.clean(context.read<Account>().name.split(' ').first, 20));
   bool _busy = false;
   String? _error;
 
@@ -92,7 +93,7 @@ class _IntroState extends State<_Intro> {
         const SizedBox(height: 18),
         Text(tr('Sambungkan BOTJAH-mu dengan teman', 'Connect your BOTJAH with friends'), style: const TextStyle(fontSize: 22, height: 1.2, fontWeight: FontWeight.w900)),
         const SizedBox(height: 6),
-        Text(tr('Kirim pelukan, pesan, dan suara yang langsung muncul di BOTJAH mereka. Tidak perlu email atau nomor HP.', 'Send hugs, messages, and voice that appear right on their BOTJAH. No email or phone number needed.'), style: const TextStyle(color: AppColors.ink2)),
+        Text(tr('Kirim pelukan, pesan, dan suara yang langsung muncul di BOTJAH mereka.', 'Send hugs, messages, and voice that appear right on their BOTJAH.'), style: const TextStyle(color: AppColors.ink2)),
         const SizedBox(height: 18),
         TextField(key: const ValueKey('nama-panggilan'), controller: _name, maxLength: 20, textInputAction: TextInputAction.done, onSubmitted: (_) => _start(), decoration: InputDecoration(labelText: tr('Nama panggilanmu', 'Your nickname'), errorText: _error)),
         const SizedBox(height: 8),
@@ -110,7 +111,7 @@ class _PrivacyNote extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(
           child: Text(
-            tr('Isi kiriman dienkripsi dan hanya bisa dibaca temanmu. Kiriman lewat server umum untuk uji coba, yang bisa melihat waktu kirimnya tapi tidak isinya.', 'Everything you send is encrypted and only your friend can read it. It travels through a public test server, which can see when you send but not what.'),
+            tr('Kiriman dienkripsi dari HP-mu sampai HP temanmu. Server penghubungnya hanya bisa melihat waktu kirim, bukan isinya. Riwayat pesan dicadangkan di akun masing-masing.', 'Everything you send is encrypted from your phone to your friend\'s. The relay server can see when you send, but not what. Message history is backed up to each person\'s account.'),
             style: const TextStyle(fontSize: 13, color: AppColors.ink2),
           ),
         ),

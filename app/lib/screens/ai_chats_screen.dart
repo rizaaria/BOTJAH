@@ -61,7 +61,7 @@ class AiChatsScreen extends StatelessWidget {
             return Padding(
               padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
               child: Text(
-                chats.isEmpty ? tr('Belum ada obrolan. Yang kamu tulis nanti tersimpan di sini.', 'No chats yet. What you write will be saved here.') : tr('Riwayat hanya disimpan di HP ini, sampai ${AiChat.maxChats} obrolan dan ${AiChat.maxMsgs} pesan terakhir di tiap obrolan.', 'Chats are only kept on this phone, up to ${AiChat.maxChats} chats and the last ${AiChat.maxMsgs} messages in each.'),
+                chats.isEmpty ? tr('Belum ada obrolan. Yang kamu tulis nanti tersimpan di sini.', 'No chats yet. What you write will be saved here.') : tr('Riwayat tersimpan sampai ${AiChat.maxChats} obrolan dan ${AiChat.maxMsgs} pesan terakhir di tiap obrolan.', 'Chats are kept up to ${AiChat.maxChats} chats and the last ${AiChat.maxMsgs} messages in each.'),
                 style: const TextStyle(fontSize: 13, color: AppColors.ink2),
               ),
             );

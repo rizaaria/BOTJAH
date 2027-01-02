@@ -59,7 +59,7 @@ void main() {
     });
     final n = Notif(supported: true);
     await n.load();
-    expect((n.on, n.headless, calls.join()), (true, true, 'siap null'));
+    expect((n.on, n.headless, calls.join()), (true, true, 'siap nullalamat null'));
     final open = <String>[];
     n.onOpen = open.add;
     var beats = 0;
@@ -71,6 +71,43 @@ void main() {
     n.show('teman1', 'Ana', 'halo');
     await n.enable(false);
     expect(calls, contains('jaga false'));
+    m.setMockMethodCallHandler(Notif.channel, null);
+  });
+
+  test('notifikasi dorong: yang datang sebelum siap tetap diolah, alamat dicabut saat dimatikan', () async {
+    SharedPreferences.setMockInitialValues({'notif_on': true});
+    final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger, calls = <String>[];
+    var antre = ['satu', 'dua'];
+    m.setMockMethodCallHandler(Notif.channel, (c) async {
+      calls.add(c.method);
+      if (c.method == 'alamat') return 'token-1';
+      if (c.method != 'ambil') return null;
+      final l = antre;
+      antre = [];
+      return l;
+    });
+    Future<void> dariAndroid(String apa) async {
+      await m.handlePlatformMessage('botjah/notif', const StandardMethodCodec().encodeMethodCall(MethodCall(apa)), (_) {});
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+
+    final n = Notif(supported: true), dapat = <String>[], alamat = <String?>[];
+    n.onAddress = alamat.add;
+    await n.load();
+    await dariAndroid('dorong'); // belum ada yang menangani: dibiarkan di antrean
+    expect((calls.contains('ambil'), alamat.join()), (false, 'token-1'));
+    n.onPush = (d) async {
+      if (d == 'satu') throw StateError('rusak'); // satu yang rusak tidak menahan yang lain
+      dapat.add(d);
+    };
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect((dapat.join(), calls.last), ('dua', 'selesai'));
+    antre = ['tiga'];
+    await dariAndroid('dorong');
+    expect(dapat, ['dua', 'tiga']);
+    await n.enable(false);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(alamat, ['token-1', '']);
     m.setMockMethodCallHandler(Notif.channel, null);
   });
 }

@@ -1,9 +1,10 @@
+import 'aman.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Pengingat harian untuk pengguna. Jadwalnya dikirim ke BOTJAH dan ke alarm Android,
 /// jadi keduanya bisa mengingatkan sendiri walau aplikasinya ditutup.
-abstract class Reminder extends ChangeNotifier {
+abstract class Reminder extends ChangeNotifier with Aman {
   Reminder(this._key, this._sync, this._defaults) : times = _defaults;
   static const maxTimes = 8;
   final String _key; // juga nama pengingat di sisi Android

@@ -1,3 +1,4 @@
+import 'aman.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'voice_clip.dart';
@@ -21,7 +22,7 @@ class InboxItem {
 }
 
 /// Yang datang dari alat. Hanya di memori: hilang saat aplikasi ditutup dan tidak dikirim ke mana pun.
-class Inbox extends ChangeNotifier {
+class Inbox extends ChangeNotifier with Aman {
   Inbox({Future<void> Function(Uint8List wav)? play}) : _playWav = play;
   static const maxItems = 20;
 

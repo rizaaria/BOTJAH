@@ -27,7 +27,7 @@ Saran: saat mulai dipakai beberapa orang, pindah dulu ke paket gratis EMQX Serve
 
 ## 3. Notifikasi
 
-Sudah berjalan di Android tanpa server. Bawaannya mengecek kira-kira tiap 15 menit tanpa notifikasi tetap; "Terima seketika" lebih cepat tetapi memakai satu notifikasi tetap. Supaya seketika tanpa notifikasi tetap, perlu Firebase Cloud Messaging (gratis, tetapi butuh akun Firebase milikmu dan server kecil untuk mengirim).
+**Sudah** sejak aplikasi 1.9.0: kiriman teman masuk seketika lewat Firebase Cloud Messaging tanpa notifikasi tetap, gratis. Pengirimnya perantara Cloudflare yang sama dengan AI. Cara memasang: [`server/firebase`](server/firebase).
 
 ## 4. Sebelum aplikasi disebar
 
@@ -35,7 +35,7 @@ Sudah berjalan di Android tanpa server. Bawaannya mengecek kira-kira tiap 15 men
 |---|---|---|
 | Kunci tanda tangan aplikasi | gratis | sudah dibuat, tersimpan di laptop. Cadangkan: hilang berarti aplikasi tidak bisa diperbarui |
 | Akun Google Play | US$25 sekali bayar | akun pribadi baru wajib uji tertutup dengan minimal 12 penguji selama 14 hari berturut-turut |
-| Kebijakan privasi | gratis (halaman web) | wajib untuk Play Store, karena ada Bluetooth, suara, dan pesan |
+| Kebijakan privasi | gratis | **sudah**: [`PRIVASI.md`](PRIVASI.md). Perlu ditinjau lagi dan diberi alamat kontak sebelum masuk Play Store |
 | Penjelasan layanan latar belakang | gratis | diminta Play Store untuk izin "tetap terhubung" |
 | iPhone | Mac dan akun Apple Developer (tahunan) | belum dikerjakan; notifikasinya perlu Firebase |
 

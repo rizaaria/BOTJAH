@@ -1,3 +1,4 @@
+import 'aman.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
@@ -35,7 +36,7 @@ class PairingError implements Exception {
   const PairingError();
 }
 
-class BleService extends ChangeNotifier {
+class BleService extends ChangeNotifier with Aman {
   /// [bond] meminta kode lewat kotak bawaan Android; mengembalikan true bila HP ini memang sudah terdaftar.
   BleService({Future<bool> Function(BluetoothDevice)? bond, Future<void> Function(BluetoothDevice)? unbond})
       : _bond = bond ?? _androidBond,

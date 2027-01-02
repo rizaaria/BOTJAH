@@ -1,3 +1,4 @@
+import 'aman.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -12,7 +13,7 @@ import 'progress.dart';
 import '../lang.dart';
 
 /// Sama dengan `version` di pubspec.yaml (dijaga test/updates_test.dart).
-const appVersion = '1.8.0';
+const appVersion = '1.9.1';
 
 class Release {
   const Release(this.version, this._note, [this.file = '', this._noteEn = '']);
@@ -21,7 +22,7 @@ class Release {
 }
 
 /// Latar baru, aplikasi baru, dan firmware baru dari pembaruan/katalog.json di GitHub Pages. Tanpa server sendiri.
-class Updates extends ChangeNotifier {
+class Updates extends ChangeNotifier with Aman {
   Updates({this.enabled = true, http.Client? client}) : _http = client ?? netClient();
   static const base = 'https://rizaaria.github.io/BOTJAH/pembaruan/';
   static const apk = 'https://github.com/rizaaria/BOTJAH/releases/latest/download/BOTJAH.apk';

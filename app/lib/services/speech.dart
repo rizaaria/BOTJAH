@@ -13,7 +13,16 @@ class Speech {
   final Future<Uint8List?> Function(String, String) _engine;
   final bool supported;
 
-  static Future<Uint8List?> _android(String text, String lang) => channel.invokeMethod<Uint8List>('ucapkan', {'teks': text, 'bahasa': lang}).timeout(const Duration(seconds: 25));
+  static Future<Uint8List?> _android(String text, String lang) => channel.invokeMethod<Uint8List>('ucapkan', {'teks': text, 'bahasa': lang}).timeout(const Duration(seconds: 40));
+
+  /// Buka pemasangan suara di HP. false bila tidak bisa dibuka.
+  Future<bool> install() async {
+    try {
+      return await channel.invokeMethod<bool>('pasangSuara') == true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   static const maxChars = 600;
 

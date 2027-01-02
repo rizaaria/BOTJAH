@@ -4,6 +4,7 @@ import 'package:botjah_app/models/alarm_model.dart';
 import 'package:botjah_app/models/botjah_device.dart';
 import 'package:botjah_app/services/botjah_link.dart';
 import 'package:botjah_app/services/virtual_botjah.dart';
+import 'package:botjah_app/services/account.dart';
 import 'package:botjah_app/services/ai_service.dart';
 import 'package:botjah_app/services/inbox.dart';
 import 'package:botjah_app/services/voice_clip.dart';
@@ -12,6 +13,7 @@ import 'package:botjah_app/services/progress.dart' hide Badge;
 import 'package:botjah_app/services/notif.dart';
 import 'package:botjah_app/services/social.dart';
 import 'package:botjah_app/services/speech.dart';
+import 'package:botjah_app/services/sync.dart';
 import 'package:botjah_app/services/updates.dart';
 import 'package:botjah_app/services/water.dart';
 import 'package:botjah_app/widgets/botjah_3d.dart';
@@ -46,7 +48,7 @@ Map<String, Object> isi(String t) => {
       ]
     };
 
-Future<BotjahLink> open(WidgetTester t, {Map<String, Object> prefs = const {}, AiService? ai, Notif? notif, Updates? updates, Speech? speech}) async {
+Future<BotjahLink> open(WidgetTester t, {Map<String, Object> prefs = const {}, AiService? ai, Notif? notif, Updates? updates, Speech? speech, Account? account, Sync? sync}) async {
   t.view.physicalSize = const Size(390, 844);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
@@ -60,9 +62,18 @@ Future<BotjahLink> open(WidgetTester t, {Map<String, Object> prefs = const {}, A
   await water.load();
   final social = Social(device: device, progress: progress, seed: MemSeed(), relay: (_) => FakeRelay(Hub()));
   await t.pumpWidget(botjahProviders(device,
-      ai: ai ?? AiService(keys: FakeKeys()), progress: progress, social: social, notif: notif, updates: updates, water: water, speech: speech, inbox: Inbox(play: (w) async => played.add(w)), child: const BotjahApp()));
+      ai: ai ?? AiService(keys: FakeKeys()), progress: progress, social: social, notif: notif, updates: updates, water: water, speech: speech, account: account, sync: sync, inbox: Inbox(play: (w) async => played.add(w)), child: const BotjahApp()));
   await t.pump();
   return t.element(find.byType(AppRoot)).read<BotjahLink>();
+}
+
+/// Dengan login.
+Future<BotjahLink> openWith(WidgetTester t, Account account, Sync sync, {Map<String, Object> prefs = const {}, Size? size, double scale = 1}) async {
+  t.platformDispatcher.textScaleFactorTestValue = scale;
+  addTearDown(t.platformDispatcher.clearAllTestValues);
+  final l = await open(t, prefs: prefs, account: account, sync: sync);
+  if (size != null) t.view.physicalSize = size;
+  return l;
 }
 
 Future<void> settle(WidgetTester t) async {

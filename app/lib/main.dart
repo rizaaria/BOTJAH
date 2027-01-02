@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'lang.dart';
 import 'theme.dart';
+import 'services/account.dart';
 import 'services/ble_service.dart';
 import 'services/botjah_link.dart';
 import 'services/ai_service.dart';
@@ -12,14 +13,17 @@ import 'services/inbox.dart';
 import 'services/notif.dart';
 import 'services/performa.dart';
 import 'services/progress.dart' hide Badge;
+import 'services/pusher.dart';
 import 'services/social.dart';
 import 'services/speech.dart';
+import 'services/sync.dart';
 import 'services/talk.dart';
 import 'services/updates.dart';
 import 'services/water.dart';
 import 'models/botjah_device.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/login_screen.dart';
 import 'screens/missions_screen.dart';
 import 'screens/friends_screen.dart';
 import 'screens/friend_chat_screen.dart';
@@ -31,20 +35,48 @@ void main() async {
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(['Nunito'], await rootBundle.loadString('assets/fonts/OFL.txt'));
   });
+  await start();
+}
+
+Account? _account;
+Sync? _sync;
+
+/// Membangun semua layanan dari isi HP. Dipanggil lagi sesudah masuk atau keluar akun, karena isinya berganti.
+Future<void> start({bool visible = false, @visibleForTesting Account? account, @visibleForTesting Sync? sync}) async {
   final botjah = BotjahDevice(), ai = AiService(), progress = Progress(), notif = Notif(), updates = Updates(), water = Water(), meals = Meals(), performa = Performa();
   await Future.wait([botjah.load(), ai.load(), progress.load(), notif.load(), updates.load(), water.load(), meals.load(), performa.load(), Lang.i.load()]);
   void shareAi() => ai.sharedUrl = updates.ai;
   shareAi();
   updates.addListener(shareAi);
   final social = Social(device: botjah, progress: progress);
+  if (visible) notif.headless = false;
   if (notif.headless) social.setForeground(false);
+  final acc = _account = account ?? _account ?? Account(setup: FirebaseSetup.parse(await notif.firebase())), cloud = _sync = sync ?? _sync ?? Sync(acc);
+  if (!visible) {
+    await acc.load();
+    await cloud.start();
+  }
+  cloud.relaunch = (change) async {
+    runApp(const ColoredBox(color: AppColors.card2, child: Center(child: CircularProgressIndicator(color: AppColors.accent, strokeWidth: 3))));
+    // Semua layanan lama berhenti dulu, supaya tidak menimpa isi yang baru
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    try {
+      await change();
+    } on AccountException catch (e) {
+      acc.notice = e.message;
+    } catch (e) {
+      debugPrint('[Akun] $e');
+      acc.notice = tr('Data akun belum bisa dibuka. Coba lagi sebentar.', 'Could not open your account data. Try again in a moment.');
+    }
+    await start(visible: true);
+  };
   notif.onBeat = () {
     social.beat();
     onBeat?.call();
     updates.check(); // paling sering tiap 12 jam
   };
   await social.load();
-  runApp(botjahProviders(botjah, ai: ai, progress: progress, social: social, notif: notif, updates: updates, water: water, meals: meals, performa: performa, child: const BotjahApp()));
+  runApp(botjahProviders(botjah, ai: ai, progress: progress, social: social, notif: notif, updates: updates, water: water, meals: meals, performa: performa, account: acc, sync: cloud, child: BotjahApp(key: UniqueKey())));
 }
 
 /// Denyut untuk jalur internet ke alat, yang baru ada sesudah botjahProviders.
@@ -52,17 +84,19 @@ VoidCallback? onBeat;
 
 /// Service dibuat di sini, bukan di dalam `create`, karena BotjahLink langsung
 /// mengirim status dan itu tidak boleh terjadi saat widget sedang dibangun.
-Widget botjahProviders(BotjahDevice device, {required Widget child, AiService? ai, Inbox? inbox, Progress? progress, Social? social, Notif? notif, Updates? updates, Water? water, Meals? meals, Performa? performa, Speech? speech}) {
+Widget botjahProviders(BotjahDevice device, {required Widget child, AiService? ai, Inbox? inbox, Progress? progress, Social? social, Notif? notif, Updates? updates, Water? water, Meals? meals, Performa? performa, Speech? speech, Account? account, Sync? sync}) {
   final ble = BleService();
   final link = BotjahLink(ble: ble, device: device, inbox: inbox)..loadNet();
   onBeat = () => link.net?.beat();
   link.playOnPhone = link.inbox.play;
   final p = progress ?? Progress(), a = ai ?? AiService();
   final talk = Talk(ai: a, link: link, progress: p, speech: speech)..load();
-  final s = social ?? Social(device: device, progress: p);
+  final s = social ?? Social(device: device, progress: p), acc = account ?? Account(), cloud = sync ?? Sync(acc);
   return MultiProvider(
     providers: [
       ChangeNotifierProvider.value(value: device),
+      ChangeNotifierProvider.value(value: acc),
+      ChangeNotifierProvider.value(value: cloud),
       ChangeNotifierProvider(create: (_) => ble, lazy: false),
       ChangeNotifierProvider(create: (_) => a),
       ChangeNotifierProvider(create: (_) => talk, lazy: false),
@@ -119,6 +153,7 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
   late final _water = context.read<Water>();
   late final _meals = context.read<Meals>();
   late final _talk = context.read<Talk>();
+  late final _sync = context.read<Sync>();
   String _waterSent = '', _mealsSent = '';
   (int?, int?)? _needsSent;
   late bool _visible = !_notif.headless;
@@ -153,6 +188,13 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
       _notif.language(Lang.code);
       _link.syncLanguage();
       _notif.onOpen = _openTarget;
+      // Kiriman baru diterima sesudah onEvent terpasang, supaya notifikasinya tampil
+      _social
+        ..pusher = _sync.account.supported ? Pusher(_sync.account, () => _updates.ai).call : null
+        ..pushAddress = _notif.push;
+      _notif
+        ..onAddress = ((a) => _social.pushAddress = a)
+        ..onPush = _social.receive;
       _updates
         ..onNew = ((v) => _say(tr('Aplikasi versi $v tersedia. Buka Pengaturan untuk mengunduh.', 'App version $v is available. Open Settings to download it.'), Icons.system_update_rounded, target: 'botjah', title: tr('Versi baru BOTJAH', 'New BOTJAH version')))
         ..check();
@@ -177,6 +219,9 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
     _meals.removeListener(_syncCare);
     _progress.removeListener(_syncCare);
     _minute?.cancel();
+    _notif
+      ..onAddress = null
+      ..onPush = null;
     super.dispose();
   }
 
@@ -190,6 +235,7 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
       if (_social.openChat != null) _readOpen();
       _link.ble.retry();
       _updates.check();
+      _sync.push();
       _notif
         ..clear('botjah')
         ..clear('minum')
@@ -199,6 +245,7 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
       _visible = false;
       _social.setForeground(false);
       _link.setBackground(true);
+      if (state == AppLifecycleState.paused) _sync.push();
     }
   }
 
@@ -234,7 +281,7 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
 
   /// Notifikasi diketuk.
   void _openTarget(String target) {
-    if (!mounted || _device.deviceMac.isEmpty) return;
+    if (!mounted || _device.deviceMac.isEmpty || _sync.account.blocked) return;
     final nav = Navigator.of(context);
     final f = _social.friends.where((f) => f.id == target).firstOrNull;
     if (f != null && _social.openChat == f.id) return;
@@ -328,6 +375,7 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    if (context.select<Account, bool>((a) => a.blocked)) return const LoginScreen();
     final paired = context.select<BotjahDevice, bool>((d) => d.deviceMac.isNotEmpty);
     if (!paired) return const OnboardingScreen();
     final gifts = context.select<Progress, int>((p) => p.waiting), unread = context.select<Social, int>((s) => s.unread);

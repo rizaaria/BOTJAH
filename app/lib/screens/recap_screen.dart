@@ -49,7 +49,7 @@ class _RecapScreenState extends State<RecapScreen> {
         ],
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 14, 4, 0),
-          child: Text(tr('Catatan ini hanya ada di HP ini.', 'These records stay on this phone only.'), style: const TextStyle(fontSize: 13, color: AppColors.ink2)),
+          child: Text(tr('Catatan ini hanya bisa dilihat olehmu di aplikasi.', 'Only you can see these records in the app.'), style: const TextStyle(fontSize: 13, color: AppColors.ink2)),
         ),
       ]),
     );

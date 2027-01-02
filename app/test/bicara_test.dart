@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
+import 'package:botjah_app/main.dart' show AppRoot;
 import 'package:botjah_app/models/botjah_device.dart';
+import 'package:botjah_app/screens/ai_chat_screen.dart';
 import 'package:botjah_app/services/ai_service.dart';
 import 'package:botjah_app/services/inbox.dart';
 import 'package:botjah_app/services/notif.dart';
@@ -122,6 +124,47 @@ void main() {
     await tunggu();
     expect(ai.chat.msgs.length, 2);
     await t.pump(const Duration(seconds: 10));
+    await close(t);
+  });
+
+  testWidgets('dengarkan jawaban dan coba suara di HP; bila belum ada, pemasangannya langsung dibuka', (t) async {
+    var ada = true, pasang = 0;
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(Speech.channel, (c) async {
+      if (c.method == 'pasangSuara') pasang++;
+      return c.method == 'pasangSuara' ? true : null;
+    });
+    await open(t, prefs: {'device_mac': 'DEMO', 'ai_chats': '[{"i":"1","t":"halo","a":1,"m":[[1,"halo"],[0,"Hai juga"]]}]'}, speech: Speech(engine: (_, __) async => ada ? wav() : null));
+    final ai = read<AiService>(t);
+    await ai.load();
+    ai.openChat(ai.chats.first);
+    Future<void> tunggu() async {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await settle(t);
+    }
+
+    Navigator.of(t.element(find.byType(AppRoot))).push(MaterialPageRoute<void>(builder: (_) => const AiChatScreen()));
+    await settle(t);
+    played.clear();
+    await t.tap(find.text('Dengarkan'));
+    await tunggu();
+    expect((played.length, find.text('Dengarkan').evaluate().length), (1, 1)); // hanya di jawaban, bukan di pesan sendiri
+    await t.pageBack();
+    await settle(t);
+    await t.tap(find.text('Pengaturan'));
+    await settle(t);
+    await reveal(t, find.text('AI'));
+    await t.tap(find.text('AI'));
+    await settle(t);
+    await t.tap(find.text('Coba suaranya'));
+    await tunggu();
+    expect(played.length, 2); // BOTJAH virtual dengan suara mati pun tetap terdengar
+    ada = false;
+    await t.tap(find.text('Coba suaranya'));
+    await tunggu();
+    await t.tap(find.text('Pasang'));
+    await tunggu();
+    expect(pasang, 1);
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(Speech.channel, null);
     await close(t);
   });
 

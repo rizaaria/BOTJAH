@@ -1,3 +1,4 @@
+import 'aman.dart';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -135,7 +136,7 @@ class MonthRecap {
 }
 
 /// XP, level, runtutan, misi, dan catatan harian. Semua tersimpan di HP ini.
-class Progress extends ChangeNotifier {
+class Progress extends ChangeNotifier with Aman {
   Progress({DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
   final DateTime Function() _clock;
 
@@ -170,7 +171,8 @@ class Progress extends ChangeNotifier {
   /// Bulan berganti dan bulan lalu punya catatan.
   void Function(DateTime month)? onMonth;
 
-  int get level {
+  int get level => levelOf(xp);
+  static int levelOf(int xp) {
     var l = 1;
     while (l < levels.length && xp >= levels[l]) {
       l++;

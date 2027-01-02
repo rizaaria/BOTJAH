@@ -1,8 +1,8 @@
 {
   "aplikasi": {
-    "versi": "1.8.0",
-    "catatan": "BOTJAH memakai Wi-Fi atau Bluetooth bergantian, dan pesan panjang tampil utuh di layarnya.",
-    "catatan_en": "BOTJAH uses either Wi-Fi or Bluetooth, and long messages now show in full on its screen."
+    "versi": "1.9.1",
+    "catatan": "Masuk dengan Google: teman, level, dan obrolan tidak hilang saat ganti HP. Kiriman teman kini langsung masuk saat aplikasi ditutup.",
+    "catatan_en": "Sign in with Google: friends, level, and chats survive a new phone. Messages from friends now arrive instantly when the app is closed."
   },
   "ai": "https://botjah-ai.botjah.workers.dev",
   "latar": [

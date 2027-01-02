@@ -18,7 +18,9 @@ Robot kecil berbentuk kucing untuk meja, bisa juga jadi gantungan kunci. Wajahny
 | [`Ekspresi/lcd_kucing`](Ekspresi/lcd_kucing) | Gambar 19 ekspresi wajah |
 | [`DAFTAR_BELANJA.md`](DAFTAR_BELANJA.md) | Komponen dan kisaran harga |
 | [`pembaruan`](pembaruan) | Latar tambahan, versi aplikasi, dan firmware yang dibaca aplikasi |
-| [`server/ai`](server/ai) | Perantara AI gratis di Cloudflare, supaya kunci Groq tidak ada di aplikasi |
+| [`server/ai`](server/ai) | Perantara AI dan notifikasi gratis di Cloudflare, supaya kunci rahasia tidak ada di aplikasi |
+| [`server/firebase`](server/firebase) | Login Google dan cadangan akun: cara memasang dan aturannya |
+| [`PRIVASI.md`](PRIVASI.md) | Kebijakan privasi aplikasi |
 | [`KEPERLUAN.md`](KEPERLUAN.md) | Yang masih kurang sampai siap dipakai penuh |
 
 ## Coba langsung

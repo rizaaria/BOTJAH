@@ -17,11 +17,11 @@
 
 ## Teman dan pasangan (`lib/services/social.dart`)
 
-- Tambah teman: kode 8 huruf, berlaku 24 jam, permintaan harus diterima. Tanpa email atau nomor HP.
+- Tambah teman: kode 8 huruf, berlaku 24 jam, permintaan harus diterima. Email tidak dibagikan ke teman.
 - Isi kiriman dienkripsi dari HP ke HP (X25519, AES-GCM). Yang belum sampai dikirim ulang sampai 7 hari.
 - Server penghubung: `Social.brokerUrl`, sekarang broker MQTT umum untuk uji coba. **Ganti dengan server sendiri sebelum dijual.**
 - Pasangan: pertanyaan berganti tiap pukul 00.00 WIB dan sama untuk berdua, 120 pertanyaan (`questions.dart`, tambah hanya di akhir). Jawaban bisa disusulkan sampai 7 hari, 60 jawaban terakhir disimpan. Tanggal jadian dan jumlah minum hanya dibagikan ke pasangan.
-- Identitas ada di HP. Menghapus aplikasi menghapus akun dan daftar teman.
+- Identitas dicadangkan di akun, jadi teman kembali saat masuk di HP baru. Identitas yang sama tidak boleh aktif di dua HP: HP lama otomatis keluar.
 
 Menghapus teman yang sedang luring dicatat 90 hari (`_gone`): begitu dia muncul, kabarnya dikirim lagi supaya kamu juga hilang dari daftarnya.
 
@@ -33,7 +33,7 @@ Makan bekerja sama, target 3 kali. Bar lapar habis dalam 6 jam dan bar haus 3 ja
 
 ## Rekap bulanan (`lib/screens/recap_screen.dart`)
 
-Ringkasan tiap hari disimpan di HP selama 400 hari (`catatan_harian`): perasaan, minum, makan, dan lainnya.
+Ringkasan tiap hari disimpan di HP dan akun selama 400 hari (`catatan_harian`): perasaan, minum, makan, dan lainnya.
 
 ## Bahasa (`lib/lang.dart`)
 
@@ -45,12 +45,21 @@ AI disambungkan lewat jalur biasa dulu. Bila gagal atau lebih dari 2,5 detik, al
 
 ## Notifikasi (Android)
 
-`lib/services/notif.dart`, `Otak.kt`, tanpa server. Dua cara, di Pengaturan > Notifikasi:
+`lib/services/notif.dart`, `Otak.kt`. Tiga jalur:
 
-- Bawaan (`CekService.kt`): dicek kira-kira tiap 15 menit, tanpa notifikasi tetap. Saat HP tidur Android bisa menundanya lebih lama. BOTJAH lewat Bluetooth tidak dijaga saat aplikasi ditutup.
-- "Terima seketika" (`JagaService.kt`, pilihan): aplikasi dijaga tetap hidup, kiriman langsung masuk. Android mewajibkan satu notifikasi tetap selama menyala.
+- Firebase (`Dorong.kt`, `pusher.dart`, perantara `server/ai` bagian `/kirim`): pengirim menunggu tanda terima 2,5 detik; bila tidak ada, HP teman dibangunkan. Isinya kiriman yang sama dan sudah terenkripsi, jadi notifikasinya dibuat oleh aplikasi penerima. Kiriman besar (suara) hanya membangunkan, isinya diambil dari perantara MQTT. Kedua HP perlu 1.9.0.
+- Cadangan (`CekService.kt`): dicek kira-kira tiap 15 menit, tanpa notifikasi tetap. Saat HP tidur Android bisa menundanya lebih lama. BOTJAH lewat Bluetooth tidak dijaga saat aplikasi ditutup.
+- "Jaga BOTJAH tetap terhubung" (`JagaService.kt`, pilihan): aplikasi dijaga tetap hidup, kiriman langsung masuk. Android mewajibkan satu notifikasi tetap selama menyala.
 
-Kiriman berbunyi dan masuk bilah notifikasi, tetapi tidak melayang di atas layar. Seketika tanpa notifikasi tetap baru bisa dengan Firebase. Pengingat makan dan minum memakai alarm HP (`Pengingat.kt`), jadi tidak bergantung pada keduanya.
+Kiriman berbunyi dan masuk bilah notifikasi, tetapi tidak melayang di atas layar. Pengingat makan dan minum memakai alarm HP (`Pengingat.kt`), jadi tidak bergantung pada keduanya.
+
+## Akun (`account.dart`, `sync.dart`)
+
+Login Google wajib, sekali saja. `android/app/google-services.json` tidak masuk git; tanpa berkas itu, dan di browser, aplikasi berjalan tanpa login. Login dan Firestore memakai REST, bukan pustaka Firebase, supaya APK tetap kecil.
+
+- Tersimpan di `users/{uid}` dan `users/{uid}/data/*`: satu dokumen untuk profil, kemajuan, catatan, teman, tiap obrolan AI (`c_`), dan pesan tiap teman (`p_`). Hanya yang berubah yang ditulis, tiap 5 menit dan saat aplikasi ditutup. Setelan baru yang harus ikut pindah HP: tambahkan kuncinya di `Sync._profile`.
+- Keluar, pindah HP, dan hapus akun menutup semua layanan lalu membangunnya lagi (`start` di `main.dart`).
+- Uji ke emulator Firebase: [`server/firebase`](../server/firebase).
 
 ## BOTJAH lewat internet (`lib/services/net_link.dart`, firmware 4.8)
 

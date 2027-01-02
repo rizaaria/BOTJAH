@@ -1,3 +1,4 @@
+import '../services/aman.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/ble_types.dart';
@@ -52,7 +53,7 @@ class DeviceInfo {
   String get firmware => '${bytes[7]}.${bytes[8]}';
 }
 
-class BotjahDevice extends ChangeNotifier {
+class BotjahDevice extends ChangeNotifier with Aman {
   static const demoMac = 'DEMO';
   static const bodyColors = ['krem', 'oren', 'abu', 'hitam', 'putih'];
   static String colorName(String c) => Lang.en ? const {'krem': 'Cream', 'oren': 'Orange', 'abu': 'Gray', 'hitam': 'Black', 'putih': 'White'}[c] ?? c : c;
