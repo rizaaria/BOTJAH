@@ -9,6 +9,15 @@
 - Badan 3D dan motif latar disimpan sebagai gambar jadi selama diam (`still_paint.dart`). Titik 3D yang sama digabung saat dimuat.
 - `Performa.light` (animasi hemat) menyala dari awal di semua HP. "Animasi halus" di Pengaturan mematikannya. Dijaga oleh `test/ringan_test.dart`.
 
+## Widget dan latar foto (Android)
+
+- Widget (`Beranda.kt`, `res/layout/beranda.xml`): aplikasi hanya mengirim nama, level, dan kapan terakhir makan dan minum. Lapar dan hausnya dihitung di Kotlin dengan rumus yang sama dengan `Progress.need`, jadi tetap benar saat aplikasi ditutup. Android menyegarkannya tiap 30 menit. Mukanya dibuat ulang dengan `flutter test --update-goldens test/alat/gambar_widget.dart`.
+- Latar foto (`Foto.kt`, `foto_latar.dart`): pemilih foto milik Android, tanpa izin galeri. Salinannya paling besar 1280 piksel, hanya di HP itu, dan dihapus saat keluar akun.
+
+## Logo
+
+Semua ukuran ikon dibuat dari satu gambar di `doc/logo/buat_logo.mjs`. Ubah di sana, lalu `node doc/logo/buat_logo.mjs <folder puppeteer-core>`. `doc/logo/logo-512.png` untuk Play Store.
+
 ## Misi (`lib/services/progress.dart`)
 
 - 5 misi harian, satu dari tiap kelompok, dari 34 misi. Tidak mengulang misi kemarin, dan menyesuaikan (punya teman, punya pasangan, BOTJAH virtual).

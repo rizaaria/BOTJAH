@@ -16,7 +16,7 @@ Tambah satu baris di `latar`:
 - `nama_en`: nama dalam bahasa Inggris, boleh kosong. Catatan versi juga punya `catatan_en`.
 - `gelap`: isi `true` bila latarnya gelap, supaya tulisannya putih.
 
-Baris yang salah tulis dilewati aplikasi. Foto sebagai latar belum didukung.
+Baris yang salah tulis dilewati aplikasi. Foto tidak bisa dikirim lewat katalog; pengguna memilih fotonya sendiri di Dandani.
 
 ## Aplikasi baru
 

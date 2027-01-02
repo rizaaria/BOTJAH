@@ -62,7 +62,7 @@ class _DeskScreenState extends State<DeskScreen> {
                     },
                     child: CatFace(mood: d.mood, size: size * .96))
                 : Botjah3D(color: d.bodyColor, ears: d.ears, tail: d.tail, mood: d.mood, size: size, freeTurn: true, virtual: l.demo ? l.virtual : null, floor: b.floor, onPet: pet, onEar: (_) => p.record(Act.earTap));
-            final clock = Text('${two(now.hour)}:${two(now.minute)}', style: TextStyle(fontSize: 76, height: 1, fontWeight: FontWeight.w900, color: fg));
+            final clock = Text('${two(now.hour)}:${two(now.minute)}', style: TextStyle(shadows: d.faceOnly ? null : b.glow, fontSize: 76, height: 1, fontWeight: FontWeight.w900, color: fg));
             return Stack(children: [
               Center(child: wide ? Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [bot, clock]) : Column(mainAxisAlignment: MainAxisAlignment.center, children: [clock, bot])),
               Positioned(right: 8, top: 8, child: IconButton(tooltip: tr('Tutup', 'Close'), icon: Icon(Icons.close_rounded, color: fg), onPressed: () => Navigator.pop(context))),

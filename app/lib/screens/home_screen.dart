@@ -120,7 +120,7 @@ class _Stage extends StatelessWidget {
         Text(
           d.faceOnly ? tr('Ketuk mukanya untuk mengelus', 'Tap the face to pet') : tr('Geser untuk memutar, ketuk untuk mengelus', 'Drag to turn, tap to pet'),
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: fg),
+          style: TextStyle(shadows: b.glow, fontSize: 13, fontWeight: FontWeight.w700, color: fg),
         ),
         const SizedBox(height: 10),
         const _LevelBar(),

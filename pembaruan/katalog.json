@@ -1,8 +1,8 @@
 {
   "aplikasi": {
-    "versi": "1.10.0",
-    "catatan": "Pesan suara teman bisa diputar di speaker BOTJAH: ketuk telinga kanannya, atau tekan gambar speaker di obrolan teman.",
-    "catatan_en": "Friends' voice messages can play on BOTJAH's speaker: tap its right ear, or press the speaker icon in the friend chat."
+    "versi": "1.11.0",
+    "catatan": "Logo baru, widget BOTJAH untuk layar depan HP, dan latar dari fotomu sendiri di Dandani.",
+    "catatan_en": "New logo, a BOTJAH widget for your home screen, and your own photo as a backdrop in Dress up."
   },
   "ai": "https://botjah-ai.botjah.workers.dev",
   "latar": [

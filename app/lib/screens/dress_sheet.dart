@@ -5,6 +5,7 @@ import '../models/botjah_device.dart';
 import '../services/botjah_link.dart';
 import '../services/progress.dart';
 import '../services/updates.dart';
+import '../services/foto_latar.dart';
 import '../theme.dart';
 import '../widgets/backdrop_box.dart';
 import '../widgets/botjah_3d.dart';
@@ -153,6 +154,7 @@ class _Dress extends StatelessWidget {
           chips(BotjahDevice.tailNames, d.tail, (v) => d.setLook(tail: v)),
           label(tr('Latar', 'Backdrop')),
           Wrap(spacing: 10, runSpacing: 10, children: [
+            if (FotoLatar.supported) _PhotoTile(selected: b.id == Backdrop.photoId, done: () => did(() => d.setLook(scene: Backdrop.photoId))),
             for (final (i, x) in Backdrop.all.indexed)
               Semantics(
                 button: true,
@@ -183,9 +185,65 @@ class _Dress extends StatelessWidget {
                 ),
               ),
           ]),
+          if (b.id == Backdrop.photoId) ...[
+            const SizedBox(height: 8),
+            Text(tr('Fotomu hanya disimpan di HP ini. Teman tidak bisa melihatnya.', 'Your photo stays on this phone. Friends cannot see it.'), style: const TextStyle(fontSize: 13, color: AppColors.ink2)),
+            Wrap(spacing: 4, children: [
+              TextButton(onPressed: () => _pickPhoto(context, () => d.setLook(scene: Backdrop.photoId)), child: Text(tr('Ganti foto', 'Change photo'))),
+              TextButton(
+                onPressed: () async {
+                  await d.setLook(scene: Backdrop.builtIn.first.id);
+                  await FotoLatar.remove();
+                  await d.setLook(); // petaknya kembali kosong
+                },
+                child: Text(tr('Hapus foto', 'Remove photo'), style: const TextStyle(color: AppColors.pink)),
+              ),
+            ]),
+          ],
         ]),
       )),
       ]),
+    );
+  }
+}
+
+Future<void> _pickPhoto(BuildContext context, VoidCallback done) async {
+  final ok = await FotoLatar.pick();
+  if (ok == true) done();
+  if (ok == null && context.mounted) toast(context, tr('Foto ini tidak bisa dibuka. Coba foto lain.', 'This photo could not be opened. Try another one.'));
+}
+
+/// Petak pertama di pilihan latar: foto dari galeri.
+class _PhotoTile extends StatelessWidget {
+  const _PhotoTile({required this.selected, required this.done});
+  final bool selected;
+  final VoidCallback done;
+  @override
+  Widget build(BuildContext context) {
+    final p = Backdrop.photo;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: p == null ? tr('Pilih foto untuk latar', 'Choose a photo backdrop') : tr('Latar Fotoku', 'My photo backdrop'),
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: const ValueKey('latar-foto'),
+        onTap: p != null ? done : () => _pickPhoto(context, done),
+        child: SizedBox(
+          width: 72,
+          child: Column(children: [
+            SizedBox(
+              height: 52,
+              width: 72,
+              child: p != null
+                  ? BackdropBox(p, radius: 16, small: true, border: selected ? Border.all(width: 3, color: AppColors.ink) : null, child: const SizedBox.expand())
+                  : DecoratedBox(decoration: BoxDecoration(color: AppColors.card2, borderRadius: BorderRadius.circular(16)), child: const Icon(Icons.add_photo_alternate_rounded, color: AppColors.ink2)),
+            ),
+            const SizedBox(height: 3),
+            Text(tr('Fotoku', 'My photo'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.ink2)),
+          ]),
+        ),
+      ),
     );
   }
 }

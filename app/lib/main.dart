@@ -8,6 +8,7 @@ import 'theme.dart';
 import 'services/account.dart';
 import 'services/ble_service.dart';
 import 'services/botjah_link.dart';
+import 'services/foto_latar.dart';
 import 'services/ai_service.dart';
 import 'services/inbox.dart';
 import 'services/notif.dart';
@@ -44,7 +45,7 @@ Sync? _sync;
 /// Membangun semua layanan dari isi HP. Dipanggil lagi sesudah masuk atau keluar akun, karena isinya berganti.
 Future<void> start({bool visible = false, @visibleForTesting Account? account, @visibleForTesting Sync? sync}) async {
   final botjah = BotjahDevice(), ai = AiService(), progress = Progress(), notif = Notif(), updates = Updates(), water = Water(), meals = Meals(), performa = Performa();
-  await Future.wait([botjah.load(), ai.load(), progress.load(), notif.load(), updates.load(), water.load(), meals.load(), performa.load(), Lang.i.load()]);
+  await Future.wait([botjah.load(), ai.load(), progress.load(), notif.load(), updates.load(), water.load(), meals.load(), performa.load(), Lang.i.load(), FotoLatar.load()]);
   void shareAi() => ai.sharedUrl = updates.ai;
   shareAi();
   updates.addListener(shareAi);
@@ -154,7 +155,7 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
   late final _meals = context.read<Meals>();
   late final _talk = context.read<Talk>();
   late final _sync = context.read<Sync>();
-  String _waterSent = '', _mealsSent = '';
+  String _waterSent = '', _mealsSent = '', _widgetSent = '';
   (int?, int?)? _needsSent;
   late bool _visible = !_notif.headless;
   Timer? _minute;
@@ -201,6 +202,7 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
         ..check();
     });
     _device.addListener(_context);
+    _device.addListener(_homeWidget);
     _water.addListener(_syncCare);
     _meals.addListener(_syncCare);
     _progress.addListener(_syncCare);
@@ -216,6 +218,7 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _device.removeListener(_context);
+    _device.removeListener(_homeWidget);
     _water.removeListener(_syncCare);
     _meals.removeListener(_syncCare);
     _progress.removeListener(_syncCare);
@@ -267,10 +270,19 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
       _notif.remind('makan', _meals.active, m, day);
     }
     final last = (_progress.lastAt(Act.eat), _progress.lastAt(Act.water));
+    _homeWidget();
     if (last != _needsSent) {
       _needsSent = last;
       _link.syncNeeds();
     }
+  }
+
+  void _homeWidget() {
+    final name = _device.deviceMac.isEmpty || _sync.account.blocked ? '' : _device.name, level = name.isEmpty ? '' : 'Level ${_progress.level}';
+    final eat = _progress.lastAt(Act.eat), water = _progress.lastAt(Act.water), now = '$name|$level|$eat|$water';
+    if (now == _widgetSent) return;
+    _widgetSent = now;
+    _notif.homeWidget(name, level, eat, water);
   }
 
   void _readOpen() {

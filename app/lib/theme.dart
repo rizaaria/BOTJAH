@@ -43,8 +43,12 @@ class Backdrop {
   final Color top, bottom, floor;
   final bool dark;
   final Motif motif;
+  final ImageProvider? image;
+
+  /// Tepi lembut untuk tulisan di atas foto yang ramai.
+  List<Shadow>? get glow => image == null ? null : [for (final r in const [3.0, 8.0, 14.0]) Shadow(color: dark ? Colors.black : Colors.white, blurRadius: r)];
   final String? _id;
-  const Backdrop(this._name, this.level, this.top, this.bottom, this.floor, {this.dark = false, this.motif = Motif.polos, String? id, String? english})
+  const Backdrop(this._name, this.level, this.top, this.bottom, this.floor, {this.dark = false, this.motif = Motif.polos, this.image, String? id, String? english})
       : _id = id,
         _english = english;
   String get id => _id ?? _name.toLowerCase();
@@ -57,8 +61,12 @@ class Backdrop {
     _all = [...builtIn, for (final b in l) if (seen.add(b.id)) b]..sort((a, b) => a.level - b.level);
   }
 
+  /// Foto pengguna sendiri (services/foto_latar.dart), null bila belum ada.
+  static Backdrop? photo;
+  static const photoId = 'foto';
+
   /// Latar yang sudah tidak ada kembali ke yang pertama.
-  static Backdrop of(String id) => _all.where((b) => b.id == id).firstOrNull ?? builtIn.first;
+  static Backdrop of(String id) => (id == photoId ? photo : null) ?? _all.where((b) => b.id == id).firstOrNull ?? builtIn.first;
 
   static const builtIn = [
     Backdrop('Langit', 1, Color(0xFFBFD9FF), Color(0xFFE9F1FF), Color(0xFF9DBDEB)),

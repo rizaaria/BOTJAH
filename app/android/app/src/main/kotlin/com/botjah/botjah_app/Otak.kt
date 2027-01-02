@@ -63,6 +63,7 @@ object Otak {
                     "bahasa" -> {
                         simpanan(app).edit().putBoolean("inggris", m.arguments == "en").apply()
                         buatSaluran(app)
+                        Beranda.segarkan(app)
                         r.success(null)
                     }
                     "tautan" -> r.success(
@@ -73,6 +74,17 @@ object Otak {
                             false
                         }
                     )
+                    "fotoBaca" -> r.success(Foto.baca(app))
+                    "fotoPilih" -> Foto.pilih { r.success(it) }
+                    "fotoHapus" -> {
+                        Foto.hapus(app)
+                        r.success(null)
+                    }
+                    "beranda" -> {
+                        Beranda.simpan(app, m.argument("nama") ?: "", m.argument("level") ?: "", m.argument("makan") ?: -1, m.argument("minum") ?: -1)
+                        r.success(null)
+                    }
+                    "pasangBeranda" -> r.success(Beranda.pasang(app))
                     "hapus" -> {
                         manajer(app).cancel(m.arguments as? String, 2)
                         r.success(null)

@@ -12,11 +12,20 @@ class BackdropBox extends StatelessWidget {
   final BoxBorder? border;
   final Widget? child;
 
+  /// Foto diberi lapisan tipis supaya tulisan di atasnya tetap terbaca.
+  DecorationImage? get _photo => b.image == null
+      ? null
+      : DecorationImage(
+          image: small ? ResizeImage(b.image!, width: 220) : b.image!,
+          fit: BoxFit.cover,
+          colorFilter: small ? null : ColorFilter.mode((b.dark ? Colors.black : Colors.white).withValues(alpha: .34), BlendMode.srcOver),
+        );
+
   @override
   Widget build(BuildContext context) => AnimatedContainer(
         duration: const Duration(milliseconds: 350),
         clipBehavior: radius > 0 ? Clip.antiAlias : Clip.none,
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(radius), gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [b.top, b.bottom])),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(radius), gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [b.top, b.bottom]), image: _photo),
         foregroundDecoration: border == null ? null : BoxDecoration(borderRadius: BorderRadius.circular(radius), border: border),
         child: b.motif == Motif.polos
             ? child

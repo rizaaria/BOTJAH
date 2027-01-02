@@ -9,6 +9,7 @@ import '../models/botjah_device.dart';
 import 'account.dart';
 import 'ai_service.dart';
 import 'botjah_link.dart' show LinkKeyStore;
+import 'foto_latar.dart';
 import 'progress.dart';
 import 'social.dart';
 import 'updates.dart' show appVersion;
@@ -348,6 +349,7 @@ class Sync extends ChangeNotifier {
     await _seed.write(null);
     await _linkKey.write(null);
     await _aiKey.write(null);
+    FotoLatar.remove().ignore(); // tidak menahan proses keluar; perintahnya sampai sebelum foto dibaca lagi
     last = null;
   }
 

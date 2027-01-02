@@ -1,3 +1,5 @@
+<img src="doc/logo/logo-512.png" width="96" alt="Logo BOTJAH">
+
 # BOTJAH
 
 Robot kecil berbentuk kucing untuk meja, bisa juga jadi gantungan kunci. Wajahnya tampil di layar bulat, telinganya bisa disentuh, dan ia terhubung ke aplikasi Android untuk mengobrol, mengirim pelukan, dan bertukar pesan dengan teman atau pasangan.
@@ -12,10 +14,11 @@ Robot kecil berbentuk kucing untuk meja, bisa juga jadi gantungan kunci. Wajahny
 
 ![Login, dandani, janji pasangan, fokus, dan pengaturan](doc/gambar/aplikasi_lain.jpg)
 
-- **BOTJAH virtual:** hampir semua fitur bisa dicoba tanpa alat. Bentuknya bisa diputar 3D dan didandani.
+- **BOTJAH virtual:** hampir semua fitur bisa dicoba tanpa alat. Bentuknya bisa diputar 3D dan didandani, termasuk dengan fotomu sebagai latar.
 - **Ngobrol dengan AI,** lewat ketikan atau telinga kanan alat. Jawabannya bisa diucapkan, dan riwayatnya tersimpan.
 - **Teman dan pasangan:** pesan, pelukan, dan suara yang terenkripsi dan bisa diputar di speaker alat, pertanyaan harian, dan janji dengan menahan dua telinga.
 - **Menemani harian:** misi dan level, pengingat makan dan minum, alarm, fokus, tebak ekspresi, dan rekap bulanan.
+- **Widget layar depan:** muka BOTJAH, lapar, dan hausnya terlihat tanpa membuka aplikasi.
 - **Akun Google:** teman, level, dan obrolan kembali saat ganti HP.
 - **Wi-Fi atau Bluetooth:** lewat Wi-Fi, BOTJAH tetap bisa dijangkau saat HP-mu jauh.
 - **Notifikasi** masuk walau aplikasi ditutup. Tersedia bahasa Indonesia dan Inggris.

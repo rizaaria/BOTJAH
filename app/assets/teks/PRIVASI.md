@@ -1,6 +1,6 @@
 # Kebijakan privasi BOTJAH
 
-Berlaku sejak 2 Januari 2027, untuk aplikasi BOTJAH versi 1.9.3 ke atas. [English below](#botjah-privacy-policy).
+Berlaku sejak 2 Januari 2027, untuk aplikasi BOTJAH versi 1.11.0 ke atas. [English below](#botjah-privacy-policy).
 
 ## Yang disimpan di akunmu
 
@@ -19,7 +19,7 @@ Semuanya disimpan di Google Firebase. Pengguna lain tidak bisa membukanya. **Pen
 
 ## Yang tidak disimpan di akun
 
-Pesan suara, rekaman dari BOTJAH, sandi Wi-Fi, dan kunci AI milikmu sendiri.
+Pesan suara, rekaman dari BOTJAH, sandi Wi-Fi, kunci AI milikmu sendiri, dan foto latar. Foto latar hanya ada di HP-mu. Aplikasi hanya menerima foto yang kamu pilih, bukan seluruh galeri, dan data lokasinya dibuang.
 
 ## Yang lewat layanan lain
 
@@ -42,7 +42,7 @@ Ada pertanyaan? Tulis di [halaman Issues](https://github.com/rizaaria/BOTJAH/iss
 
 # BOTJAH privacy policy
 
-Effective January 2, 2027, for BOTJAH app version 1.9.3 and later.
+Effective January 2, 2027, for BOTJAH app version 1.11.0 and later.
 
 ## What is saved to your account
 
@@ -61,7 +61,7 @@ Everything is stored in Google Firebase. Other users cannot open it. **The BOTJA
 
 ## What is not saved to your account
 
-Voice messages, recordings from BOTJAH, Wi-Fi passwords, and your own AI key.
+Voice messages, recordings from BOTJAH, Wi-Fi passwords, your own AI key, and your backdrop photo. The photo stays on your phone. The app only receives the photo you choose, not your whole gallery, and its location data is removed.
 
 ## What passes through other services
 

@@ -177,6 +177,14 @@ class Notif extends ChangeNotifier with Aman {
     if (supported) _call<void>('tampil', {'tag': target, 'judul': title, 'isi': body});
   }
 
+  /// Isi widget di layar depan (Beranda.kt). [eat] dan [water]: Progress.lastAt.
+  void homeWidget(String name, String level, int? eat, int? water) {
+    if (supported) _call<void>('beranda', {'nama': name, 'level': level, 'makan': eat ?? -1, 'minum': water ?? -1});
+  }
+
+  /// false: HP ini tidak bisa menawarkan, widget dipasang dari layar depan.
+  Future<bool> pinWidget() async => supported && await _call<bool>('pasangBeranda') == true;
+
   void clear(String target) {
     if (supported) _call<void>('hapus', target);
   }

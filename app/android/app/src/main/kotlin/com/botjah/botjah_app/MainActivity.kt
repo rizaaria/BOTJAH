@@ -12,12 +12,25 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Foto.layar = this
         if (savedInstanceState == null) ambil(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         ambil(intent)
+    }
+
+    @Deprecated("Cara lama, tapi satu-satunya tanpa pustaka tambahan")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == Foto.KODE) return Foto.hasil(this, if (resultCode == RESULT_OK) data?.data else null)
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    override fun onDestroy() {
+        if (Foto.layar === this) Foto.layar = null
+        super.onDestroy()
     }
 
     private fun ambil(i: Intent?) {

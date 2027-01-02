@@ -47,6 +47,10 @@ class SettingsScreen extends StatelessWidget {
         ]),
         Heading(tr('Aplikasi', 'App')),
         MenuGroup([
+          if (n.supported)
+            MenuRow(Icons.widgets_rounded, tr('Widget layar depan', 'Home screen widget'), sub: tr('BOTJAH, lapar, dan hausnya', 'BOTJAH, and how hungry or thirsty it is'), onTap: () async {
+              if (!await n.pinWidget() && context.mounted) toast(context, tr('Tekan lama layar depan HP, pilih Widget, lalu cari BOTJAH.', 'Long-press your home screen, choose Widgets, then find BOTJAH.'));
+            }),
           MenuRow(Icons.translate_rounded, tr('Bahasa', 'Language'), sub: Lang.names[Lang.code], onTap: () => pickLanguage(context)),
           MenuRow(Icons.auto_awesome_rounded, 'AI', sub: ai.label, onTap: () => open('AI', const [_VoiceSettings(), SizedBox(height: 12), AiSettings()])),
           if (n.supported)
