@@ -94,6 +94,7 @@ Pasang satu per satu, jangan sekaligus:
 | tahan kiri | kirim pelukan ke aplikasi |
 | tahan kanan | merekam selama ditahan (maks 30 detik), terkirim ke aplikasi saat dilepas |
 | saat ada pesan di layar | ketuk = tutup pesan, tahan = tutup lalu langsung balas |
+| ada suara dari teman | ketuk kanan = putar di speaker, ketuk kiri = nanti |
 | ketuk apa saja | mematikan alarm, menutup pesan, membangunkan |
 
 Tanpa sentuhan: 1 menit redup, 5 menit ngantuk, 10 menit tidur, 13 menit layar mati, 15 menit deep sleep (hanya bila HP tidak terhubung). Saat deep sleep aplikasi tidak bisa menemukan BOTJAH, jadi sentuh telinganya dulu. Alarm dan pengingat minum tetap membangunkannya; sesudah mengingatkan ia tidur lagi dalam 1 menit bila tidak disentuh. Semua angka ada di `include/config.h`.

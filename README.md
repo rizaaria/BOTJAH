@@ -14,7 +14,7 @@ Robot kecil berbentuk kucing untuk meja, bisa juga jadi gantungan kunci. Wajahny
 
 - **BOTJAH virtual:** hampir semua fitur bisa dicoba tanpa alat. Bentuknya bisa diputar 3D dan didandani.
 - **Ngobrol dengan AI,** lewat ketikan atau telinga kanan alat. Jawabannya bisa diucapkan, dan riwayatnya tersimpan.
-- **Teman dan pasangan:** pesan, pelukan, dan suara yang terenkripsi, pertanyaan harian, dan janji dengan menahan dua telinga.
+- **Teman dan pasangan:** pesan, pelukan, dan suara yang terenkripsi dan bisa diputar di speaker alat, pertanyaan harian, dan janji dengan menahan dua telinga.
 - **Menemani harian:** misi dan level, pengingat makan dan minum, alarm, fokus, tebak ekspresi, dan rekap bulanan.
 - **Akun Google:** teman, level, dan obrolan kembali saat ganti HP.
 - **Wi-Fi atau Bluetooth:** lewat Wi-Fi, BOTJAH tetap bisa dijangkau saat HP-mu jauh.

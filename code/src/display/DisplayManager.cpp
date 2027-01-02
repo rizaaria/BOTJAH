@@ -1,5 +1,6 @@
 #include "DisplayManager.h"
 #include <driver/gpio.h>
+#include "system/Board.h"
 
 BotjahLcd::BotjahLcd() {
     auto b = _bus.config();
@@ -23,11 +24,17 @@ BotjahLcd::BotjahLcd() {
     p.panel_width = p.memory_width = LCD_SIZE;
     p.panel_height = p.memory_height = LCD_SIZE;
     p.readable = false;
-    p.invert = LCD_INVERT;
     p.bus_shared = false;
     _panel.config(p);
 
-#if LCD_HAS_BLK
+    setPanel(&_panel);
+}
+
+void BotjahLcd::apply() {
+    auto p = _panel.config();
+    p.invert = board.invert;
+    _panel.config(p);
+    if (!board.blk) return;
     auto l = _light.config();
     l.pin_bl = PIN_LCD_BLK;
     l.invert = false;
@@ -35,8 +42,6 @@ BotjahLcd::BotjahLcd() {
     l.pwm_channel = 0;
     _light.config(l);
     _panel.setLight(&_light);
-#endif
-    setPanel(&_panel);
 }
 
 DisplayManager::DisplayManager() : _canvas(&_lcd) {}
@@ -45,6 +50,7 @@ bool DisplayManager::begin() {
 #ifndef BOTJAH_UJI
     gpio_hold_dis((gpio_num_t)PIN_LCD_BLK);
     gpio_deep_sleep_hold_dis();
+    _lcd.apply();
     _lcd.init();
     _lcd.fillScreen(COLOR_BG);
 #endif
@@ -60,15 +66,14 @@ bool DisplayManager::begin() {
 
 void DisplayManager::setBrightness(uint8_t percent) {
     _percent = min<uint8_t>(percent, 100);
-#if LCD_HAS_BLK && !defined(BOTJAH_UJI)
-    _lcd.setBrightness(_percent * 255 / 100);
+#ifndef BOTJAH_UJI
+    if (board.blk) _lcd.setBrightness(_percent * 255 / 100);
 #endif
 }
 
 void DisplayManager::push() {
 #ifndef BOTJAH_UJI
-#if !LCD_HAS_BLK
-    if (_percent < 100) {   // tanpa BLK: gelapkan pikselnya (kanvas digambar ulang tiap frame)
+    if (!board.blk && _percent < 100) {   // tanpa BLK: gelapkan pikselnya (kanvas digambar ulang tiap frame)
         uint16_t* px = (uint16_t*)_canvas.getBuffer();
         const uint32_t k = _percent * 32 / 100;
         for (uint32_t i = 0; i < LCD_SIZE * LCD_SIZE; i++) {
@@ -78,7 +83,6 @@ void DisplayManager::push() {
             px[i] = __builtin_bswap16(c);
         }
     }
-#endif
     _canvas.pushSprite(0, 0);
 #endif
 }

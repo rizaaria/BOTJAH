@@ -76,6 +76,8 @@ Sejak firmware 4.9 hanya satu radio yang menyala. Bawaannya Wi-Fi bila ada yang 
 
 Jawaban AI diubah jadi suara oleh text-to-speech HP (`Suara.kt`; semua mesin suara yang terpasang dicoba, bila tidak ada yang bisa bahasa Indonesia pemasangannya dibuka dari aplikasi), lalu dikirim ke speaker alat sebagai 8 kHz 8-bit; HP memutar versi jernihnya (`VoiceClip.clear`). Supaya lucu tanpa terdengar seperti robot, mesin suara membaca lebih pelan dengan nada asli, lalu hasilnya diputar lebih cepat (`VoiceStyle`). Yang dibicarakan lewat telinga kanan dijawab dan masuk riwayat walau halaman chat tertutup. Bila obrolan terakhir lebih dari 30 menit lalu, dibuat obrolan baru.
 
+Suara teman tidak langsung dibunyikan (`BotjahLink.voiceArrived`, firmware 5.0). Aplikasi mengirim `00` + nama lewat `...4007`, alat menampilkan tawaran 60 detik, dan suaranya baru dikirim sesudah telinga kanan diketuk (`14`). Saat alat senyap hanya muncul pemberitahuan. Sesudahnya masih bisa diputar dari obrolan teman, di HP atau di alat.
+
 ## Janji dua telinga (`vow_sheet.dart`, firmware 4.8)
 
 Mengajak atau menerima pasangan dengan menahan kedua telinga BOTJAH 3 detik. Karakteristik `...4004`: `09` + langkah (0 mengajak, 1 diajak, 2 batal) + nama, `0A` + nama saat resmi. Tanpa alat, telinganya ditahan di layar HP.
@@ -124,7 +126,7 @@ Riwayat obrolan (`ai_chat.dart`) disimpan di HP saja, sampai 50 obrolan dan 100 
 
 | Karakteristik | Isi |
 |---|---|
-| quick action `...4008` | `00` peluk, `01` cubit, `02` mood ring, `10` mulai rekam, `11` + 3 byte jumlah data = selesai |
+| quick action `...4008` | `00` peluk, `01` cubit, `02` mood ring, `10` mulai rekam, `11` + 3 byte jumlah data = selesai, `12` berhenti bicara, `13` kedua telinga ditahan, `14` putar suara teman |
 | audio `...4006` | PCM 8-bit, 8 kHz, mono, 160 byte per paket |
 
 Diterima hanya saat aplikasi terbuka dan terhubung. Suara disimpan di memori saja dan hilang saat aplikasi ditutup.

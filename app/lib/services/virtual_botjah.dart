@@ -263,6 +263,12 @@ class VirtualBotjah extends ChangeNotifier {
       return true;
     }
     if (popup != null) {
+      if (_voiceOffered && ear == Ear.right) {
+        _closePopup();
+        onDeviceEvent?.call(const [evListen]);
+        force(MoodType.talking, const Duration(seconds: 3));
+        return true;
+      }
       if (ear == Ear.right && popupPage < popupPages.length - 1) {
         // Halaman berikutnya, seperti di alat
         popupPage++;
@@ -371,7 +377,9 @@ class VirtualBotjah extends ChangeNotifier {
 
   void walkieIncoming(String from) {
     _touch();
-    _show(tr('Walkie', 'Walkie'), tr('Pesan suara dari $from', 'Voice message from $from'));
+    _show(from, tr('mengirim suara. Ketuk telinga kanan', 'sent a voice. Tap the right ear'));
+    _popupUntil = _popupAt!.add(const Duration(seconds: 60));
+    _voiceOffered = true;
     force(MoodType.walkieRecv, const Duration(seconds: 5));
   }
 
@@ -395,6 +403,7 @@ class VirtualBotjah extends ChangeNotifier {
   }
 
   void _show(String title, String message) {
+    _voiceOffered = false;
     popup = LcdPopup(title, message);
     popupPages = lcdPages(message);
     popupPage = 0;
@@ -405,7 +414,11 @@ class VirtualBotjah extends ChangeNotifier {
   static const _pageMs = 2500;
   Duration get _popupTime => Duration(milliseconds: popupPages.length > 2 ? popupPages.length * _pageMs : 5000);
 
-  void _closePopup() => popup = _popupUntil = null;
+  bool _voiceOffered = false; // suara teman menunggu didengar
+  void _closePopup() {
+    popup = _popupUntil = null;
+    _voiceOffered = false;
+  }
 
   void _touch() {
     _lastActivity = _clock();

@@ -9,6 +9,7 @@ const evVoiceEnd = 0x11; // diikuti jumlah byte suara, 3 byte, kecil dulu
 
 const evVoiceStop = 0x12; // telinganya disentuh: jangan lanjutkan bicara
 const evVow = 0x13; // kedua telinga ditahan 3 detik
+const evListen = 0x14; // telinga kanan diketuk: putar suara teman
 
 /// Suara dari mic alat: PCM 8-bit tanpa tanda, mono, 8 kHz.
 class VoiceClip {
@@ -24,14 +25,28 @@ class VoiceClip {
 
   Duration get duration => Duration(milliseconds: pcm.length * 1000 ~/ rate);
 
-  /// Berkas WAV 16-bit; [gain] mengeraskan suara pelan tanpa membuatnya pecah.
-  Uint8List toWav() {
+  double get _gain {
     var peak = 1;
     for (final v in pcm) {
       peak = max(peak, (v - 128).abs());
     }
-    final gain = min(6.0, 115 / peak);
-    final n = pcm.length * 2, b = ByteData(44 + n);
+    return min(6.0, 115 / peak);
+  }
+
+  /// Rekaman mic biasanya pelan: dikeraskan untuk speaker alat. Beberapa rekaman disambung dengan jeda 0,6 detik.
+  static VoiceClip loud(List<VoiceClip> clips) {
+    final b = BytesBuilder();
+    for (final c in clips) {
+      if (b.isNotEmpty) b.add(List.filled(rate * 6 ~/ 10, 128));
+      final g = c._gain;
+      b.add([for (final v in c.pcm) ((v - 128) * g).round().clamp(-127, 127) + 128]);
+    }
+    return VoiceClip(b.takeBytes());
+  }
+
+  /// Berkas WAV 16-bit; gain mengeraskan suara pelan tanpa membuatnya pecah.
+  Uint8List toWav() {
+    final gain = _gain, n = pcm.length * 2, b = ByteData(44 + n);
     void tag(int at, String s) {
       for (var i = 0; i < 4; i++) {
         b.setUint8(at + i, s.codeUnitAt(i));

@@ -5,6 +5,7 @@ import 'package:botjah_app/services/ble_service.dart';
 import 'package:botjah_app/services/botjah_link.dart';
 import 'package:botjah_app/services/net_link.dart';
 import 'package:botjah_app/services/relay.dart';
+import 'package:botjah_app/services/voice_clip.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -136,6 +137,44 @@ void main() {
     alat.putus();
     expect(l.live, isFalse);
     l.dispose();
+  });
+
+  test('suara teman: nama dikirim ke alat, suaranya baru sesudah telinga diketuk', () async {
+    SharedPreferences.setMockInitialValues({'device_mac': '0A:B1:C2:D3:E4:F7'});
+    final d = BotjahDevice();
+    await d.load();
+    final alat = AlatTiruan(), store = MemSeed();
+    await store.write(jsonEncode({'a': d.deviceMac, 'k': base64.encode(key), 'h': 5}));
+    final link = BotjahLink(ble: BleService(), device: d, keys: store, relay: (_) => alat);
+    await link.loadNet();
+    await jeda(300);
+    await d.setInfo(DeviceInfo.parse([1, 1, 2, 3, 4, 5, 6, 5, 0]));
+    List<List<int>> isi(int k) => [for (final (x, b) in alat.diterima) if (x == k) b];
+    final pelan = VoiceClip(Uint8List.fromList([for (var i = 0; i < 800; i++) i.isEven ? 138 : 118]));
+    alat.diterima.clear();
+    link
+      ..voiceArrived('Ana', pelan)
+      ..voiceArrived('Ana', pelan);
+    await jeda();
+    expect((isi(7).length, utf8.decode(isi(7).first.sublist(1)), isi(NetLink.voice).length), (2, 'Ana', 0));
+    await alat.balas(8, [evListen]);
+    await jeda(600);
+    final s = [for (final p in isi(NetLink.voice)) ...p];
+    expect(s.length, 800 * 2 + 4800); // dua rekaman dengan jeda 0,6 detik
+    expect((s[0], s[1], s[1000], s.last), (188, 68, 128, 68)); // dikeraskan 6x
+    await alat.balas(8, [evListen]); // tidak diputar dua kali
+    await jeda(200);
+    expect(isi(NetLink.voice).expand((p) => p).length, s.length);
+
+    alat.diterima.clear();
+    await link.playOnDevice(pelan);
+    await jeda();
+    expect((link.canPlayOnDevice, isi(NetLink.voice).expand((p) => p).length), (true, 800));
+    await d.setInfo(DeviceInfo.parse([1, 1, 2, 3, 4, 5, 6, 4, 9]));
+    link.voiceArrived('Ana', pelan);
+    await jeda();
+    expect('${isi(7)}', '[[0]]'); // firmware lama: pemberitahuan saja
+    link.dispose();
   });
 
   test('kunci tersimpan: setelah dibuka ulang langsung online, dilepas ikut terhapus', () async {

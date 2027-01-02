@@ -161,7 +161,8 @@ void main() {
     await wait();
     expect(b.s.messages(b.s.friends.single).map((m) => m.text), ['halo?']);
     expect(a.s.messages(fb).single.delivered, isTrue);
-    // Buka ulang Budi dari penyimpanan
+    // Buka ulang Budi dari penyimpanan. Penyimpanannya dipakai bersama Ana: jangan sampai simpanan Ana menyusul.
+    await a.s.saveNow();
     await b.s.saveNow();
     b.s.dispose();
     hub.relays.remove(b.relay);

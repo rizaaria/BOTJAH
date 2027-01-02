@@ -350,7 +350,8 @@ class AppRootState extends State<AppRoot> with WidgetsBindingObserver {
         case 'sip':
           _link.notifyMessage(f.name, tr('Minum dulu, yuk!', 'Time for some water!'));
         case 'voice':
-          _link.voiceArrived(f.name);
+          final v = _social.messages(f).where((m) => !m.me && m.voice != null).lastOrNull?.voice;
+          if (v != null) _link.voiceArrived(f.name, v);
         case 'text':
           _link.notifyMessage(f.name, e.text);
         case 'cq' when _link.canVow && !_link.demo:

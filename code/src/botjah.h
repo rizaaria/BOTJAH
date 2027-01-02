@@ -18,6 +18,7 @@
 #include "system/PowerManager.h"
 #include "system/DailyReminder.h"
 #include "system/Lang.h"
+#include "system/Board.h"
 #include "system/OtaManager.h"
 #include "net/WifiLink.h"
 

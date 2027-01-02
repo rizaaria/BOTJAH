@@ -51,7 +51,7 @@ Kerjakan sebelum menyolder apa pun. Kalau gagal di sini, masalahnya pasti papan,
 **Berhasil bila** muncul tulisan seperti ini:
 
 ```
---- BOTJAH 4.9 ---
+--- BOTJAH 5.0 ---
 [Kode alat] A1B2-C3D4-E5F6
 ```
 
@@ -216,6 +216,7 @@ Tali gantungan diikat ke palang yang tenggelam di puncak belakang.
 - [ ] Ketuk keduanya membuka menu
 - [ ] Tahan kiri mengirim pelukan ke aplikasi
 - [ ] Tahan kanan merekam suara, dan suaranya jelas di aplikasi
+- [ ] Suara terdengar jelas di speaker alat: pesan suara dari teman (ketuk telinga kanan) dan jawaban AI
 - [ ] Digoyang, matanya pusing
 - [ ] Alarm dari aplikasi berbunyi pada waktunya
 - [ ] Persen baterai masuk akal, dan bertambah saat diisi
@@ -245,4 +246,4 @@ Arti tiap ketukan ada di [`code/WIRING.md`](code/WIRING.md#kontrol-telinga).
 
 ## Memperbarui firmware nanti
 
-Lewat aplikasi: Pengaturan akan menawarkan versi baru, tanpa membuka badan. Firmware dari aplikasi memakai `config.h` bawaan. **Kalau kamu mengubah `LCD_HAS_BLK`, `LCD_INVERT`, atau `SHAKE_PULSES`, perbarui lewat USB** supaya perubahanmu tidak hilang.
+Lewat aplikasi: Pengaturan akan menawarkan versi baru, tanpa membuka badan. Sejak firmware 5.0, `LCD_HAS_BLK`, `LCD_INVERT`, dan `SHAKE_PULSES` yang kamu pasang lewat USB disimpan di alat, jadi tidak hilang sesudah diperbarui dari aplikasi. Kalau ingin kembali ke nilai bawaan, hapus dulu isi alat dengan `pio run -t erase`, lalu upload lagi. Alarm, Wi-Fi, dan HP yang terdaftar ikut terhapus.

@@ -127,6 +127,8 @@ class BotjahLink extends ChangeNotifier with Aman {
         stopTalking();
       case evVow:
         onVow?.call();
+      case evListen:
+        _playFriends();
       case evVoiceEnd:
         _voice.end(d.length >= 4 ? d[1] | d[2] << 8 | d[3] << 16 : null);
     }
@@ -374,8 +376,31 @@ class BotjahLink extends ChangeNotifier with Aman {
   void notifyMessage(String title, String message) =>
       demo ? virtual.notifyMessage(title, message) : ble.sendNotification(title, message, long: _fw('4.9'));
 
-  /// Ada suara dari teman: BOTJAH memberi tahu, suaranya diputar di aplikasi.
-  void voiceArrived(String from) => demo ? virtual.walkieIncoming(from) : ble.sendWalkieCommand(0);
+  /// Suara teman yang sedang ditawarkan di layar BOTJAH, selama [offer] sama dengan VOICE_ASK_MS di firmware.
+  static const offer = Duration(seconds: 60);
+  final _friends = <VoiceClip>[];
+  DateTime? _friendsAt;
+
+  /// Ada suara dari teman. Tidak langsung dibunyikan: diputar sesudah telinga kanan BOTJAH diketuk (firmware 5.0).
+  void voiceArrived(String from, VoiceClip clip) {
+    final now = DateTime.now();
+    if (_friendsAt == null || now.difference(_friendsAt!) > offer) _friends.clear();
+    _friendsAt = now;
+    if (_friends.length == 5) _friends.removeAt(0);
+    _friends.add(clip);
+    demo ? virtual.walkieIncoming(from) : ble.sendWalkieCommand(0, _fw('5.0') ? from : '');
+  }
+
+  void _playFriends() {
+    if (_friends.isEmpty) return;
+    final c = VoiceClip.loud(_friends);
+    _friends.clear();
+    talk(c);
+  }
+
+  /// Putar rekaman di speaker alat.
+  bool get canPlayOnDevice => !demo && isConnected;
+  Future<void> playOnDevice(VoiceClip c) => talk(VoiceClip.loud([c]));
 
   Future<void> syncAlarms() async {
     if (demo) return virtual.setAlarms(device.alarms);

@@ -8,6 +8,7 @@
 class BotjahLcd : public lgfx::LGFX_Device {
 public:
     BotjahLcd();
+    void apply();        // jenis modul LCD, lihat Board.h
 private:
     lgfx::Panel_GC9A01 _panel;
     lgfx::Bus_SPI _bus;

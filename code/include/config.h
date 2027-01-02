@@ -6,7 +6,7 @@
 // BOTJAH V4 - ESP32-C3 Super Mini, LCD bulat GC9A01 1,28" 240x240
 // Diagram kabel lengkap: WIRING.md
 // ============================================================
-#define FIRMWARE_VERSION    "4.9"
+#define FIRMWARE_VERSION    "5.0"
 
 // ===================== BENTUK ALAT INI =====================
 // Dibaca aplikasi saat pairing, supaya tampilannya langsung sama dengan alatnya.
@@ -161,6 +161,7 @@ enum FaceExpressionType : uint8_t {
 // Suara lewat BLE: PCM 8-bit unsigned, 8000 Hz, mono (dua arah)
 #define VOICE_RATE          8000
 #define MIC_SAMPLE_RATE     16000
+#define VOICE_ASK_MS        60000UL     // lama tawaran mendengar suara teman
 #define VOICE_CHUNK         160     // 20 ms per paket BLE
 
 #endif

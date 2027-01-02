@@ -256,6 +256,35 @@ static void __attribute__((noinline)) ujiJanji() {
     ble.ujiSambung(false);
 }
 
+static void __attribute__((noinline)) ujiSuaraTeman() {
+    ble.ujiSambung(true); ble.ujiEvent[0] = 99;
+    const BleEvent suara = ev(BLE_EV_WALKIE, {0, 'A', 'n', 'a'});
+    onBle(suara); run(100); cek(mood.mood() == EXPR_WALKIE_RECV && ble.ujiEvent[0] == 99, "suara teman ditawarkan, belum diputar"); foto("suara_teman");
+    onEar(EAR_CLICK_RIGHT); cek(ble.ujiEvent[0] == DEV_EV_LISTEN && state == STATE_FACE, "ketuk kanan: minta suaranya");
+    ble.ujiEvent[0] = 99; onEar(EAR_CLICK_RIGHT); cek(ble.ujiEvent[0] == 99 && state == STATE_CLOCK, "sesudahnya telinga kembali biasa"); onEar(EAR_CLICK_LEFT);
+    onBle(suara); onEar(EAR_CLICK_LEFT); onEar(EAR_CLICK_RIGHT); cek(ble.ujiEvent[0] == 99, "ketuk kiri = nanti"); state = STATE_FACE;
+    onBle(suara); onEar(EAR_HOLD_RIGHT); cek(ble.ujiEvent[0] == DEV_EV_VOICE_START, "tahan kanan tetap merekam");
+    onBle(suara); run(100); cek(mood.mood() == EXPR_LISTENING, "suara teman tidak mengganggu rekaman"); onEar(EAR_RELEASE_RIGHT); ble.ujiEvent[0] = 99; onEar(EAR_CLICK_RIGHT); cek(ble.ujiEvent[0] == DEV_EV_LISTEN, "ditawarkan sesudah merekam");
+    audio.setMuted(true); ble.ujiEvent[0] = 99; onBle(suara); run(100); cek(notif.active() && notif.title() == "Ana", "senyap: hanya diberi tahu"); onEar(EAR_CLICK_LEFT); cek(ble.ujiEvent[0] == 99, "senyap: tidak diputar"); audio.setMuted(false); notif.dismiss(); state = STATE_FACE;
+    onBle(ev(BLE_EV_WALKIE, {0})); run(100); onEar(EAR_CLICK_RIGHT); cek(ble.ujiEvent[0] == 99 && state == STATE_CLOCK, "aplikasi lama: hanya pemberitahuan"); state = STATE_FACE;
+    onBle(suara); ble.ujiSambung(false); onEar(EAR_CLICK_RIGHT); cek(ble.ujiEvent[0] == 99 && mood.mood() == EXPR_CONFUSED, "HP sudah putus: bingung"); run(2100);
+}
+
+static void __attribute__((noinline)) ujiPapan() {
+    const Board asal = {1, 1, 6}, ubah = {0, 0, 9};
+    auto sama = [](Board a, Board b) { return !memcmp(&a, &b, 3); };
+    const uint8_t baru[] = {0, 0, 9, 0, 0, 9}, sesudah[] = {0, 0, 9, 1, 1, 6}, rusak[] = {7, 0, 0, 1, 1, 6};
+    cek(sama(Board::choose(baru, false, false, asal), asal), "papan: pertama kali memakai config.h");
+    cek(sama(Board::choose(baru, true, true, asal), ubah), "papan: bertahan sesudah update dari aplikasi");
+    cek(sama(Board::choose(sesudah, true, false, asal), ubah), "papan: tetap bertahan saat dinyalakan lagi");
+    cek(sama(Board::choose(baru, true, false, asal), asal) && sama(Board::choose(sesudah, true, false, ubah), ubah), "papan: config.h baru lewat USB dipakai");
+    cek(sama(Board::choose(rusak, true, true, asal), asal), "papan: simpanan rusak diabaikan");
+    Preferences p; const Board kini = board;      // lewat NVS sungguhan
+    p.begin("botjah", false); p.putBytes("papan", baru, 6); p.end(); Board::updated(); board.load(); cek(sama(board, ubah), "papan: NVS sesudah update");
+    board.load(); cek(sama(board, ubah), "papan: NVS dinyalakan lagi");
+    p.begin("botjah", false); cek(!p.isKey("papanApp"), "papan: tanda update terhapus"); p.remove("papan"); p.end(); board.load(); cek(sama(board, kini), "papan: kembali bawaan");
+}
+
 static void __attribute__((noinline)) ujiKedua() {
     ujiPesanPanjang();
     { static volatile bool selesai = false; static UBaseType_t sisa = 0;      // kode alat di task sebesar aslinya, dengan pesan terpanjang
@@ -264,6 +293,8 @@ static void __attribute__((noinline)) ujiKedua() {
       Serial.printf("[Stack] sisa %u dari 8192\n", (unsigned)sisa); cek(sisa > 2000, "stack alat masih longgar"); }
     ujiInternet();
     ujiJanji();
+    ujiSuaraTeman();
+    ujiPapan();
     onShake(); run(100); cek(mood.mood() == EXPR_DIZZY, "digoyang = pusing");
     run(3300); Serial.printf("(suasana sesudah pusing: %d)\n", mood.mood()); cek(mood.mood() != EXPR_DIZZY, "pusing berakhir");   // bisa santai atau ekspresi acak
     cek(BatteryMonitor::percentFor(3.2f) == 0 && BatteryMonitor::percentFor(3.8f) == 50 && BatteryMonitor::percentFor(4.2f) == 100, "persen baterai");

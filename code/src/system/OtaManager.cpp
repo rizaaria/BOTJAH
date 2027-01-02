@@ -1,5 +1,6 @@
 #include "OtaManager.h"
 #include "OtaKey.h"
+#include "Board.h"
 #include <mbedtls/ecdsa.h>
 
 // Arduino biasanya langsung menganggap firmware baru sehat. Ditunda sampai benar-benar berjalan (lihat update()).
@@ -111,6 +112,7 @@ void OtaManager::finish() {
     const esp_err_t e = esp_ota_end(_handle);       // juga memeriksa bentuk berkasnya
     _handle = 0;
     if (e != ESP_OK || esp_ota_set_boot_partition(_part) != ESP_OK) { fail(OTA_ERR_FLASH); return; }
+    Board::updated();
     _restartAt = (millis() + 1500) | 1;             // beri waktu jawaban sampai ke aplikasi
     _reply(OTA_DONE, _offset);
 }

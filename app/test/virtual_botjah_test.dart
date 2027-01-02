@@ -1,6 +1,7 @@
 import 'package:botjah_app/models/alarm_model.dart';
 import 'package:botjah_app/models/botjah_device.dart';
 import 'package:botjah_app/services/virtual_botjah.dart';
+import 'package:botjah_app/services/voice_clip.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -102,6 +103,30 @@ void main() {
       wait(const Duration(seconds: 1));
     }
     expect(v.battery, 20);
+  });
+
+  test('suara teman: ditawarkan 60 detik, diputar hanya bila telinga kanan diketuk', () {
+    var now = DateTime(2027, 1, 4, 9);
+    final v = VirtualBotjah(clock: () => now), ev = <int>[];
+    v.onDeviceEvent = (d) => ev.add(d.first);
+    void tawar() => v.walkieIncoming('Ana');
+    tawar();
+    now = now.add(const Duration(seconds: 50));
+    v.tick();
+    expect((v.popup?.title, ev.length), ('Ana', 0));
+    v.tapEar(Ear.right);
+    expect((v.popup, '$ev'), (null, '[$evListen]'));
+    v.tapEar(Ear.right);
+    tawar();
+    v.tapEar(Ear.left);
+    tawar();
+    v.notifyMessage('Ibu', 'Halo'); // pesan lain menggantikan tawarannya
+    v.tapEar(Ear.right);
+    tawar();
+    now = now.add(const Duration(seconds: 61));
+    v.tick();
+    expect((v.popup, ev.length), (null, 1));
+    v.dispose();
   });
 
   test('pelukan, cubitan, kangen: nama pengirim dan reaksi berbeda', () {

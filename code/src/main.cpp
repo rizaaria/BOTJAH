@@ -36,6 +36,7 @@ static bool nearby = true;          // Bluetooth yang menyala; false = Wi-Fi. Ti
 static uint32_t restartAt = 0, askStart = 0;
 static WifiTrouble asking = WIFI_FINE;     // pertanyaan "pakai Bluetooth?" di layar
 static struct { bool on, asked; String name; uint32_t since, hold; } vow;      // janji dua telinga
+static struct { bool on; String name; uint32_t since; } heard;       // suara teman menunggu didengar
 uint8_t look[3] = {DEFAULT_COLOR, DEFAULT_EARS, DEFAULT_TAIL};
 
 // ── Pengaturan tersimpan ─────────────────────────────────────
@@ -101,7 +102,7 @@ static void updateLink(uint32_t now) {
     const WifiTrouble t = net.trouble();
     if (!t) { told = false; asking = WIFI_FINE; return; }
     if (asking && (now - askStart >= LINK_ASK_MS)) asking = WIFI_FINE;
-    if (told || screenOff || state != STATE_FACE || vow.on || recordStart || notif.active() || (untouched && Power::wokeByTimer())) return;
+    if (told || screenOff || state != STATE_FACE || vow.on || heard.on || recordStart || notif.active() || (untouched && Power::wokeByTimer())) return;
     told = true;
     asking = t;
     askStart = now;
@@ -167,6 +168,18 @@ void onEar(EarAction a) {
         if (a == EAR_HOLD_BOTH) { vow.hold = millis() | 1; audio.play(SOUND_TICK); }
         else if (a == EAR_CLICK_LEFT || a == EAR_CLICK_RIGHT || a == EAR_CLICK_BOTH) vow.on = false;
         return;
+    }
+    if (heard.on && state == STATE_FACE && !notif.active()) {
+        heard.on = false;
+        if (a == EAR_CLICK_RIGHT) {
+            if (!linked()) { mood.force(EXPR_CONFUSED, 2000); return; }
+            audio.expectVoice();
+            afterTalk = EXPR_HAPPY;
+            ble.sendListen();
+            mood.force(EXPR_WALKIE_RECV, 4000);
+            return;
+        }
+        if (a == EAR_CLICK_LEFT || a == EAR_CLICK_BOTH) { mood.force(EXPR_HAPPY, 1500); return; }
     }
     if (audio.isVoice()) {      // sedang bicara: diam, lalu dengarkan bila telinga kanan ditahan
         audio.skipVoice();
@@ -401,7 +414,18 @@ void onBle(const BleEvent& e) {
         case BLE_EV_WALKIE:     // 0 = ada pesan suara, 1 = berhenti
             if (!e.len) break;
             touchActivity();
-            if (e.data[0] == 0) {
+            if (e.data[0] == 0 && e.len > 1) {      // [0, nama]: suaranya baru dikirim bila telinga kanan diketuk
+                const String from = NotificationManager::clean(e.data + 1, e.len - 1);
+                heard.name = from.length() ? from : String(TR("Teman", "Friend"));
+                heard.since = millis();
+                heard.on = !audio.muted();
+                notif.dismiss();
+                if (!heard.on) notif.push(heard.name, TR("mengirim suara. Dengarkan di HP", "sent a voice message. Listen on your phone"));
+                if (!recordStart && !audio.isVoice()) {
+                    mood.force(EXPR_WALKIE_RECV, 5000);
+                    if (!ringing) { state = STATE_FACE; audio.play(SOUND_NOTIF); }
+                }
+            } else if (e.data[0] == 0) {
                 mood.force(EXPR_WALKIE_RECV, 5000);
                 if (!ringing) { state = STATE_FACE; audio.play(SOUND_NOTIF); }
             } else if (e.data[0] == 1 && audio.isVoice()) audio.stop();
@@ -510,6 +534,7 @@ void drawFrame(uint32_t now) {
         display.push();
         return;
     }
+    if (heard.on && state == STATE_FACE && !recordStart && !notif.active()) { Screens::voice(c, heard.name.c_str()); display.push(); return; }
     if (asking && state == STATE_FACE) {
         const char* why[] = {"", TR("Wi-Fi tidak ada", "No Wi-Fi here"), TR("Sandi Wi-Fi salah", "Wrong Wi-Fi password"), TR("Wi-Fi tanpa internet", "Wi-Fi has no internet"), TR("Wi-Fi gagal menyala", "Wi-Fi failed to start")};
         Screens::ask(c, why[asking]);
@@ -567,6 +592,7 @@ static void render(uint32_t now, uint32_t idle) {
     if (vow.on && state == STATE_FACE) key = 0x0B000000 + vow.asked + (vow.hold ? 2 + (now - vow.hold) / 50 * 2 : 0);
     if (pairCode >= 0 && state != STATE_ALARM_ACTIVE) key = 0x0C000000 + pairCode;
     if (asking && state == STATE_FACE && !vow.on && pairCode < 0) key = 0x0D000000 + asking;
+    if (heard.on && state == STATE_FACE && !vow.on && !recordStart && !notif.active() && pairCode < 0) key = 0x0F000000 + heard.since % 0xFFFFFF;
     if (restartAt) key = 0x0E000000;
     if (ota.active()) key = 0x07A00000 + ota.percent();
     if (key == lastKey && !first) return;
@@ -596,6 +622,7 @@ void setup() {
 
     Serial.println("\n--- BOTJAH " FIRMWARE_VERSION " ---");
     Serial.printf("[Kode alat] %s\n", DeviceId::code().c_str());
+    board.load();
     if (!display.begin()) Serial.println("[LCD] GAGAL");      // paling awal: butuh 115 KB RAM utuh
     if (!audio.begin()) Serial.println("[Audio] GAGAL");
     if (!mic.begin()) Serial.println("[Mic] GAGAL");
@@ -660,6 +687,7 @@ void tick() {
     net.update(now);
     updateVow(now);
     updateLink(now);
+    if (heard.on && (int32_t)(now - heard.since) >= (int32_t)VOICE_ASK_MS) heard.on = false;
     audio.update(!ble.connected());
     if (audio.isVoice()) { mood.force(EXPR_TALKING, 400, afterTalk, 2500); touchActivity(); }
     notif.update(now);

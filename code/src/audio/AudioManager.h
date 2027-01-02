@@ -17,6 +17,7 @@ public:
     void pushVoice(const uint8_t* data, size_t len);    // aman dipanggil dari task BLE
     void update(bool farAway = false);                  // mulai putar suara masuk; lewat internet menunggu lebih banyak data
     void skipVoice();                                   // hentikan, dan abaikan sisa kirimannya
+    void expectVoice();                                 // suara baru diminta: jangan diabaikan
     bool isPlaying() const;
     bool isVoice() const;
     void setVolume(uint8_t v);

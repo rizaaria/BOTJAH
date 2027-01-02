@@ -1,7 +1,7 @@
 name: botjah_app
 description: "BOTJAH Companion App - Teman untuk BOTJAH"
 publish_to: 'none'
-version: 1.9.3+16
+version: 1.10.0+17
 
 environment:
   sdk: '>=3.0.0 <4.0.0'

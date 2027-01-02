@@ -153,6 +153,17 @@ void Screens::vow(LGFX_Sprite& c, const char* name, bool asked, float p) {
     if (p <= 0) text(c, TR("Ketuk = nanti", "Tap = later"), 198, &fonts::FreeSans9pt7b, COLOR_OFF);
 }
 
+void Screens::voice(LGFX_Sprite& c, const char* name) {
+    const lgfx::IFont* f = &fonts::FreeSansBold12pt7b;
+    c.fillArc(120, 120, 109, 117, 0, 360, COLOR_PINK_DARK);
+    const int h[] = {14, 30, 44, 22, 38, 18, 10};
+    for (int i = 0; i < 7; i++) c.fillSmoothRoundRect(82 + i * 12, 64 - h[i] / 2, 6, h[i], 3, COLOR_GREEN);
+    text(c, fit(c, name, 176, f).c_str(), 110, f, COLOR_TEXT);
+    text(c, TR("mengirim suara", "sent a voice message"), 134, &fonts::FreeSans9pt7b, COLOR_PINK);
+    text(c, TR("Ketuk kanan = putar", "Tap right = play"), 170, &fonts::FreeSansBold9pt7b, COLOR_YELLOW);
+    text(c, TR("Ketuk kiri = nanti", "Tap left = later"), 193, &fonts::FreeSans9pt7b, COLOR_OFF);
+}
+
 static void wifiIcon(LGFX_Sprite& c, int y, uint16_t col) {
     c.fillSmoothCircle(120, y, 4, col);
     for (int r = 13; r <= 31; r += 9) c.fillArc(120, y, r, r + 3, 225, 315, col);

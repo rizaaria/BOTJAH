@@ -521,7 +521,7 @@ class BleService extends ChangeNotifier with Aman {
   }
   void sendLanguage(bool english) => _write(0x0A, [255, 255, english ? 1 : 0]);
   Future<void> sendWater(List<int> payload) => _write(0x09, payload);
-  void sendWalkieCommand(int cmd)  => _write(0x07, [cmd]);
+  void sendWalkieCommand(int cmd, [String from = '']) => _write(0x07, [cmd, ...utf8.encode(from).take(60)]);
 
   /// [panjang judul][judul][pesan], lalu sambungannya [255][pesan] (firmware 4.9).
   Future<void> sendNotification(String title, String message, {bool long = false}) async {

@@ -196,7 +196,13 @@ class _Bubble extends StatelessWidget {
                             if (!await context.read<Inbox>().play(m.voice!)) toastOn(sm, tr('Suara tidak bisa diputar di perangkat ini.', 'Voice cannot be played on this device.'));
                           },
                         ),
-                        Text('${(m.voice!.duration.inMilliseconds / 1000).toStringAsFixed(1)} detik', style: TextStyle(color: fg, fontWeight: FontWeight.w700)),
+                        Text('${(m.voice!.duration.inMilliseconds / 1000).toStringAsFixed(1)} ${tr('detik', 'sec')}', style: TextStyle(color: fg, fontWeight: FontWeight.w700)),
+                        if (context.select<BotjahLink, bool>((l) => l.canPlayOnDevice))
+                          IconButton(
+                            tooltip: tr('Putar di BOTJAH', 'Play on BOTJAH'),
+                            icon: Icon(Icons.speaker_rounded, size: 24, color: fg),
+                            onPressed: () => context.read<BotjahLink>().playOnDevice(m.voice!),
+                          ),
                       ])
                     : Text(m.text, style: TextStyle(color: fg)),
           ),

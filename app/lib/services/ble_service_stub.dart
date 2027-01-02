@@ -66,7 +66,7 @@ class BleService extends ChangeNotifier with Aman {
   void sendNeeds(int? hungry, int? thirsty) {}
   void sendLanguage(bool english) {}
   Future<void> sendWater(List<int> payload) async {}
-  void sendWalkieCommand(int cmd) {}
+  void sendWalkieCommand(int cmd, [String from = '']) {}
   void sendNotification(String title, String message, {bool long = false}) {}
   void sendSettings({int? brightness, int? volume}) {}
   Future<void> syncAlarms(List<List<int>> payloads) async {}

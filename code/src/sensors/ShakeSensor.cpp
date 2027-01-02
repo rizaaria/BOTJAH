@@ -1,5 +1,6 @@
 #include "ShakeSensor.h"
 #include "config.h"
+#include "system/Board.h"
 
 static volatile uint32_t s_pulses = 0, s_last = 0;
 static void IRAM_ATTR onPulse() {
@@ -15,7 +16,7 @@ void ShakeSensor::begin() {
 void ShakeSensor::ignore() { s_pulses = 0; _windowStart = millis(); }
 
 bool ShakeSensor::shaken() {
-    if (s_pulses >= SHAKE_PULSES) { ignore(); return true; }
+    if (s_pulses >= board.shake) { ignore(); return true; }
     if (millis() - _windowStart > SHAKE_WINDOW_MS) ignore();
     return false;
 }

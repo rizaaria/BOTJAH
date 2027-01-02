@@ -1,8 +1,8 @@
 {
   "aplikasi": {
-    "versi": "1.9.3",
-    "catatan": "Kebijakan privasi diperbarui: kode alat dan versi firmware ikut tercatat di akunmu.",
-    "catatan_en": "Updated privacy policy: your device code and firmware version are now saved to your account."
+    "versi": "1.10.0",
+    "catatan": "Pesan suara teman bisa diputar di speaker BOTJAH: ketuk telinga kanannya, atau tekan gambar speaker di obrolan teman.",
+    "catatan_en": "Friends' voice messages can play on BOTJAH's speaker: tap its right ear, or press the speaker icon in the friend chat."
   },
   "ai": "https://botjah-ai.botjah.workers.dev",
   "latar": [
@@ -50,9 +50,9 @@
     }
   ],
   "firmware": {
-    "versi": "4.9",
-    "berkas": "firmware-4.9.bin",
-    "catatan": "Wi-Fi atau Bluetooth menyala bergantian, dan pesan panjang tampil utuh per halaman.",
-    "catatan_en": "Wi-Fi or Bluetooth, one at a time, and long messages show in full, page by page."
+    "versi": "5.0",
+    "berkas": "firmware-5.0.bin",
+    "catatan": "Suara teman bisa diputar di speaker alat, dan setelan LCD tidak hilang saat firmware diperbarui.",
+    "catatan_en": "Play friends' voice messages on the device speaker, and keep your LCD settings when the firmware is updated."
   }
 }

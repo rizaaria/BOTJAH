@@ -126,6 +126,7 @@ void AudioManager::pushVoice(const uint8_t* d, size_t n) {
 }
 
 void AudioManager::skipVoice() { s_skip = millis() | 1; stop(); }
+void AudioManager::expectVoice() { stop(); s_skip = 0; }
 
 void AudioManager::update(bool farAway) {
     // tunggu 100 ms data terkumpul agar tidak putus-putus; jeda 300 ms tanpa data = kiriman pendek sudah lengkap
